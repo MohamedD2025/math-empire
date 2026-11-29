@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
-import { startAttempt, submitAnswer } from "@/lib/points.functions";
+import { listStudentQuestions, startAttempt, submitAnswer } from "@/lib/points.functions";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK, type BankQuestion } from "@/lib/test-bank";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { CertificateButton } from "@/components/CertificateButton";
@@ -20,7 +20,8 @@ const UNITS = [
 ];
 const BANK_BY_LEVEL: Record<"easy" | "medium" | "hard", BankQuestion[]> = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK };
 /** Questions belong to a unit by their lesson number prefix (e.g. "2-3 ..." → unit 2). */
-let EXTRA: (BankQuestion & { unit: number; level: string })[] = [];
+type StudentExtraQuestion = Omit<BankQuestion, "answer"> & { unit: number; level: string };
+let EXTRA: StudentExtraQuestion[] = [];
 const unitBank = (unit: number, l: "easy" | "medium" | "hard") => [
   ...BANK_BY_LEVEL[l].filter((q) => q.lesson.startsWith(`${unit}-`)),
   ...EXTRA.filter((q) => q.unit === unit && q.level === l),
@@ -64,10 +65,11 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function buildTest(bank: BankQuestion[]): TestQuestion[] {
+function buildTest(bank: (BankQuestion | StudentExtraQuestion)[]): TestQuestion[] {
   return shuffle(bank).slice(0, TEST_SIZE).map((q) => {
     const order = shuffle([0, 1, 2, 3]);
-    return { id: q.id, text: q.text, diagrams: q.diagrams ?? [], options: order.map((o) => q.options[o] ?? ""), answer: order.indexOf(q.answer) };
+    const answer = "answer" in q ? order.indexOf(q.answer) : -1;
+    return { id: q.id, text: q.text, diagrams: q.diagrams ?? [], options: order.map((o) => q.options[o] ?? ""), answer };
   });
 }
 
@@ -83,23 +85,32 @@ export function TestsView() {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [grading, setGrading] = useState(false);
   const [done, setDone] = useState(false);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const startAttemptFn = useServerFn(startAttempt);
   const submitAnswerFn = useServerFn(submitAnswer);
+  const listStudentQuestionsFn = useServerFn(listStudentQuestions);
   const [userId, setUserId] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [, setExtraTick] = useState(0);
 
   useEffect(() => {
-    supabase
-      .from("teacher_questions")
-      .select("id, unit, level, lesson, text, options, answer, diagrams")
-      .then(({ data }) => {
-        EXTRA = (data ?? []) as typeof EXTRA;
+    if (!userId) return;
+    let active = true;
+    EXTRA = [];
+    setExtraTick((t) => t + 1);
+    listStudentQuestionsFn()
+      .then((data) => {
+        if (!active) return;
+        EXTRA = data as StudentExtraQuestion[];
         setExtraTick((t) => t + 1);
+      })
+      .catch(() => {
+        if (active) toast.error("تعذّر تحميل أسئلة المدرس");
       });
-  }, []);
+    return () => { active = false; };
+  }, [userId, listStudentQuestionsFn]);
   const storeKey = userId ? `df_active_test_${userId}` : null;
 
   useEffect(() => {
@@ -144,6 +155,7 @@ export function TestsView() {
     setIndex(0);
     setChoice(null);
     setSubmitted(false);
+    setGrading(false);
     setAttemptId(null);
     setDone(false);
   }
@@ -154,6 +166,7 @@ export function TestsView() {
     setIndex(0);
     setChoice(null);
     setSubmitted(false);
+    setGrading(false);
     const qs = buildTest(unitBank(unit ?? 1, l));
     setQuestions(qs);
     setAttemptId(null);
@@ -162,20 +175,42 @@ export function TestsView() {
       .catch(() => toast.error("تعذّر تسجيل محاولة النقاط"));
   }
 
-  function submit(picked: number | null = choice) {
-    if (picked === null || submitted) return;
-    const choice = picked;
-    setChoice(choice);
-    setQuestions((qs) => qs.map((q, i) => (i === index ? { ...q, selected: choice } : q)));
-    setSubmitted(true);
+  async function submit(picked: number | null = choice) {
+    if (picked === null || submitted || grading) return;
     const cq = questions[index];
-    if (cq && attemptId) {
-      submitAnswerFn({ data: { attemptId, questionId: cq.id, selected: cq.options[choice]! } })
-        .then((r) => {
-          if (r.correct && r.total !== null) queryClient.setQueryData(["my_points"], r.total);
-          queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
-        })
-        .catch(() => toast.error("تعذّر حفظ النقاط"));
+    if (!cq) return;
+    setChoice(picked);
+    if (cq.answer !== -1) {
+      setQuestions((qs) => qs.map((q, i) => (i === index ? { ...q, selected: picked } : q)));
+      setSubmitted(true);
+      if (attemptId) {
+        void submitAnswerFn({ data: { attemptId, questionId: cq.id, selected: cq.options[picked] ?? "" } })
+          .then((r) => {
+            if (r.correct && r.total !== null) queryClient.setQueryData(["my_points"], r.total);
+            queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+          })
+          .catch(() => toast.error("تعذّر حفظ النقاط"));
+      }
+      return;
+    }
+
+    if (!attemptId) {
+      toast.error("تعذّر تسجيل المحاولة، أعد الاختبار وحاول مرة أخرى.");
+      return;
+    }
+    setGrading(true);
+    try {
+      const result = await submitAnswerFn({ data: { attemptId, questionId: cq.id, selected: cq.options[picked] ?? "" } });
+      const answer = result.correctOption === null ? -1 : cq.options.indexOf(result.correctOption);
+      if (answer < 0) throw new Error("Could not verify answer");
+      setQuestions((qs) => qs.map((q, i) => (i === index ? { ...q, selected: picked, answer } : q)));
+      setSubmitted(true);
+      if (result.correct && result.total !== null) queryClient.setQueryData(["my_points"], result.total);
+      queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+    } catch {
+      toast.error("تعذّر التحقق من الإجابة، حاول مرة أخرى.");
+    } finally {
+      setGrading(false);
     }
   }
 
@@ -321,8 +356,8 @@ export function TestsView() {
             return (
               <button
                 key={i}
-                disabled={submitted}
-                onClick={() => submit(i)}
+                disabled={submitted || grading}
+                onClick={() => void submit(i)}
                 className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-start transition-colors ${cls}`}
               >
                 <span className="text-sm text-muted-foreground">{LETTERS[i]})</span>
@@ -331,6 +366,8 @@ export function TestsView() {
             );
           })}
         </div>
+
+        {grading && <p className="mt-4 text-sm text-muted-foreground">جارٍ التحقق من الإجابة…</p>}
 
         {submitted && (
           <div className="mt-6 flex flex-wrap gap-2">

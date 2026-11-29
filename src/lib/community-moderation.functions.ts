@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createHmac, timingSafeEqual } from "crypto";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Same verification as the Teacher token issued by teacherLogin.
 function verifyTeacherToken(token: string) {
@@ -24,9 +25,39 @@ export const teacherDeleteCommunityItem = createServerFn({ method: "POST" })
       if (error) throw error;
       return { ok: true };
     }
-    const { data: row } = await supabaseAdmin.from("community_posts").select("attachment_path").eq("id", data.id).maybeSingle();
+    const { data: row, error: lookupError } = await supabaseAdmin.from("community_posts").select("attachment_path").eq("id", data.id).maybeSingle();
+    if (lookupError) throw new Error("Could not load post");
+    if (row?.attachment_path) {
+      const { error: fileError } = await supabaseAdmin.storage.from("community-files").remove([row.attachment_path]);
+      if (fileError) throw new Error("Could not remove post attachment");
+    }
     const { error } = await supabaseAdmin.from("community_posts").delete().eq("id", data.id);
-    if (error) throw error;
-    if (row?.attachment_path) await supabaseAdmin.storage.from("community-files").remove([row.attachment_path]);
+    if (error) throw new Error("Could not delete post");
     return { ok: true };
+  });
+
+export const deleteOwnCommunityPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: post, error: lookupError } = await context.supabase
+      .from("community_posts")
+      .select("attachment_path")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (lookupError) throw new Error("Could not load post");
+    if (!post) return { ok: false as const };
+    if (post.attachment_path) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: fileError } = await supabaseAdmin.storage.from("community-files").remove([post.attachment_path]);
+      if (fileError) throw new Error("Could not remove post attachment");
+    }
+    const { error } = await context.supabase
+      .from("community_posts")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error("Could not delete post");
+    return { ok: true as const };
   });

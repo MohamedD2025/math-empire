@@ -7,10 +7,37 @@ const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const
 const POINTS = { easy: 3, medium: 4, hard: 6 } as const;
 async function bankFor(level: keyof typeof BANKS) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.from("teacher_questions").select("id, lesson, text, options, answer").eq("level", level);
-  return [...BANKS[level], ...((data ?? []) as typeof BANKS[typeof level][number][])];
+  const { data, error } = await supabaseAdmin.from("teacher_questions").select("id, options, answer").eq("level", level);
+  if (error) throw new Error("Could not load questions");
+  const builtIn = BANKS[level].map(({ id, options, answer }) => ({ id, options, answer }));
+  const teacherAdded = (data ?? []).map(({ id, options, answer }) => ({
+    id: -Math.abs(id) - 1,
+    options,
+    answer,
+  }));
+  return [...builtIn, ...teacherAdded];
 }
 const Level = z.enum(["easy", "medium", "hard"]);
+
+export const listStudentQuestions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("teacher_questions")
+      .select("id, unit, level, lesson, text, options, diagrams")
+      .order("id", { ascending: false });
+    if (error) throw new Error("Could not load questions");
+    return (data ?? []).map((question) => ({
+      id: -Math.abs(question.id) - 1,
+      unit: question.unit,
+      level: question.level,
+      lesson: question.lesson,
+      text: question.text,
+      options: question.options,
+      diagrams: question.diagrams,
+    }));
+  });
 
 /** Registers a test attempt server-side; points can only be earned for questions in it. */
 export const startAttempt = createServerFn({ method: "POST" })
@@ -41,7 +68,7 @@ export const submitAnswer = createServerFn({ method: "POST" })
       .eq("id", data.attemptId)
       .maybeSingle();
     if (!attempt || attempt.user_id !== context.userId || !attempt.question_ids.includes(data.questionId)) {
-      return { correct: false, awarded: 0, total: null as number | null };
+      return { correct: false, awarded: 0, total: null as number | null, correctOption: null as string | null };
     }
     const level = attempt.level as keyof typeof BANKS;
     await supabaseAdmin
@@ -51,7 +78,11 @@ export const submitAnswer = createServerFn({ method: "POST" })
         { onConflict: "attempt_id,question_id", ignoreDuplicates: true },
       );
     const q = (await bankFor(level)).find((b) => b.id === data.questionId);
-    if (!q || q.options[q.answer] !== data.selected) return { correct: false, awarded: 0, total: null as number | null };
+    if (!q) return { correct: false, awarded: 0, total: null as number | null, correctOption: null as string | null };
+    const correctOption = q.options[q.answer] ?? null;
+    if (correctOption !== data.selected) {
+      return { correct: false, awarded: 0, total: null as number | null, correctOption };
+    }
     const claims = context.claims as { email?: string; user_metadata?: { username?: string } };
     const username = claims.user_metadata?.username || claims.email?.split("@")[0] || "Member";
     const { data: total, error } = await supabaseAdmin.rpc("award_points", {
@@ -62,5 +93,5 @@ export const submitAnswer = createServerFn({ method: "POST" })
       _username: username,
     });
     if (error) throw new Error("Could not award points");
-    return { correct: true, awarded: POINTS[level], total: total as number };
+    return { correct: true, awarded: POINTS[level], total: total as number, correctOption };
   });

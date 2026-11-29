@@ -15,7 +15,7 @@ import { Bot } from "lucide-react";
 import { getHelpfulCounts } from "@/lib/community-helpful.functions";
 import { getCommunityVoters } from "@/lib/community-voters.functions";
 import { Avatar, AuthorChip, useIdentities, type Identity } from "@/lib/profiles";
-import { teacherDeleteCommunityItem } from "@/lib/community-moderation.functions";
+import { deleteOwnCommunityPost, teacherDeleteCommunityItem } from "@/lib/community-moderation.functions";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 import { ShieldCheck } from "lucide-react";
 
@@ -219,6 +219,7 @@ function CommunityPage() {
   const fetchHelpfulCounts = useServerFn(getHelpfulCounts);
   const fetchVoters = useServerFn(getCommunityVoters);
   const teacherDeleteFn = useServerFn(teacherDeleteCommunityItem);
+  const deleteOwnPostFn = useServerFn(deleteOwnCommunityPost);
   const [teacherToken, setTeacherToken] = useState<string | null>(null);
   const [showTeacherLogin, setShowTeacherLogin] = useState(false);
   async function teacherDelete(kind: "post" | "reply", id: string) {
@@ -644,8 +645,12 @@ function CommunityPage() {
                         className={btnGhost}
                         onClick={async () => {
                           if (!window.confirm("Delete this post?")) return;
-                          const { error } = await supabase.from("community_posts").delete().eq("id", p.id);
-                          if (error) toast.error("Couldn't delete.");
+                          try {
+                            const result = await deleteOwnPostFn({ data: { id: p.id } });
+                            if (!result.ok) toast.error("Couldn't delete.");
+                          } catch {
+                            toast.error("Couldn't delete.");
+                          }
                           refresh();
                         }}
                       >

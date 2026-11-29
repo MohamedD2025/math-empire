@@ -10,5 +10,10 @@
 - [ ] Verify the signed-in student test/history flow — blocked until backend and user data migration are approved.
 - [x] Prepare the supplied external Supabase URL and publishable key in ignored local environment settings.
 - [x] Combine migrations 0000–0054 into one ordered SQL file.
-- [ ] Link the external Supabase project in Project Settings → General → External Supabase — requires the user to complete the platform connection.
+- [x] Link the external Supabase project in Project Settings → General → External Supabase.
 - [x] User reports running the combined migrations in Supabase SQL Editor; not independently verified, with no follow-up database access.
+- [x] Protect teacher-added answer keys with authenticated server-side grading and deny direct table reads.
+- [x] Remove community post attachments before deleting their posts.
+- [x] Bind avatar file reads to the signed-in user's own profile.
+- [ ] Enable leaked-password protection in the external Supabase dashboard — requires the user.
+- [ ] Confirm intended audience for shared group chat and shared community/video files before narrowing access.
