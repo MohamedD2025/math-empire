@@ -16,6 +16,8 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
+const ICON_VERSION = "2";
+
 const FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600&display=swap";
 
@@ -118,8 +120,32 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Fonts are preloaded here and applied by the non-blocking script below,
       // so the Google Fonts stylesheet no longer delays the first paint.
       { rel: "preload", as: "style", href: FONTS_HREF },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      // Global site icon. The ?v= suffix busts the browser's aggressive favicon cache,
+      // so bump it whenever the icon files in /public change.
+      { rel: "icon", href: `/favicon.ico?v=${ICON_VERSION}`, sizes: "any" },
+      {
+        rel: "icon",
+        href: `/favicon-32x32.png?v=${ICON_VERSION}`,
+        type: "image/png",
+        sizes: "32x32",
+      },
+      {
+        rel: "icon",
+        href: `/favicon-48x48.png?v=${ICON_VERSION}`,
+        type: "image/png",
+        sizes: "48x48",
+      },
+      {
+        rel: "icon",
+        href: `/icon-192.png?v=${ICON_VERSION}`,
+        type: "image/png",
+        sizes: "192x192",
+      },
+      {
+        rel: "apple-touch-icon",
+        href: `/apple-touch-icon.png?v=${ICON_VERSION}`,
+        sizes: "180x180",
+      },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
     scripts: [
