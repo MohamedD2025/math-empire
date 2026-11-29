@@ -8,3 +8,7 @@
 - [x] Confirm the signed-out Preview and original logo render without a database connection.
 - [ ] Migrate existing users, records, and stored files — waiting for explicit approval and exports.
 - [ ] Verify the signed-in student test/history flow — blocked until backend and user data migration are approved.
+- [x] Prepare the supplied external Supabase URL and publishable key in ignored local environment settings.
+- [x] Combine migrations 0000–0054 into one ordered SQL file.
+- [ ] Link the external Supabase project in Project Settings → General → External Supabase — requires the user to complete the platform connection.
+- [ ] Run the SQL file against the target database — requires the user to confirm the target is fresh and run it in SQL Editor.
