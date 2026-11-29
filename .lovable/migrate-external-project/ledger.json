@@ -1,0 +1,98 @@
+{
+  "source": "code-archive",
+  "archive": "Math-Empire-Complete-Project.zip",
+  "database_setup": "deferred_by_user",
+  "capabilities": [
+    {
+      "capability": "application code and routes",
+      "source": "uploaded ZIP",
+      "outcome": "The source UI, routes, feature modules, public assets, tests, docs, and current SQL/RLS files were imported. The sign-in logo was reattached byte-for-byte; feature code and design were left unchanged. Target project identity and pinned TanStack versions were retained.",
+      "status": "imported",
+      "next_action": "No further work is needed to open the signed-out Preview."
+    },
+    {
+      "capability": "database schema",
+      "source": "Supabase CURRENT_SCHEMA.sql, RLS SQL, and 55 Drizzle migrations",
+      "outcome": "Current SQL schema and RLS files were copied. Historical migration files remain pending; none were applied and no database was connected, as requested.",
+      "status": "blocked_by_user_instruction",
+      "next_action": "Wait for an explicit request before setting up Lovable Cloud or applying any schema."
+    },
+    {
+      "capability": "application records",
+      "source": "source database export",
+      "outcome": "No CSV/JSON records are included; the export notes say user data is not included.",
+      "status": "pending",
+      "next_action": "When data migration is requested, ask for sanitized table exports from the source provider."
+    },
+    {
+      "capability": "authentication identities",
+      "source": "source auth/database",
+      "outcome": "No user export is included. The visible sign-up flow maps usernames to synthetic @students.dealfalcon.local addresses.",
+      "status": "pending",
+      "next_action": "Request original user IDs and profiles later; resolve deliverable verified email addresses before account migration."
+    },
+    {
+      "capability": "authorization",
+      "source": "RLS policies and teacher server functions in the ZIP",
+      "outcome": "Ownership policies and teacher-code token checks are present in source files; nothing is deployed or verified.",
+      "status": "pending",
+      "next_action": "Preserve and verify access boundaries if the backend is migrated later."
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "public assets, asset pointers, and source storage",
+      "outcome": "Public app icons are bundled and the sign-in logo was reattached byte-for-byte; user-uploaded storage bytes are not in the ZIP.",
+      "status": "pending",
+      "next_action": "Request a storage export later if user-uploaded files must move."
+    },
+    {
+      "capability": "external providers",
+      "source": "Lovable AI Gateway and source auth code",
+      "outcome": "AI calls use Lovable AI Gateway; auth still targets the source database and is not live until a future approved backend migration.",
+      "status": "pending",
+      "next_action": "Verify provider paths only after required backend setup; do not request the platform-managed AI key."
+    },
+    {
+      "capability": "public endpoints",
+      "source": "POST /api/public/community-assistant",
+      "outcome": "The queued community assistant endpoint is preserved in source and checks a stored bearer token; it is not live without its database.",
+      "status": "pending",
+      "next_action": "Verify the endpoint after backend setup, without exposing queue tokens."
+    },
+    {
+      "capability": "callbacks and webhooks",
+      "source": "source route and provider scan",
+      "outcome": "No separate provider callback or payment webhook was found in the exported app.",
+      "status": "absent",
+      "next_action": "Revisit only if source configuration identifies an external caller."
+    },
+    {
+      "capability": "scheduled jobs",
+      "source": "database scheduler definitions in CURRENT_SCHEMA.sql",
+      "outcome": "A database-driven community assistant queue scheduler is defined; it is not active because no database is connected.",
+      "status": "pending",
+      "next_action": "Preserve and verify the schedule only after an approved backend migration."
+    },
+    {
+      "capability": "secrets",
+      "source": "environment variable references in source",
+      "outcome": "No real credentials are included. An ignored local file contains only a reserved .invalid URL and placeholder public key so the signed-out Preview can render; source also references teacher and cron secrets.",
+      "status": "pending",
+      "next_action": "Do not request or configure database credentials while setup is deferred; handle any retained secrets securely when approved."
+    },
+    {
+      "capability": "cutover",
+      "source": "source auth/database provider",
+      "outcome": "No provider or account cutover has been performed.",
+      "status": "blocked_by_user_instruction",
+      "next_action": "Wait for explicit approval before migrating the database, users, or stored files."
+    },
+    {
+      "capability": "Preview verification",
+      "source": "imported app in this project",
+      "outcome": "Verified: the Preview returns HTTP 200, renders the signed-out sign-in screen, and loads the original logo without app console errors or a database connection.",
+      "status": "verified",
+      "next_action": "Authenticated app flows remain pending until backend and user data migration are approved."
+    }
+  ]
+}

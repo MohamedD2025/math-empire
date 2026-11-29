@@ -1,23 +1,52 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AppHeader } from "@/components/AppHeader";
+import { TestsView } from "@/components/TestsView";
+import { ScheduledExams } from "@/components/ScheduledExams";
+import { InstallAppButton } from "@/components/InstallAppButton";
+import { useSession } from "@/hooks/useSession";
+import { AuthScreen } from "./auth";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Math Empire | اختبارات رياضيات الصف الثالث الإعدادي" },
+      { name: "description", content: "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات." },
+      { property: "og:title", content: "Math Empire | اختبارات رياضيات الصف الثالث الإعدادي" },
+      { property: "og:description", content: "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://mathempire.lovable.app/" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Math Empire | اختبارات رياضيات الصف الثالث الإعدادي" },
+      { name: "twitter:description", content: "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات." },
+    ],
+    links: [{ rel: "canonical", href: "https://mathempire.lovable.app/" }],
+    scripts: [{ type: "application/ld+json", children: JSON.stringify({"@context":"https://schema.org","@type":"WebApplication","name":"Math Empire","url":"https://mathempire.lovable.app/","applicationCategory":"EducationalApplication","operatingSystem":"Web","description":"Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات."}) }],
+  }),
+  component: HomePage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function HomePage() {
+  const { session, loading } = useSession();
+  // Sign-in is rendered inline for logged-out visitors (no redirect to /auth).
+
+  if (loading) {
+    return (
+      <main className="hero-surface flex min-h-screen flex-col items-center justify-center gap-3 px-5 text-center">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" />
+        <p className="text-sm text-muted-foreground">Loading Math Empire…</p>
+      </main>
+    );
+  }
+
+  if (!session) return <AuthScreen />;
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="hero-surface min-h-screen overflow-x-hidden">
+      <AppHeader />
+      <main className="mx-auto max-w-5xl px-5 py-10">
+        <InstallAppButton />
+        <ScheduledExams><TestsView /></ScheduledExams>
+      </main>
     </div>
   );
 }

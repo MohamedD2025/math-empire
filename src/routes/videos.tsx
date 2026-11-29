@@ -1,0 +1,253 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Loader2, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
+import { TeacherLogin } from "@/components/TeacherCodeForm";
+import { useSession } from "@/hooks/useSession";
+import { supabase } from "@/integrations/supabase/client";
+import { teacherDeleteVideo } from "@/lib/videos.functions";
+
+export const Route = createFileRoute("/videos")({
+  head: () => ({
+    meta: [
+      { title: "الفيديوهات | Math Empire" },
+      { name: "description", content: "Math Empire students share and watch study videos." },
+      { property: "og:title", content: "الفيديوهات | Math Empire" },
+      { property: "og:description", content: "Upload and watch math study videos with Math Empire classmates." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: VideosPage,
+});
+
+const MAX = 200 * 1024 * 1024;
+const btn = "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
+const goldBtn = "rounded-md bg-[#C9A227] px-4 py-2 text-sm font-semibold text-[#1a1400] shadow-sm transition hover:bg-[#DDB93C] disabled:opacity-50";
+
+type Video = { id: string; user_id: string; title: string; video_path: string; created_at: string; url: string | null };
+
+// Upload lives at module scope so it survives navigating to another tab/page and back.
+type UploadState = {
+  fileName: string | null;
+  fileSize: number;
+  progress: number | null;
+  path: string | null;
+  done: Promise<void> | null;
+};
+let uploadState: UploadState = { fileName: null, fileSize: 0, progress: null, path: null, done: null };
+let uploadFile: File | null = null;
+let uploadXhr: XMLHttpRequest | null = null;
+const uploadListeners = new Set<() => void>();
+
+function emitUpload() {
+  uploadListeners.forEach((l) => l());
+}
+function setUploadState(patch: Partial<UploadState>) {
+  uploadState = { ...uploadState, ...patch };
+  emitUpload();
+}
+function resetUpload() {
+  uploadXhr?.abort();
+  uploadXhr = null;
+  uploadFile = null;
+  uploadState = { fileName: null, fileSize: 0, progress: null, path: null, done: null };
+  emitUpload();
+}
+function beginUpload(f: File, userId: string): string | null {
+  if (!f.type.startsWith("video/")) return "الملف لازم يكون فيديو";
+  if (f.size > MAX) return "أقصى حجم للفيديو 200 ميجا";
+  uploadXhr?.abort();
+  uploadFile = f;
+  const ext = (f.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+  setUploadState({ fileName: f.name, fileSize: f.size, progress: 0, path, done: null });
+  const done = (async () => {
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess.session?.access_token;
+    if (!token) throw new Error("no session");
+    const url = `${import.meta.env["VITE_SUPABASE_URL"]}/storage/v1/object/videos/${path}`;
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      uploadXhr = xhr;
+      xhr.open("POST", url);
+      xhr.setRequestHeader("authorization", `Bearer ${token}`);
+      xhr.setRequestHeader("apikey", import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]);
+      xhr.setRequestHeader("content-type", f.type || "application/octet-stream");
+      xhr.setRequestHeader("cache-control", "3600");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) setUploadState({ progress: Math.round((e.loaded / e.total) * 100) });
+      };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`upload ${xhr.status}`)));
+      xhr.onerror = () => reject(new Error("upload failed"));
+      xhr.send(f);
+    });
+  })();
+  setUploadState({ done });
+  done.catch(() => {
+    resetUpload();
+    toast.error("تعذّر رفع الفيديو، جرّب تاني");
+  });
+  return null;
+}
+function useUploadState() {
+  return useSyncExternalStore(
+    (cb) => {
+      uploadListeners.add(cb);
+      return () => uploadListeners.delete(cb);
+    },
+    () => uploadState,
+  );
+}
+
+function VideosPage() {
+  const { session, loading } = useSession();
+  const [token, setToken] = useState<string | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
+  return (
+    <div className="hero-surface flex min-h-screen flex-col">
+      <AppHeader />
+      <main dir="rtl" className="mx-auto w-full max-w-3xl flex-1 px-3 py-4 text-start sm:px-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h1 className="font-display text-2xl font-semibold">الفيديوهات</h1>
+          {token ? (
+            <button onClick={() => setToken(null)} className="flex items-center gap-1 rounded-md border border-primary/40 px-3 py-1.5 text-xs text-primary">
+              <ShieldCheck className="h-4 w-4" /> خروج من وضع المدرس
+            </button>
+          ) : (
+            <button onClick={() => setShowLogin((v) => !v)} className="flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+              <ShieldCheck className="h-4 w-4" /> إشراف المدرس
+            </button>
+          )}
+        </div>
+        {!token && showLogin && <TeacherLogin onOk={(t) => { setToken(t); setShowLogin(false); }} />}
+        {loading ? (
+          <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        ) : session ? (
+          <VideoList userId={session.user.id} token={token} onExpired={() => setToken(null)} />
+        ) : (
+          <div className="panel p-6 text-center">
+            <p className="text-muted-foreground">سجّل الدخول لمشاهدة ورفع الفيديوهات.</p>
+            <Link to="/auth" className={`${btn} mt-4 inline-block`}>تسجيل الدخول</Link>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function VideoList({ userId, token, onExpired }: { userId: string; token: string | null; onExpired: () => void }) {
+  const qc = useQueryClient();
+  const delFn = useServerFn(teacherDeleteVideo);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const up = useUploadState();
+
+  function startUpload(f: File) {
+    const err = beginUpload(f, userId);
+    if (err) toast.error(err);
+  }
+
+  const { data: videos = [], isLoading } = useQuery({
+    queryKey: ["videos"],
+    queryFn: async (): Promise<Video[]> => {
+      const { data, error } = await supabase.from("videos").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      const rows = data ?? [];
+      if (!rows.length) return [];
+      const { data: signed } = await supabase.storage.from("videos").createSignedUrls(rows.map((r) => r.video_path), 3600);
+      const m = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+      return rows.map((r) => ({ ...r, url: m.get(r.video_path) ?? null }));
+    },
+  });
+
+  async function upload(): Promise<void> {
+    if (!up.path || !up.done || !title.trim()) { toast.error("اكتب عنوان واختار فيديو"); return; }
+    const path = up.path;
+    const size = up.fileSize;
+    setBusy(true);
+    try {
+      await up.done;
+    } catch {
+      setBusy(false);
+      return; // toast already shown by beginUpload catch
+    }
+    const { error } = await supabase.from("videos").insert({ title: title.trim(), video_path: path, video_size: size, user_id: userId });
+    setBusy(false);
+    if (error) { await supabase.storage.from("videos").remove([path]); { toast.error("تعذّر حفظ الفيديو"); return; } }
+    toast.success("اترفع الفيديو ✅");
+    setTitle("");
+    resetUpload();
+    if (fileRef.current) fileRef.current.value = "";
+    qc.invalidateQueries({ queryKey: ["videos"] });
+  }
+
+  async function remove(v: Video) {
+    if (!confirm("حذف الفيديو ده؟")) return;
+    try {
+      if (token) await delFn({ data: { token, id: v.id } });
+      else {
+        const { error } = await supabase.from("videos").delete().eq("id", v.id);
+        if (error) throw error;
+        await supabase.storage.from("videos").remove([v.video_path]);
+      }
+      toast.success("اتحذف");
+      qc.invalidateQueries({ queryKey: ["videos"] });
+    } catch {
+      if (token) onExpired();
+      toast.error("تعذّر الحذف");
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="panel space-y-3 p-4">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="عنوان الفيديو"
+          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
+        <input ref={fileRef} type="file" accept="video/*" className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) startUpload(f); }} />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={() => fileRef.current?.click()} className={goldBtn}>
+            اختيار ملف
+          </button>
+          {up.fileName && <span className="max-w-[220px] truncate text-sm text-muted-foreground">{up.fileName}</span>}
+        </div>
+        {up.progress !== null && (
+          <div className="space-y-1">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-[#C9A227] transition-all" style={{ width: `${up.progress}%` }} />
+            </div>
+            <p className="text-xs text-muted-foreground">{up.progress < 100 ? `بيترفع... ${up.progress}%` : "خلص الرفع، اضغط \"رفع فيديو\" للنشر ✅"}</p>
+          </div>
+        )}
+        <button onClick={() => void upload()} disabled={busy || !up.path} className={`${btn} flex items-center gap-2`}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {busy ? "جارٍ النشر..." : "رفع فيديو"}
+        </button>
+      </div>
+      {isLoading ? (
+        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : videos.length === 0 ? (
+        <p className="py-10 text-center text-muted-foreground">لسه مفيش فيديوهات.</p>
+      ) : (
+        videos.map((v) => (
+          <div key={v.id} className="panel space-y-2 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-medium">{v.title}</h2>
+              {(token || v.user_id === userId) && (
+                <button onClick={() => void remove(v)} className="flex items-center gap-1 text-xs text-destructive">
+                  <Trash2 className="h-4 w-4" /> حذف
+                </button>
+              )}
+            </div>
+            {v.url && <video src={v.url} controls preload="metadata" className="w-full rounded-md" />}
+            <p className="text-xs text-muted-foreground">{new Date(v.created_at).toLocaleString("ar-EG")}</p>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}

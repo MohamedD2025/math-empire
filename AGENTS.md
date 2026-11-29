@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Math Empire source preservation
+- Keep the imported application in the existing TanStack Start file-route structure; preserve its route, component, feature, and asset locations.
+- Preserve the shared logo assets and Android icon archive pointer, original question diagrams, and PDF page crops as supplied.
+- Keep shared storage reads scoped to accessible records and user-owned folders; retain the teacher authorization helpers behind server handlers.
