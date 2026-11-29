@@ -11,4 +11,4 @@
 - [x] Prepare the supplied external Supabase URL and publishable key in ignored local environment settings.
 - [x] Combine migrations 0000–0054 into one ordered SQL file.
 - [ ] Link the external Supabase project in Project Settings → General → External Supabase — requires the user to complete the platform connection.
-- [ ] Run the SQL file against the target database — requires the user to confirm the target is fresh and run it in SQL Editor.
+- [x] User reports running the combined migrations in Supabase SQL Editor; not independently verified, with no follow-up database access.
