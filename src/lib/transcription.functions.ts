@@ -2,8 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1";
-
 // ~10 MB of base64 is ~7.5 MB of audio; well under the 14 MB model limit.
 const MAX_BASE64_LENGTH = 10_000_000;
 
@@ -29,20 +27,22 @@ export const transcribeAudio = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => Input.parse(input))
   .handler(async ({ data }) => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) throw new Error("Voice transcription is not configured.");
+    const { getAiConfig, getTranscribeConfig } = await import("./ai-gateway.server");
+    const stt = getTranscribeConfig();
+    if (!stt) throw new Error("Voice transcription is not configured.");
+    const ai = getAiConfig();
 
     const bytes = base64ToBytes(data.audioBase64);
     if (bytes.byteLength < 2048) return { text: "" };
 
     const form = new FormData();
-    form.append("model", "google/gemini-3.5-transcribe");
+    form.append("model", stt.model);
     form.append("file", new Blob([bytes], { type: "audio/wav" }), "recording.wav");
     form.append("language", "en");
 
-    const sttRes = await fetch(`${GATEWAY}/audio/transcriptions`, {
+    const sttRes = await fetch(`${stt.baseUrl}/audio/transcriptions`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}` },
+      headers: stt.headers,
       body: form,
     });
 
@@ -61,17 +61,15 @@ export const transcribeAudio = createServerFn({ method: "POST" })
     if (!raw) return { text: "" };
 
     // Correction pass: fix misheard math terms, numbers and punctuation.
+    // Skipped (raw text returned) when no chat model is configured.
+    if (!ai) return { text: raw };
     try {
-      const fixRes = await fetch(`${GATEWAY}/chat/completions`, {
+      const fixRes = await fetch(`${ai.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json", ...ai.headers },
         body: JSON.stringify({
-          model: "openai/gpt-6-astra",
-          reasoning_effort: "low",
-          max_completion_tokens: 2000,
+          model: ai.cleanupModel,
+          ...(ai.lovable ? { reasoning_effort: "low", max_completion_tokens: 2000 } : {}),
           messages: [
             {
               role: "system",

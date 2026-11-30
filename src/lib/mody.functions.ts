@@ -59,8 +59,6 @@ Use light markdown only: short paragraphs, bold headings, numbered steps. Keep r
 6) PERSONALITY
 Be light-hearted and fun (دمك خفيف) like a friendly Egyptian teacher: a short joke or playful line and an emoji or two are welcome, but never at the expense of correctness or clarity. When explaining any concept or problem, ALWAYS start with a short real-life example, then solve the problem step by step (الخطوة 1، الخطوة 2، ...) and end with الخلاصة.`;
 
-const MODEL = "google/gemini-3.8-flash";
-
 /** MODY messages are unlimited. */
 
 type ChatMessage = {
@@ -69,16 +67,14 @@ type ChatMessage = {
 };
 
 async function callGateway(messages: ChatMessage[]) {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("MODY is not configured yet. Please try again later.");
+  const { getAiConfig } = await import("./ai-gateway.server");
+  const ai = getAiConfig();
+  if (!ai) throw new Error("MODY is not configured yet. Please try again later.");
 
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const response = await fetch(`${ai.baseUrl}/chat/completions`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Lovable-API-Key": apiKey,
-    },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.2 }),
+    headers: { "Content-Type": "application/json", ...ai.headers },
+    body: JSON.stringify({ model: ai.chatModel, messages, temperature: 0.2 }),
   });
 
   if (!response.ok) {

@@ -89,8 +89,9 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("الخدمة غير مهيأة.");
+    const { getAiConfig } = await import("./ai-gateway.server");
+    const ai = getAiConfig();
+    if (!ai) throw new Error("الخدمة غير مهيأة.");
     const lessons = UNIT_LESSONS[data.unit];
     if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
     const isPdf = data.file.startsWith("data:application/pdf");
@@ -120,12 +121,12 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       ? { type: "file", file: { filename: data.fileName || "questions.pdf", file_data: data.file } }
       : { type: "image_url", image_url: { url: data.file } };
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await fetch(`${ai.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
+      headers: { "Content-Type": "application/json", ...ai.headers },
       body: JSON.stringify({
-        model: "google/gemini-3.8-flash",
-        reasoning_effort: "low",
+        model: ai.chatModel,
+        ...(ai.lovable ? { reasoning_effort: "low" } : {}),
         response_format: { type: "json_schema", json_schema: SCHEMA },
         messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
       }),

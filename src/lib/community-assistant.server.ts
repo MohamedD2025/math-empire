@@ -1,10 +1,10 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getAiConfig, type AiConfig } from "./ai-gateway.server";
 
 // Display names only — every AI reply is still the same assistant and always shows the "AI Assistant" label.
 const AI_DISPLAY_NAMES = ["Mody","Alex","Michael","Adam","Daniel","James","Omar","Noah","Sam","Ryan","David","Leo","Max","Karim","John","Mark","Chris","Nick","Tom"];
 const pickDisplayName = () => AI_DISPLAY_NAMES[Math.floor(Math.random() * AI_DISPLAY_NAMES.length)]!;
 const AI_USER_ID = "00000000-0000-0000-0000-00000000a1e7";
-const MODEL = "google/gemini-3.8-flash";
 const BATCH_SIZE = 3;
 
 const SYSTEM = `You are "Alex", Math Empire's AI Community Assistant, replying to a post in a community of Egyptian 3rd preparatory grade mathematics students (مجتمع طلاب الرياضيات).
@@ -36,7 +36,7 @@ async function finish(jobId: string, status: string, result: string) {
   await supabaseAdmin.from("community_ai_jobs").update({ status, result, locked_until: null }).eq("id", jobId);
 }
 
-async function processJob(job: Job, apiKey: string): Promise<Outcome> {
+async function processJob(job: Job, ai: AiConfig): Promise<Outcome> {
   const { data: post } = await supabaseAdmin
     .from("community_posts")
     .select("id,title,body,category,tags")
@@ -86,10 +86,10 @@ async function processJob(job: Job, apiKey: string): Promise<Outcome> {
   if (job.reply_id) messages.push({ role: "system", content: FOLLOW_UP });
   messages.push({ role: "user", content: thread });
 
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const res = await fetch(`${ai.baseUrl}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
-    body: JSON.stringify({ model: MODEL, messages }),
+    headers: { "Content-Type": "application/json", ...ai.headers },
+    body: JSON.stringify({ model: ai.chatModel, messages }),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -126,8 +126,8 @@ export async function runCommunityAssistantQueue() {
     .maybeSingle();
   if (control?.paused_reason) return { paused: control.paused_reason, processed: 0 };
 
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return { error: "missing key", processed: 0 };
+  const ai = getAiConfig();
+  if (!ai) return { error: "missing key", processed: 0 };
 
   const { data: jobs, error } = await supabaseAdmin.rpc("claim_community_ai_jobs", { _limit: BATCH_SIZE });
   if (error) throw new Error(error.message);
@@ -135,7 +135,7 @@ export async function runCommunityAssistantQueue() {
   const results: Array<{ id: string; outcome: Outcome }> = [];
   for (const job of (jobs ?? []) as Job[]) {
     try {
-      const outcome = await processJob(job, apiKey);
+      const outcome = await processJob(job, ai);
       await finish(job.id, outcome === "replied" ? "done" : outcome === "error" ? "error" : "skipped", outcome);
       results.push({ id: job.id, outcome });
     } catch (e) {
