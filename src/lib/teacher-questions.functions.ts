@@ -113,32 +113,32 @@ async function callGeminiForQuestionPage(
 
   let response: Response;
   try {
-    response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-        "Api-Revision": "2026-05-20",
+    response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: match[1], data: match[2] } },
+            ],
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseJsonSchema: schema,
+            maxOutputTokens,
+            thinkingConfig: { thinkingLevel: "MEDIUM" },
+          },
+        }),
+        signal: AbortSignal.timeout(120_000),
       },
-      body: JSON.stringify({
-        model,
-        input: [
-          { type: "text", text: prompt },
-          { type: "image", data: match[2], mime_type: match[1] },
-        ],
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema,
-        },
-        generation_config: {
-          thinking_level: "MEDIUM",
-          max_output_tokens: maxOutputTokens,
-        },
-        store: false,
-      }),
-      signal: AbortSignal.timeout(120_000),
-    });
+    );
   } catch {
     throw new Error("تعذّر الاتصال بخدمة Gemini. حاول مرة أخرى.");
   }
@@ -183,35 +183,32 @@ async function callGeminiForQuestionPage(
   const root = payload && typeof payload === "object"
     ? payload as Record<string, unknown>
     : {};
-  const interaction = root.interaction && typeof root.interaction === "object"
-    ? root.interaction as Record<string, unknown>
-    : root;
-
-  if (typeof interaction.output_text === "string" && interaction.output_text.trim()) {
-    return interaction.output_text.trim();
+  const candidates = Array.isArray(root.candidates) ? root.candidates : [];
+  const firstCandidate = candidates[0] && typeof candidates[0] === "object"
+    ? candidates[0] as Record<string, unknown>
+    : {};
+  if (firstCandidate.finishReason === "MAX_TOKENS") {
+    throw new Error("انتهت مساحة الرد قبل اكتمال الأسئلة. قلّل عدد صفحات الملف أو ارفع كل صفحة بصورة منفصلة.");
   }
 
-  const blocks = Array.isArray(interaction.output)
-    ? interaction.output
-    : Array.isArray(interaction.steps)
-      ? interaction.steps
-      : [];
-  const textParts: string[] = [];
-  for (const block of blocks) {
-    if (!block || typeof block !== "object") continue;
-    const item = block as Record<string, unknown>;
-    if (typeof item.text === "string" && item.text.trim()) textParts.push(item.text);
-    if (Array.isArray(item.content)) {
-      for (const part of item.content) {
-        if (!part || typeof part !== "object") continue;
-        const text = (part as Record<string, unknown>).text;
-        if (typeof text === "string" && text.trim()) textParts.push(text);
-      }
-    }
-  }
+  const candidateContent = firstCandidate.content && typeof firstCandidate.content === "object"
+    ? firstCandidate.content as Record<string, unknown>
+    : {};
+  const parts = Array.isArray(candidateContent.parts) ? candidateContent.parts : [];
+  const textParts = parts.flatMap((part) => {
+    if (!part || typeof part !== "object") return [];
+    const item = part as Record<string, unknown>;
+    return item.thought === true || typeof item.text !== "string" ? [] : [item.text];
+  });
 
   const output = textParts.join("\n").trim();
-  if (!output) throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");
+  if (!output) {
+    const blockReason = root.promptFeedback && typeof root.promptFeedback === "object"
+      ? (root.promptFeedback as Record<string, unknown>).blockReason
+      : null;
+    if (blockReason) throw new Error("تعذّر تحليل الصورة بسبب قيود قراءة المحتوى. جرّب صورة أوضح.");
+    throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");
+  }
   return output;
 }
 
