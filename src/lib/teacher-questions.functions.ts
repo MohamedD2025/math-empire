@@ -42,7 +42,7 @@ const QUESTION_OUTPUT_SCHEMA = {
         properties: {
           lesson: { type: "string" },
           text: { type: "string" },
-          options: { type: "array", items: { type: "string" } },
+          options: { type: "array", items: { type: "string" }, minItems: 4, maxItems: 4 },
           answer: { type: "integer" },
           has_diagram: { type: "boolean" },
           diagram_regions: {
