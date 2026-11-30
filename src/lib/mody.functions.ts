@@ -115,7 +115,7 @@ async function callGateway(messages: ChatMessage[]) {
   if (geminiKey) {
     url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     headers["Authorization"] = "Bearer " + geminiKey;
-    model = process.env["GEMINI_MODEL"] || "gemini-1.5-flash";
+    model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
   } else {
     headers["Lovable-API-Key"] = lovableKey!;
   }
