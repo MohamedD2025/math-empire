@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   FileCheck, BookOpen, Users, MessagesSquare, Video, Bot, UserCircle,
-  History, Trophy, Lightbulb, GraduationCap, Info, LayoutGrid, X,
+  History, Trophy, Lightbulb, GraduationCap, Info, LayoutGrid, X, Sparkles,
 } from "lucide-react";
 
 const mainTabs = [
@@ -13,6 +13,7 @@ const mainTabs = [
 ] as const;
 
 const moreTabs = [
+  { to: "/tips", label: "تريكات", icon: Sparkles },
   { to: "/videos", label: "الفيديوهات", icon: Video },
   { to: "/community", label: "المجتمع", icon: Users },
   { to: "/profile", label: "بروفايلي", icon: UserCircle },
