@@ -9,8 +9,7 @@ import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { CertificateButton } from "@/components/CertificateButton";
 import { JustEarned } from "@/components/MyCertificates";
 import { maxStreak } from "@/lib/achievements";
-import type { QuestionDiagram } from "@/lib/question-diagrams";
-import { fmt, QuestionText } from "@/components/QuestionText";
+import { fmt, QuestionText, type TestQuestion } from "@/components/QuestionText";
 
 export const UNIT_LABEL = "الوحدة الأولى";
 const UNITS = [
@@ -34,8 +33,6 @@ const LEVELS: { id: Level; label: string; title: string }[] = [
   { id: "medium", label: "متوسط", title: "المستوى المتوسط" },
   { id: "hard", label: "صعب", title: "المستوى الصعب" },
 ];
-
-export type TestQuestion = { id: number; text: string; options: string[]; answer: number; selected?: number; diagrams?: QuestionDiagram[] };
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
