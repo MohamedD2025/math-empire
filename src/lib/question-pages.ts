@@ -62,6 +62,43 @@ export async function* questionPages(file: File): AsyncGenerator<string> {
   }
 }
 
+/**
+ * Split a dense worksheet page into overlapping reading bands. Smaller crops
+ * make every printed question legible to vision models and the overlap avoids
+ * cutting a question that crosses a band boundary.
+ */
+export async function splitQuestionPage(source: string, bands = 3): Promise<string[]> {
+  const image = await loadImage(source);
+  const horizontalBands = image.height >= image.width;
+  const axisLength = horizontalBands ? image.height : image.width;
+  const overlap = Math.round(axisLength * 0.045);
+  const results: string[] = [];
+
+  for (let index = 0; index < bands; index += 1) {
+    const start = Math.max(0, Math.floor((index * axisLength) / bands) - (index === 0 ? 0 : overlap));
+    const end = Math.min(
+      axisLength,
+      Math.ceil(((index + 1) * axisLength) / bands) + (index === bands - 1 ? 0 : overlap),
+    );
+    const width = horizontalBands ? image.width : end - start;
+    const height = horizontalBands ? end - start : image.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("تعذّر تقسيم صفحة الأسئلة.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+    if (horizontalBands) {
+      ctx.drawImage(image, 0, start, image.width, end - start, 0, 0, width, height);
+    } else {
+      ctx.drawImage(image, start, 0, end - start, image.height, 0, 0, width, height);
+    }
+    results.push(canvasToUploadDataURL(canvas));
+  }
+  return results;
+}
+
 function loadImage(source: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
