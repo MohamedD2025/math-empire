@@ -12,7 +12,7 @@ import {
 } from "@/lib/teacher-questions.functions";
 import { QuestionText, fmt } from "@/components/TestsView";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
-import { questionPages, cropQuestionDiagrams } from "@/lib/question-pages";
+import { questionPages, questionSections, cropQuestionDiagrams } from "@/lib/question-pages";
 
 const UNITS = [
   { id: 1, label: "الوحدة الأولى: الأعداد والعمليات عليها" },
@@ -57,20 +57,51 @@ export function QuestionUpload({ token }: { token: string }) {
     try {
       const questions: (ExtractedQuestion & { keep: boolean })[] = [];
       let page = 0;
+      let sectionsProcessed = 0;
       let fallbacks = 0;
       for await (const image of questionPages(file)) {
         setPageNumber(++page);
-        const r = await extractFn({ data: { token, unit, level, fileName: `${file.name} — ${page}`, file: image } });
-        fallbacks += r.fullPageFallbacks;
-        for (const q of r.questions) {
-          const { diagram_regions, ...question } = q;
-          const diagrams = await cropQuestionDiagrams(image, diagram_regions);
-          questions.push({ ...question, diagrams, keep: true });
+        const sections = await questionSections(image);
+
+        // Extract from overlapping page regions using the same model, prompt,
+        // schema and preview format as the original workflow.
+        for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex += 1) {
+          const section = sections[sectionIndex]!;
+          sectionsProcessed += 1;
+          const result = await extractFn({
+            data: {
+              token,
+              unit,
+              level,
+              fileName: `${file.name} — ${page} — ${sectionIndex + 1}/${sections.length}`,
+              file: section,
+            },
+          });
+          fallbacks += result.fullPageFallbacks;
+          for (const q of result.questions) {
+            const { diagram_regions, ...question } = q;
+            const diagrams = await cropQuestionDiagrams(section, diagram_regions);
+            questions.push({ ...question, diagrams, keep: true });
+          }
         }
       }
-      if (!questions.length) toast.error("لم يتم العثور على أسئلة في الملف.");
+
+      // Overlapping areas can return the same edge question twice. Remove only
+      // exact repeated stem+options; questions sharing a stem but different
+      // data or choices must remain separate.
+      const unique = new Map<string, (ExtractedQuestion & { keep: boolean })>();
+      for (const question of questions) {
+        const normalize = (value: string) =>
+          value.toLocaleLowerCase("ar").replace(/[^\\p{L}\\p{N}]/gu, "");
+        const key = `${normalize(question.text)}::${question.options.map(normalize).join("|")}`;
+        if (!unique.has(key)) unique.set(key, question);
+      }
+      const completeQuestions = [...unique.values()];
+
+      if (!completeQuestions.length) toast.error("لم يتم العثور على أسئلة في الملف.");
+      else toast.success(`تم استخراج ${completeQuestions.length} سؤالًا من ${sectionsProcessed} أجزاء.`);
       if (fallbacks) toast.warning("حُفظت الصفحة كاملة لبعض الأشكال؛ راجعها قبل إضافة الأسئلة.");
-      setFound(questions);
+      setFound(completeQuestions);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر قراءة الملف.");
     } finally {
