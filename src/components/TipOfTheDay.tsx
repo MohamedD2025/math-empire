@@ -1,15 +1,9 @@
-import { useEffect, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { TIPS, tipIndexFor } from "@/lib/tips";
 
 export function TipOfTheDay() {
-  const [index, setIndex] = useState(() => tipIndexFor(new Date()));
-
-  useEffect(() => {
-    setIndex(tipIndexFor(new Date()));
-    const id = window.setInterval(() => setIndex(tipIndexFor(new Date())), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  // The tip changes daily, so a one-minute interval only caused needless renders.
+  const index = tipIndexFor(new Date());
 
   return (
     <section aria-label="معلومة رياضية اليوم" className="border-b border-border/70 bg-card/60">
