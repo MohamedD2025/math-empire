@@ -131,7 +131,7 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     if (geminiKey) {
       apiUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
       apiHeaders["Authorization"] = `Bearer ${geminiKey}`;
-      apiModel = process.env["GEMINI_MODEL"] || "gemini-1.5-flash";
+      apiModel = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
     } else {
       apiHeaders["Lovable-API-Key"] = lovableKey!;
       apiHeaders["X-Lovable-AIG-SDK"] = "fetch";
