@@ -30,3 +30,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files (secrets live in the host's env settings, never in git)
+.env
+.env.*
+!.env.example

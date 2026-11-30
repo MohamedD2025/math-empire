@@ -45,7 +45,7 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
   const login = useServerFn(teacherLogin);
   const [code, setCode] = useState("");
   const [showCode, setShowCode] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<false | "bad" | "locked">(false);
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -54,9 +54,9 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
     try {
       const r = await login({ data: { code } });
       if (r.ok) onOk(r.token);
-      else setError(true);
+      else setError(r.locked ? "locked" : "bad");
     } catch {
-      setError(true);
+      setError("bad");
     } finally {
       setBusy(false);
     }
@@ -84,7 +84,10 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
           {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {error && <p className="mt-2 text-sm text-destructive">كود المدرس غير صحيح.</p>}
+      {error === "bad" && <p className="mt-2 text-sm text-destructive">كود المدرس غير صحيح.</p>}
+      {error === "locked" && (
+        <p className="mt-2 text-sm text-destructive">محاولات كثيرة خاطئة. حاول مرة أخرى بعد 15 دقيقة.</p>
+      )}
       <button type="submit" disabled={busy || !code} className={`${btn} mt-4`}>دخول</button>
     </form>
   );

@@ -44,14 +44,42 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// Baseline security headers. Framing is left allowed so the editor preview keeps working.
+// Content-Security-Policy. Inline scripts/styles stay allowed because TanStack Start streams
+// inline bootstrap scripts and the UI uses inline styles; everything else is locked to the app,
+// Google Fonts and Supabase (API, realtime and storage for avatars, uploads and diagrams).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://*.supabase.co",
+  "media-src 'self' blob: data: https://*.supabase.co",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "frame-src 'self' blob: https://*.supabase.co",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+// Baseline security headers (also stops the site being framed by other origins).
 function withSecurityHeaders(response: Response): Response {
   try {
     const h = response.headers;
     h.set("X-Content-Type-Options", "nosniff");
     h.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-    h.set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)");
+    h.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+    h.set(
+      "Permissions-Policy",
+      "camera=(), geolocation=(), microphone=(self), payment=(), usb=(), interest-cohort=()",
+    );
+    h.set("X-Frame-Options", "DENY");
+    h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    h.set("X-Permitted-Cross-Domain-Policies", "none");
+    if ((h.get("content-type") ?? "").includes("text/html")) h.set("Content-Security-Policy", CSP);
     return response;
   } catch {
     return response; // immutable headers (e.g. passthrough responses)

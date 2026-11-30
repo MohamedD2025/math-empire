@@ -9,10 +9,18 @@ export const teacherLogin = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ code: z.string().max(100) }).parse(d))
   .handler(async ({ data }) => {
     const { safeEqual, sign } = await import("./teacher-auth.server");
+    const { clientKey, isLocked, registerFailure, clearFailures } = await import("./rate-limit.server");
+    const key = await clientKey();
+    if (isLocked(key)) return { ok: false as const, locked: true as const };
     const code = process.env["TEACHER_CODE"];
-    if (!code || !safeEqual(data.code, code)) return { ok: false as const };
+    if (!code || !safeEqual(data.code, code)) {
+      registerFailure(key);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return { ok: false as const, locked: false as const };
+    }
     const secret = process.env["TEACHER_TOKEN_SECRET"];
     if (!secret) throw new Error("Teacher authorization is not configured");
+    clearFailures(key);
     const exp = String(Date.now() + TOKEN_TTL_MS);
     return { ok: true as const, token: `${exp}.${sign(`teacher:${exp}`, secret)}` };
   });
