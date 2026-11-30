@@ -34,6 +34,7 @@ const unitBank = (unit: number, l: "easy" | "medium" | "hard") => [
 const TEST_SIZE = 10;
 
 type Level = "easy" | "medium" | "hard";
+type QuizQuestion = TestQuestion & { modyUsed?: boolean };
 const LEVELS: { id: Level; label: string; title: string }[] = [
   { id: "easy", label: "سهل", title: "المستوى السهل" },
   { id: "medium", label: "متوسط", title: "المستوى المتوسط" },
@@ -70,7 +71,7 @@ export function TestsView() {
   const navigate = useNavigate();
   const [unit, setUnit] = useState<number | null>(null);
   const [level, setLevel] = useState<Level | null>(null);
-  const [questions, setQuestions] = useState<TestQuestion[]>([]);
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -188,6 +189,9 @@ export function TestsView() {
       toast.error("تعذّر تسجيل الإجابة. أعد بدء الاختبار.");
       return;
     }
+    // A question sent to MODY is still answerable, but never earns points.
+    if (cq.modyUsed) return;
+
     const awardTask: Promise<void> = submitAnswerFn({
       data: { attemptId, questionId: cq.id, selected: cq.options[choice]! },
     })
@@ -373,26 +377,35 @@ export function TestsView() {
   const last = index === questions.length - 1;
 
   function askMody() {
-    const diagramDescriptions =
-      q.diagrams?.map((diagram, i) => `الرسم التوضيحي ${i + 1}: ${diagram.alt}`).join("\n") ?? "";
+    const assistedQuestions = questions.map((question, i) =>
+      i === index ? { ...question, modyUsed: true } : question,
+    );
     const prompt = [
-      "اشرح لي سؤال الرياضيات التالي خطوة بخطوة وبأسلوب بسيط، وابدأ بتوضيح الفكرة أو القاعدة المطلوبة قبل الحل. لا تكتفِ بذكر الاختيار الصحيح.",
+      "حل السؤال وحدد الإجابة الصحيحة من الاختيارات. ابدأ بوضوح بكتابة: الإجابة الصحيحة هي (حرف الاختيار) ثم نص الإجابة. بعد ذلك اشرح طريقة الحل خطوة بخطوة وبأسلوب بسيط. لا تكتفِ بتلميح ولا تخفِ الإجابة.",
       `السؤال: ${q.text}`,
       `الاختيارات:\n${q.options.map((option, i) => `${LETTERS[i]}) ${option}`).join("\n")}`,
-      diagramDescriptions,
-      "ساعدني أفهم طريقة الحل بنفسي، واشرح سبب كل خطوة.",
+      q.diagrams?.map((diagram, i) => `الرسم التوضيحي ${i + 1}: ${diagram.alt}`).join("\n") ?? "",
+      "اعرض الإجابة النهائية بوضوح، واشرح لماذا هي صحيحة.",
     ]
       .filter(Boolean)
       .join("\n\n");
 
     try {
+      if (!storeKey) throw new Error("Active test is not ready to save.");
+      // Save the anti-cheat flag before leaving this page so it survives navigation.
+      localStorage.setItem(
+        storeKey,
+        JSON.stringify({ unit, level, questions: assistedQuestions, index, choice, submitted, attemptId }),
+      );
+      setQuestions(assistedQuestions);
       const firstDiagram = q.diagrams?.[0]?.image;
       if (firstDiagram) sessionStorage.setItem("mody-pending-image", firstDiagram);
       else sessionStorage.removeItem("mody-pending-image");
       sessionStorage.setItem("mody-pending-question", prompt);
+      sessionStorage.setItem("mody-return-to-test", "1");
       void navigate({ to: "/mody" });
     } catch {
-      toast.error("تعذّر تجهيز السؤال لإرساله إلى MODY. حاول مرة أخرى.");
+      toast.error("تعذّر حفظ حالة الاختبار أو تجهيز السؤال. حاول مرة أخرى.");
     }
   }
 
@@ -446,14 +459,16 @@ export function TestsView() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={askMody}
-            className="inline-flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Ask MODY
-          </button>
+          {!submitted && !q.modyUsed && (
+            <button
+              type="button"
+              onClick={askMody}
+              className="inline-flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Ask MODY
+            </button>
+          )}
           {!submitted ? (
             <button
               type="button"
@@ -471,6 +486,11 @@ export function TestsView() {
             </button>
           )}
         </div>
+        {q.modyUsed && (
+          <p className="mt-3 text-xs font-medium text-amber-600">
+            استخدمت MODY في هذا السؤال؛ يمكنك حله، لكن لن تحصل على نقاطه.
+          </p>
+        )}
       </div>
     </div>
   );
