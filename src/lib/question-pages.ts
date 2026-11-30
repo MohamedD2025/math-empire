@@ -79,11 +79,12 @@ export async function cropQuestionDiagrams(source: string, regions: DiagramRegio
  */
 export async function questionSections(source: string): Promise<string[]> {
   const image = await loadImage(source);
-  const splitAlongY = image.height >= image.width;
-  const axisLength = splitAlongY ? image.height : image.width;
+  const axisLength = image.height;
   const overlap = Math.round(axisLength * 0.08);
   const sections: string[] = [];
 
+  // Keep the full page width in every request so Arabic question lines,
+  // equations and answer choices are never cut horizontally.
   for (let index = 0; index < 3; index += 1) {
     const start = Math.max(
       0,
@@ -93,8 +94,8 @@ export async function questionSections(source: string): Promise<string[]> {
       axisLength,
       Math.ceil(((index + 1) * axisLength) / 3) + (index === 2 ? 0 : overlap),
     );
-    const width = splitAlongY ? image.width : end - start;
-    const height = splitAlongY ? end - start : image.height;
+    const width = image.width;
+    const height = end - start;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -102,14 +103,7 @@ export async function questionSections(source: string): Promise<string[]> {
     if (!ctx) throw new Error("تعذّر تجهيز أجزاء صفحة الأسئلة.");
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, width, height);
-
-    if (splitAlongY) {
-      ctx.drawImage(image, 0, start, image.width, end - start, 0, 0, width, height);
-    } else {
-      ctx.drawImage(image, start, 0, end - start, image.height, 0, 0, width, height);
-    }
-
-    // JPEG keeps printed text sharp while reducing request size substantially.
+    ctx.drawImage(image, 0, start, image.width, height, 0, 0, width, height);
     sections.push(canvas.toDataURL("image/jpeg", 0.94));
   }
 
