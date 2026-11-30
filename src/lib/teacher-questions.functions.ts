@@ -4,6 +4,7 @@ import { UNIT_LESSONS } from "./unit-lessons";
 import { QuestionDiagramSchema, DiagramRegionSchema } from "./question-diagrams";
 
 const Level = z.enum(["easy", "medium", "hard"]);
+const LEVEL_AR = { easy: "سهل", medium: "متوسط", hard: "صعب" } as const;
 const Unit = z.number().int().min(1).max(4);
 const Question = z.object({
   lesson: z.string().min(1).max(200),
