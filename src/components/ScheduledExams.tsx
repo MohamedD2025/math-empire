@@ -19,12 +19,13 @@ type Running = {
 };
 type Result = { title: string; score: number; correct: number; total: number };
 
-function useNow(ms = 1000) {
+function useNow(enabled: boolean, ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!enabled) return;
     const t = setInterval(() => setNow(Date.now()), ms);
     return () => clearInterval(t);
-  }, [ms]);
+  }, [enabled, ms]);
   return now;
 }
 
@@ -51,8 +52,12 @@ export function ScheduledExams({ children }: { children: ReactNode }) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const submittingRef = useRef(false);
-  const now = useNow();
   const { data } = useQuery({ queryKey: ["my_scheduled_exams"], queryFn: () => listFn(), refetchInterval: 60_000 });
+  const hasUpcomingExam = (data?.exams ?? []).some(
+    (exam) => new Date(exam.ends_at).getTime() > Date.now(),
+  );
+  // No ticking timer on the home page when there is no scheduled exam.
+  const now = useNow(Boolean(running) || hasUpcomingExam);
   const skew = data ? new Date(data.now).getTime() - Date.now() : 0;
 
   async function begin(examId: string) {
