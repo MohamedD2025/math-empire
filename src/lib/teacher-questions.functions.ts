@@ -112,105 +112,140 @@ async function callGeminiForQuestionPage(
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(imageDataUrl);
   if (!match) throw new Error("تعذّر تجهيز صورة الصفحة لإرسالها إلى Gemini.");
 
-  let response: Response;
-  try {
-    response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{
-            role: "user",
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: match[1], data: match[2] } },
-            ],
-          }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseJsonSchema: schema,
-            maxOutputTokens,
-            thinkingConfig: { thinkingLevel: "MEDIUM" },
-          },
-        }),
-        signal: AbortSignal.timeout(120_000),
-      },
-    );
-  } catch {
-    throw new Error("تعذّر الاتصال بخدمة Gemini. حاول مرة أخرى.");
-  }
+  // Match MODY's Gemini model first, then use Google's lighter Flash-Lite model
+  // when that model's per-model quota is exhausted.
+  const models = [...new Set([model, "gemini-3.5-flash-lite"])];
+  let lastStatus = 0;
+  let lastProviderMessage = "";
 
-  const responseText = await response.text();
-  if (!response.ok) {
-    let providerMessage = "";
+  for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
+    const currentModel = models[modelIndex]!;
+    let response: Response;
     try {
-      const errorPayload = JSON.parse(responseText) as { error?: { message?: string } };
-      providerMessage = errorPayload.error?.message ?? "";
+      response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(currentModel) + ":generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{
+              role: "user",
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: match[1], data: match[2] } },
+              ],
+            }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseJsonSchema: schema,
+              maxOutputTokens,
+              thinkingConfig: { thinkingLevel: "LOW" },
+            },
+          }),
+          signal: AbortSignal.timeout(120_000),
+        },
+      );
+    } catch (error) {
+      console.error("Gemini question extraction connection error", currentModel, error);
+      if (modelIndex < models.length - 1) continue;
+      throw new Error("تعذّر الاتصال بخدمة Gemini. حاول مرة أخرى.");
+    }
+
+    const responseText = await response.text();
+    if (!response.ok) {
+      let providerMessage = "";
+      try {
+        const errorPayload = JSON.parse(responseText) as {
+          error?: { message?: string; status?: string; details?: unknown[] };
+        };
+        providerMessage = errorPayload.error?.message ?? "";
+      } catch {
+        providerMessage = responseText.slice(0, 300);
+      }
+
+      lastStatus = response.status;
+      lastProviderMessage = providerMessage;
+      console.error("Gemini question extraction API error", JSON.stringify({
+        model: currentModel,
+        status: response.status,
+        body: responseText.slice(0, 1200),
+      }));
+
+      if (
+        modelIndex < models.length - 1 &&
+        (response.status === 429 || response.status === 404 ||
+          [500, 502, 503, 504].includes(response.status))
+      ) {
+        console.warn("Question extraction switching Gemini model", models[modelIndex + 1]);
+        continue;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.");
+      }
+      if (response.status === 429) {
+        throw new Error(
+          "حصة Gemini وصلت إلى الحد المتاح في النموذجين المستخدمين. انتظر تجدد الحصة أو راجع حدود المشروع في Google AI Studio.",
+        );
+      }
+      if (response.status === 404) {
+        throw new Error("نموذج Gemini المحدد غير متاح. راجع GEMINI_MODEL أو AI_CHAT_MODEL في إعدادات Vercel.");
+      }
+      if ([500, 502, 503, 504].includes(response.status)) {
+        throw new Error("خدمة Gemini مشغولة مؤقتًا على النماذج المتاحة. حاول مرة أخرى بعد قليل.");
+      }
+      throw new Error(
+        providerMessage
+          ? "رفض Gemini طلب استخراج الأسئلة: " + providerMessage
+          : "تعذّر استخراج الأسئلة من Gemini (" + response.status + ").",
+      );
+    }
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(responseText);
     } catch {
-      providerMessage = responseText.slice(0, 300);
+      throw new Error("أعاد Gemini استجابة غير مفهومة. حاول مرة أخرى.");
     }
 
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.");
+    const root = payload && typeof payload === "object"
+      ? payload as Record<string, unknown>
+      : {};
+    const candidates = Array.isArray(root.candidates) ? root.candidates : [];
+    const firstCandidate = candidates[0] && typeof candidates[0] === "object"
+      ? candidates[0] as Record<string, unknown>
+      : {};
+    if (firstCandidate.finishReason === "MAX_TOKENS") {
+      throw new Error("انتهت مساحة الرد قبل اكتمال الأسئلة. قلّل عدد صفحات الملف أو ارفع كل صفحة بصورة منفصلة.");
     }
-    if (response.status === 404) {
-      throw new Error("نموذج Gemini المحدد غير متاح. راجع إعداد GEMINI_MODEL في Vercel.");
+
+    const candidateContent = firstCandidate.content && typeof firstCandidate.content === "object"
+      ? firstCandidate.content as Record<string, unknown>
+      : {};
+    const parts = Array.isArray(candidateContent.parts) ? candidateContent.parts : [];
+    const textParts = parts.flatMap((part) => {
+      if (!part || typeof part !== "object") return [];
+      const item = part as Record<string, unknown>;
+      return item.thought === true || typeof item.text !== "string" ? [] : [item.text];
+    });
+
+    const output = textParts.join("\n").trim();
+    if (!output) {
+      const blockReason = root.promptFeedback && typeof root.promptFeedback === "object"
+        ? (root.promptFeedback as Record<string, unknown>).blockReason
+        : null;
+      if (blockReason) throw new Error("تعذّر تحليل الصورة بسبب قيود قراءة المحتوى. جرّب صورة أوضح.");
+      throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");
     }
-    if (response.status === 429) {
-      throw new Error("حصة Gemini مشغولة أو مستهلكة حاليًا. حاول بعد تجدد الحصة.");
-    }
-    if ([500, 502, 503, 504].includes(response.status)) {
-      throw new Error("خدمة Gemini مشغولة مؤقتًا. حاول مرة أخرى بعد قليل.");
-    }
-    console.error("Gemini question extraction API error", response.status, providerMessage);
-    throw new Error(
-      providerMessage
-        ? "رفض Gemini طلب استخراج الأسئلة: " + providerMessage
-        : "تعذّر استخراج الأسئلة من Gemini (" + response.status + ").",
-    );
+    console.info("Question extraction completed with Gemini", currentModel);
+    return output;
   }
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(responseText);
-  } catch {
-    throw new Error("أعاد Gemini استجابة غير مفهومة. حاول مرة أخرى.");
-  }
-
-  const root = payload && typeof payload === "object"
-    ? payload as Record<string, unknown>
-    : {};
-  const candidates = Array.isArray(root.candidates) ? root.candidates : [];
-  const firstCandidate = candidates[0] && typeof candidates[0] === "object"
-    ? candidates[0] as Record<string, unknown>
-    : {};
-  if (firstCandidate.finishReason === "MAX_TOKENS") {
-    throw new Error("انتهت مساحة الرد قبل اكتمال الأسئلة. قلّل عدد صفحات الملف أو ارفع كل صفحة بصورة منفصلة.");
-  }
-
-  const candidateContent = firstCandidate.content && typeof firstCandidate.content === "object"
-    ? firstCandidate.content as Record<string, unknown>
-    : {};
-  const parts = Array.isArray(candidateContent.parts) ? candidateContent.parts : [];
-  const textParts = parts.flatMap((part) => {
-    if (!part || typeof part !== "object") return [];
-    const item = part as Record<string, unknown>;
-    return item.thought === true || typeof item.text !== "string" ? [] : [item.text];
-  });
-
-  const output = textParts.join("\n").trim();
-  if (!output) {
-    const blockReason = root.promptFeedback && typeof root.promptFeedback === "object"
-      ? (root.promptFeedback as Record<string, unknown>).blockReason
-      : null;
-    if (blockReason) throw new Error("تعذّر تحليل الصورة بسبب قيود قراءة المحتوى. جرّب صورة أوضح.");
-    throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");
-  }
-  return output;
+  console.error("Gemini question extraction models exhausted", lastStatus, lastProviderMessage);
+  throw new Error("تعذّر على نماذج Gemini المتاحة معالجة الصورة حاليًا.");
 }
 
 function parseJsonObject(raw: string): unknown {
@@ -299,7 +334,11 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     if (!apiKey) {
       throw new Error("مفتاح Gemini غير مضبوط في إعدادات Vercel. أضف GEMINI_API_KEY.");
     }
-    const model = (process.env["GEMINI_MODEL"] || "gemini-3.8-flash").trim();
+    const model = (
+      process.env["GEMINI_MODEL"] ||
+      process.env["AI_CHAT_MODEL"] ||
+      "gemini-flash-latest"
+    ).trim();
     if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
       throw new Error("قيمة GEMINI_MODEL غير صالحة في إعدادات Vercel.");
     }
@@ -343,50 +382,17 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       "أعد JSON فقط دون أي مقدمة أو شرح خارج JSON.",
     ].join("\n");
 
-    const countPrompt = [
-      "افحص صورة صفحة امتحان الرياضيات كاملة من أعلى لأسفل.",
-      "مهمتك الآن العد فقط، لا تستخرج الأسئلة ولا تحلها.",
-      "احسب عدد الأسئلة المستقلة المختلفة الظاهرة في الصفحة. لا تحسب الاختيارات أو الفروع التابعة للسؤال نفسه.",
-      "لا تتوقف عند بداية الصفحة؛ افحص آخر سطر وآخر جزء في الصورة.",
-      "إذا ظهر السؤال نفسه مكررًا، احسبه مرة واحدة.",
-      "إذا كان السؤال ظاهرًا لكنه غير مقروء، أدخله في العدد الكلي وعدّه أيضًا ضمن unreadable_question_count.",
-      "أعد JSON فقط يحتوي على detected_question_count و unreadable_question_count.",
-    ].join("\n");
-
-    let auditedCount = 0;
-    let auditedUnreadable = 0;
-    try {
-      const countRaw = await callGeminiForQuestionPage(
-        apiKey, model, data.file, countPrompt, COUNT_OUTPUT_SCHEMA, 512,
-      );
-      const countData = GeminiCountOutput.safeParse(parseJsonObject(countRaw));
-      if (countData.success) {
-        auditedCount = countData.data.detected_question_count;
-        auditedUnreadable = countData.data.unreadable_question_count;
-      }
-    } catch (error) {
-      // The extraction pass still runs; its own detected count becomes the fallback.
-      console.warn("Gemini independent question count failed", error);
-    }
-
-    const extractionPrompt = commonInstructions + (
-      auditedCount > 0
-        ? "\n\nفحص العد المستقل رصد " + auditedCount +
-          " سؤالًا مختلفًا في هذه الصفحة. يجب أن يحتوي questions على كل هذه الأسئلة المقروءة، ولا تكتفِ بعدد أقل."
-        : ""
-    );
-
     const firstRaw = await callGeminiForQuestionPage(
-      apiKey, model, data.file, extractionPrompt, QUESTION_OUTPUT_SCHEMA, 14_000,
+      apiKey, model, data.file, commonInstructions, QUESTION_OUTPUT_SCHEMA, 14_000,
     );
     const first = parseGeminiPageOutput(firstRaw);
 
     let mergedQuestions = [...first.questions];
-    let targetCount = Math.max(auditedCount, first.detectedQuestionCount, mergedQuestions.length);
-    let unreadableCount = Math.max(auditedUnreadable, first.unreadableQuestionCount);
+    let targetCount = Math.max(first.detectedQuestionCount, mergedQuestions.length);
+    let unreadableCount = first.unreadableQuestionCount;
 
-    // If the visual count and extracted list differ, ask Gemini to scan again for only the missing items.
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    // Use one targeted completion pass only when the count and extracted list disagree.
+    for (let attempt = 0; attempt < 1; attempt += 1) {
       const uniqueBefore = deduplicateModelQuestions(mergedQuestions).questions;
       const missingBefore = Math.max(0, targetCount - uniqueBefore.length, unreadableCount);
       if (missingBefore === 0) break;
