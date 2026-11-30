@@ -10,7 +10,7 @@ import {
   teacherDeleteQuestion,
   type ExtractedQuestion,
 } from "@/lib/teacher-questions.functions";
-import { QuestionText, fmt } from "@/components/TestsView";
+import { QuestionText } from "@/components/TestsView";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { questionPages, splitQuestionPage, cropQuestionDiagrams } from "@/lib/question-pages";
 
@@ -48,7 +48,7 @@ export function QuestionUpload({ token }: { token: string }) {
 
   async function extract() {
     if (!file) return;
-    if (!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
       toast.error("ارفع صورة (JPG/PNG/WEBP) أو ملف PDF أقل من 10 ميجابايت.");
       return;
     }
@@ -93,7 +93,9 @@ export function QuestionUpload({ token }: { token: string }) {
       // options are similar or one option needs manual review.
       const unique = new Map<string, PreviewQuestion>();
       for (const question of questions) {
-        const key = question.text.toLocaleLowerCase("ar").replace(/[^\\p{L}\\p{N}]/gu, "");
+        const textKey = question.text.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
+        const optionsKey = question.options.map((option) => option.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "")).join("|");
+        const key = `${textKey}::${optionsKey}`;
         if (!unique.has(key)) unique.set(key, question);
       }
       const extracted = [...unique.values()];
@@ -118,6 +120,10 @@ export function QuestionUpload({ token }: { token: string }) {
     if (!selected.length) return;
     if (selected.some((q) => q.options.some((option) => !option.trim() || option.startsWith("اختيار غير مقروء")))) {
       toast.error("فيه اختيارات ناقصة. راجعها واكتب الاختيارات غير المقروءة قبل الحفظ.");
+      return;
+    }
+    if (selected.some((q) => (q.reviewNotes ?? []).some((note) => note.includes("الإجابة الصحيحة")))) {
+      toast.error("راجع الإجابة الصحيحة لكل سؤال قبل الحفظ.");
       return;
     }
     const qs = selected.map(({ keep: _k, reviewNotes: _review, ...q }) => q);
