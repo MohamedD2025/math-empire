@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CalendarClock, Timer } from "lucide-react";
 import { listMyExams, startExam, submitExam } from "@/lib/scheduled-exams.functions";
-import { QuestionText, fmt } from "@/components/TestsView";
+import { QuestionText, fmt } from "@/components/QuestionText";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { CertificateButton } from "@/components/CertificateButton";
 
