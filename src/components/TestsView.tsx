@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,6 +63,8 @@ export function TestsView() {
   const [submitted, setSubmitted] = useState(false);
   const [done, setDone] = useState(false);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const pendingAwardsRef = useRef<Promise<void>[]>([]);
   const startAttemptFn = useServerFn(startAttempt);
   const submitAnswerFn = useServerFn(submitAnswer);
   const [userId, setUserId] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export function TestsView() {
           const raw = localStorage.getItem(`df_active_test_${uid}`);
           if (raw) {
             const s = JSON.parse(raw);
-            if (s && s.level && Array.isArray(s.questions) && s.questions.length) {
+            if (s && s.level && Array.isArray(s.questions) && s.questions.length && typeof s.attemptId === "string") {
               setUnit(s.unit ?? 1);
               setLevel(s.level);
               setQuestions(s.questions);
@@ -98,6 +100,8 @@ export function TestsView() {
               setSubmitted(!!s.submitted);
               setAttemptId(s.attemptId ?? null);
               setDone(false);
+            } else {
+              localStorage.removeItem("df_active_test_" + uid);
             }
           }
         } catch {}
@@ -126,18 +130,27 @@ export function TestsView() {
     setDone(false);
   }
 
-  function start(l: Level) {
-    setLevel(l);
-    setDone(false);
-    setIndex(0);
-    setChoice(null);
-    setSubmitted(false);
+  async function start(l: Level) {
+    if (starting) return;
+    setStarting(true);
     const qs = buildTest(unitBank(unit ?? 1, l));
-    setQuestions(qs);
-    setAttemptId(null);
-    startAttemptFn({ data: { level: l, questionIds: qs.map((q) => q.id) } })
-      .then((r) => setAttemptId(r.attemptId))
-      .catch(() => toast.error("تعذّر تسجيل محاولة النقاط"));
+    try {
+      // Do not show the first question until the server has created the attempt.
+      // Otherwise a fast answer can be submitted before attemptId exists and earn no points.
+      const r = await startAttemptFn({ data: { level: l, questionIds: qs.map((q) => q.id) } });
+      pendingAwardsRef.current = [];
+      setAttemptId(r.attemptId);
+      setLevel(l);
+      setDone(false);
+      setIndex(0);
+      setChoice(null);
+      setSubmitted(false);
+      setQuestions(qs);
+    } catch {
+      toast.error("تعذّر بدء الاختبار. حاول مرة أخرى.");
+    } finally {
+      setStarting(false);
+    }
   }
 
   function submit(picked: number | null = choice) {
@@ -147,14 +160,21 @@ export function TestsView() {
     setQuestions((qs) => qs.map((q, i) => (i === index ? { ...q, selected: choice } : q)));
     setSubmitted(true);
     const cq = questions[index];
-    if (cq && attemptId) {
-      submitAnswerFn({ data: { attemptId, questionId: cq.id, selected: cq.options[choice]! } })
-        .then((r) => {
-          if (r.correct && r.total !== null) queryClient.setQueryData(["my_points"], r.total);
-          queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
-        })
-        .catch(() => toast.error("تعذّر حفظ النقاط"));
+    if (!cq || !attemptId) {
+      toast.error("تعذّر تسجيل الإجابة. أعد بدء الاختبار.");
+      return;
     }
+    const awardTask: Promise<void> = submitAnswerFn({
+      data: { attemptId, questionId: cq.id, selected: cq.options[choice]! },
+    })
+      .then((r) => {
+        if (r.correct && r.total !== null) queryClient.setQueryData(["my_points"], r.total);
+        void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      })
+      .catch(() => {
+        toast.error("تعذّر حفظ النقاط");
+      });
+    pendingAwardsRef.current.push(awardTask);
   }
 
   async function next() {
@@ -164,6 +184,9 @@ export function TestsView() {
       setSubmitted(false);
       return;
     }
+    // Wait for every answer request so the final score and points are not left racing in the background.
+    await Promise.all(pendingAwardsRef.current);
+    pendingAwardsRef.current = [];
     setDone(true);
     const correct = questions.filter((q) => q.selected === q.answer).length;
     const row = {
@@ -225,7 +248,7 @@ export function TestsView() {
               <p className="mt-3 text-xs text-muted-foreground">لا توجد أسئلة متاحة بعد</p>
             </div>
           ) : (
-            <button key={l.id} onClick={() => start(l.id)} className="panel p-6 text-start transition-colors hover:border-primary">
+            <button key={l.id} disabled={starting} onClick={() => void start(l.id)} className="panel p-6 text-start transition-colors hover:border-primary disabled:opacity-50">
               <p className="text-xl font-semibold text-primary">{l.label}</p>
               <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
               <p className="mt-3 text-xs text-muted-foreground">
@@ -259,7 +282,7 @@ export function TestsView() {
             <div><dt className="text-muted-foreground">الوحدة</dt><dd className="mt-1 font-semibold">{unitLabel}</dd></div>
           </dl>
           <div className="mt-8 flex flex-wrap gap-2">
-            <button onClick={() => start(level)} className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+            <button disabled={starting} onClick={() => void start(level)} className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
               إعادة الاختبار
             </button>
             <CertificateButton title={`اختبار ${unitLabel}`} score={Math.round((correct / TEST_SIZE) * 100)} />
