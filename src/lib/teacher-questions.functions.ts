@@ -294,7 +294,6 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
 
     let fullPageFallbacks = 0;
     let omittedCandidates = 0;
-    const seen = new Set<string>();
     const questions = list.flatMap((item) => {
       const parsed = Candidate.safeParse(item);
       const candidate = parsed.success ? parsed.data : null;
@@ -304,9 +303,10 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       }
 
       const text = clean(candidate.text);
-      const key = text.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
-      if (!key || seen.has(key)) return [];
-      seen.add(key);
+      if (!text) {
+        omittedCandidates += 1;
+        return [];
+      }
 
       const reviewNotes: string[] = [];
       const rawOptions = Array.isArray(candidate.options) ? candidate.options : [];
