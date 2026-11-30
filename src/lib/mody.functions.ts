@@ -62,6 +62,38 @@ type ChatMessage = {
   content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 };
 
+function hasPracticalExampleHeading(text: string): boolean {
+  const firstLine = text.normalize("NFKC").trimStart().split("\n", 1)[0] ?? "";
+  return /^(?:#{1,6}\\s*)?(?:\\*\\*)?مثال عملي من الحياة(?:\\*\\*)?\\s*[:：]/u.test(firstLine);
+}
+
+async function callGatewayWithRequiredExample(messages: ChatMessage[]): Promise<string> {
+  const firstReply = await callGateway(messages);
+  if (hasPracticalExampleHeading(firstReply)) return firstReply;
+
+  console.warn("MODY response missed the mandatory practical-example heading; requesting a correction.");
+
+  const correctedReply = await callGateway([
+    ...messages,
+    { role: "assistant", content: firstReply },
+    {
+      role: "user",
+      content:
+        "أعد كتابة إجابتك السابقة كاملة. الرد السابق خالف شرطًا إلزاميًا: لم يبدأ بمثال عملي من الحياة. " +
+        "ابدأ أول سطر حرفيًا بعنوان **مثال عملي من الحياة:**، ثم اكتب مثالًا واقعيًا صحيحًا ومحددًا " +
+        "يوضح نفس الفكرة الموجودة في سؤال الطالب، وبعده اربط المثال بالرياضيات ثم أجب خطوة بخطوة واختم بالخلاصة. " +
+        "لا تذكر أنك تصحح إجابة سابقة، ولا تتجاوز المثال حتى لو كان السؤال سهلًا.",
+    },
+  ]);
+
+  if (!hasPracticalExampleHeading(correctedReply)) {
+    console.error("MODY correction still missed the mandatory practical-example heading.");
+    throw new Error("لم يتمكن MODY من إعداد مثال عملي واضح قبل الإجابة. أعد إرسال السؤال.");
+  }
+
+  return correctedReply;
+}
+
 function cleanModyResponse(text: string): string {
   let s = (text || "").normalize("NFKC");
   s = s.replace(/\x60\x60\x60(?:[a-zA-Z]+)?\s*([\s\S]*?)\x60\x60\x60/g, "$1");
@@ -310,8 +342,16 @@ export const sendModyMessage = createServerFn({ method: "POST" })
     if (historyError) throw new Error(historyError.message);
 
     const messages: ChatMessage[] = [
-      { role: "system", content: MODY_SYSTEM_PROMPT },
-      { role: "system", content: NEGOTIATION_REASONING },
+      {
+        role: "system",
+        content:
+          MODY_SYSTEM_PROMPT +
+          "\\n\\n" +
+          NEGOTIATION_REASONING +
+          "\\n\\nMANDATORY RESPONSE GATE: The first line of EVERY reply must be exactly the heading " +
+          '"مثال عملي من الحياة:" followed by a concrete and accurate everyday-life example that matches the student\'s question. ' +
+          "Never answer before this example. Do not imitate earlier assistant messages if they omitted it.",
+      },
       ...(history ?? []).map((m) => ({
         role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
         content: m.content,
@@ -335,7 +375,7 @@ export const sendModyMessage = createServerFn({ method: "POST" })
 
     // Call the AI first, so a failure never leaves a dangling unanswered message
     // MODY messages are unlimited and never consume any allowance.
-    const reply = await callGateway(messages);
+    const reply = await callGatewayWithRequiredExample(messages);
 
     const { data: inserted, error: insertError } = await supabase
       .from("mody_messages")
