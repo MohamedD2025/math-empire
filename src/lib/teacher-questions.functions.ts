@@ -99,7 +99,6 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
     const lessons = UNIT_LESSONS[data.unit];
     if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
-    const isPdf = data.file.startsWith("data:application/pdf");
     const prompt = `أنت خبير في رياضيات الصف الثالث الإعدادي (مصر). مهمتك: استخراج أسئلة الاختيار من متعدد من الملف المرفق بدقة تامة.
 
 خطوات العمل:
@@ -198,7 +197,7 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       .flatMap((step) => step.content ?? [])
       .filter((part) => part.type === "text" && typeof part.text === "string")
       .map((part) => part.text ?? "")
-      .join("\\n");
+      .join("\n");
     if (!raw.trim()) {
       throw new Error(
         payload?.status === "in_progress"
