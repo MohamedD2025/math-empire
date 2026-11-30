@@ -10,7 +10,7 @@ import {
   teacherDeleteQuestion,
   type ExtractedQuestion,
 } from "@/lib/teacher-questions.functions";
-import { QuestionText, fmt } from "@/components/TestsView";
+import { QuestionText, fmt } from "@/components/QuestionText";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { questionPages, cropQuestionDiagrams, splitQuestionPage } from "@/lib/question-pages";
 
