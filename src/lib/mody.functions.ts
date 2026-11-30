@@ -105,54 +105,24 @@ async function callGateway(messages: ChatMessage[]) {
     throw new Error("لم يتم العثور على مفتاح الذكاء الاصطناعي (يرجى إضافة GEMINI_API_KEY أو LOVABLE_API_KEY).");
   }
 
-  const body = JSON.stringify({ model: process.env["GEMINI_MODEL"] || "gemini-3.8-flash", messages, temperature: 0.2 });
-  let response: Response;
-  let usingLovableFallback = false;
+  const primaryModel = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
+  const alternateModel = process.env["AI_CHAT_MODEL"];
+  const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  const transientStatuses = [429, 500, 502, 503, 504];
+  const shouldFallback = (res: Response | null) => !res || transientStatuses.includes(res.status);
 
-  if (geminiKey) {
-    try {
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + geminiKey,
-        },
-        body,
-      });
+  const requestGemini = (model: string) =>
+    fetch(geminiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + geminiKey,
+      },
+      body: JSON.stringify({ model, messages, temperature: 0.2 }),
+    });
 
-      // A 429 means Gemini is throttling this project. A transient 5xx can
-      // also mean the primary provider is temporarily unavailable.
-      if (!response.ok && lovableKey && [429, 500, 502, 503, 504].includes(response.status)) {
-        console.warn("MODY Gemini unavailable; switching to Lovable fallback", response.status);
-        usingLovableFallback = true;
-        response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Lovable-API-Key": lovableKey,
-          },
-          body: JSON.stringify({ model: "google/gemini-3.8-flash", messages, temperature: 0.2 }),
-        });
-      }
-    } catch (error) {
-      if (!lovableKey) {
-        console.error("MODY Gemini request failed", error);
-        throw new Error("تعذّر الاتصال بخدمة مودي حالياً. يرجى المحاولة لاحقاً.");
-      }
-      console.warn("MODY Gemini request failed; switching to Lovable fallback", error);
-      usingLovableFallback = true;
-      response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Lovable-API-Key": lovableKey,
-        },
-        body: JSON.stringify({ model: "google/gemini-3.8-flash", messages, temperature: 0.2 }),
-      });
-    }
-  } else {
-    usingLovableFallback = true;
-    response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const requestLovable = () =>
+    fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -160,13 +130,51 @@ async function callGateway(messages: ChatMessage[]) {
       },
       body: JSON.stringify({ model: "google/gemini-3.8-flash", messages, temperature: 0.2 }),
     });
+
+  let response: Response | null = null;
+  let provider = "Gemini";
+
+  if (geminiKey) {
+    try {
+      response = await requestGemini(primaryModel);
+    } catch (error) {
+      console.warn("MODY primary Gemini request failed", error);
+    }
+
+    // If the primary model is throttled, try the alternate model already
+    // configured in Vercel before giving up.
+    if (shouldFallback(response) && alternateModel && alternateModel !== primaryModel) {
+      console.warn("MODY trying alternate Gemini model", alternateModel, response?.status ?? "network error");
+      try {
+        response = await requestGemini(alternateModel);
+      } catch (error) {
+        console.warn("MODY alternate Gemini request failed", error);
+        response = null;
+      }
+    }
+  }
+
+  // Use Lovable only when its key is actually configured.
+  if (shouldFallback(response) && lovableKey) {
+    console.warn("MODY switching to Lovable fallback", response?.status ?? "network error");
+    try {
+      response = await requestLovable();
+      provider = "Lovable fallback";
+    } catch (error) {
+      console.error("MODY Lovable fallback request failed", error);
+      response = null;
+    }
+  }
+
+  if (!response) {
+    throw new Error("تعذّر الاتصال بخدمة مودي حالياً. يرجى المحاولة لاحقاً.");
   }
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error("MODY provider error", response.status, usingLovableFallback ? "Lovable fallback" : "Gemini", errorText.slice(0, 1000));
+    console.error("MODY provider error", response.status, provider, errorText.slice(0, 1000));
     if (response.status === 429) {
-      throw new Error("خدمة مودي مشغولة حالياً لدى مزوّدي الذكاء الاصطناعي. حاول مرة أخرى بعد قليل.");
+      throw new Error("وصل مودي مؤقتاً إلى حد الطلبات أو الحصة المتاحة لدى Gemini. جرّب مرة أخرى بعد قليل.");
     }
     throw new Error("تعذّر على مودي الرد حالياً. يرجى المحاولة لاحقاً.");
   }
