@@ -66,33 +66,43 @@ type ChatMessage = {
   content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 };
 
-async function callGateway(messages: ChatMessage[]) {
-  const { getAiConfig } = await import("./ai-gateway.server");
-  const ai = getAiConfig();
-  if (!ai) throw new Error("MODY is not configured yet. Please try again later.");
+async function callGemini(messages: ChatMessage[]) {
+  const apiKey = process.env["GEMINI_API_KEY"];
+  if (!apiKey) {
+    throw new Error("MODY is not configured yet. Please try again later.");
+  }
 
-  const response = await fetch(`${ai.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...ai.headers },
-    body: JSON.stringify({ model: ai.chatModel, messages, temperature: 0.2 }),
-  });
+  const model = process.env["GEMINI_MODEL"] || "gemini-4-hydrogen";
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ model, messages, temperature: 0.2 }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => null)) as {
+    choices?: Array<{ message?: { content?: string } }>;
+    error?: { message?: string };
+  } | null;
 
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      console.error("MODY Gemini authentication failed", response.status);
+      throw new Error("MODY's Gemini API key is invalid or does not have access. Please contact the administrator.");
+    }
     if (response.status === 429) {
       throw new Error("MODY is getting a lot of requests right now. Please try again in a moment.");
     }
-    if (response.status === 402) {
-      throw new Error("The AI workspace is out of credits. Please top up to keep chatting with MODY.");
-    }
-    const text = await response.text();
-    console.error("MODY gateway error", response.status, text);
+    console.error("MODY Gemini API error", response.status, payload?.error?.message ?? "Unknown error");
     throw new Error("MODY couldn't answer right now. Please try again.");
   }
 
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content?.trim();
+  const content = payload?.choices?.[0]?.message?.content?.trim();
   if (!content) throw new Error("MODY returned an empty answer. Please try again.");
   return content;
 }
@@ -217,7 +227,7 @@ export const sendModyMessage = createServerFn({ method: "POST" })
 
     // Call the AI first, so a failure never leaves a dangling unanswered message
     // MODY messages are unlimited and never consume any allowance.
-    const reply = await callGateway(messages);
+    const reply = await callGemini(messages);
 
     const { data: inserted, error: insertError } = await supabase
       .from("mody_messages")
