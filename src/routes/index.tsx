@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppHeader } from "@/components/AppHeader";
 import { TestsView } from "@/components/TestsView";
-import { ScheduledExams } from "@/components/ScheduledExams";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { useSession } from "@/hooks/useSession";
 import { AuthScreen } from "./auth";
@@ -45,7 +44,7 @@ function HomePage() {
       <AppHeader />
       <main className="mx-auto max-w-5xl px-5 py-10">
         <InstallAppButton />
-        <ScheduledExams><TestsView /></ScheduledExams>
+        <TestsView />
       </main>
     </div>
   );
