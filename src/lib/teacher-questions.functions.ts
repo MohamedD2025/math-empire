@@ -122,10 +122,15 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
 المستوى المطلوب: ${LEVEL_AR[data.level]}.
 
 أعد JSON فقط.`;
-    const match = data.file.match(/^data:(image\\/(?:jpeg|png|webp)|application\\/pdf);base64,([A-Za-z0-9+/=]+)$/);
-    if (!match) throw new Error("صيغة الملف غير مدعومة. اختر صورة JPG أو PNG أو WEBP أو PDF.");
-    const mimeType = match[1]!;
-    const base64 = match[2]!;
+    const separator = data.file.indexOf(";base64,");
+    const mimeType = separator > 5 ? data.file.slice(5, separator) : "";
+    const base64 = separator >= 0 ? data.file.slice(separator + 8) : "";
+    if (
+      !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mimeType) ||
+      !/^[A-Za-z0-9+/=]+$/.test(base64)
+    ) {
+      throw new Error("صيغة الملف غير مدعومة. اختر صورة JPG أو PNG أو WEBP أو PDF.");
+    }
     const mediaPart = mimeType === "application/pdf"
       ? { type: "document", data: base64, mime_type: "application/pdf" }
       : { type: "image", data: base64, mime_type: mimeType };
