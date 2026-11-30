@@ -7,7 +7,6 @@ import {
   Calculator,
   ChartNoAxesCombined,
   ChevronDown,
-  Clock3,
   History,
   Lightbulb,
   Search,
