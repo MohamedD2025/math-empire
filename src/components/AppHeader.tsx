@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { MessageCircle, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
+import { ModyIcon } from "@/components/ModyIcon";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,7 +88,7 @@ export function AppHeader() {
                  <Link to="/community" className={mItem}>المجتمع</Link>
                   <Link to="/group-chat" className={mItem}>الدردشة الجماعية</Link>
                   <Link to="/videos" className={mItem}>الفيديوهات</Link>
-                  <Link to="/mody" className={`${mItem} flex items-center gap-2`}><MessageCircle className="h-4 w-4" />MODY</Link>
+                  <Link to="/mody" className={`${mItem} flex items-center gap-2`}><ModyIcon className="h-5 w-5" />MODY</Link>
                   <Link to="/profile" className={mItem}>بروفايلي</Link>
                   <Link to="/history" className={mItem}>السجل</Link>
                   <Link to="/leaderboard" className={mItem}>لوحة المتصدرين</Link>
@@ -151,7 +152,7 @@ export function AppHeader() {
                 to="/mody"
                 className="flex items-center gap-1.5 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
               >
-                <MessageCircle className="h-4 w-4" />
+                <ModyIcon className="h-5 w-5" />
                 MODY
               </Link>
               <Link
