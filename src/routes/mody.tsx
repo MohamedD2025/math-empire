@@ -70,6 +70,8 @@ function ModyPage() {
   const [error, setError] = useState<string | null>(null);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
   const [queuedPrompt, setQueuedPrompt] = useState<string | null>(null);
+  const [quizAssistMode, setQuizAssistMode] = useState(false);
+  const [quizAnswerReady, setQuizAnswerReady] = useState(false);
   const [image, setImageState] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem("mody-pending-image");
@@ -140,6 +142,7 @@ function ModyPage() {
       setMessages((prev) => [...prev, ...(result.messages as ChatMessage[])]);
       setFailedMessage(null);
       setError(null);
+      setQuizAnswerReady(true);
     },
     onError: (err: unknown, content) => {
       setFailedMessage(content);
@@ -187,6 +190,7 @@ function ModyPage() {
 
   useEffect(() => {
     try {
+      setQuizAssistMode(sessionStorage.getItem("mody-return-to-test") === "1");
       const pendingQuestion = sessionStorage.getItem("mody-pending-question");
       if (!pendingQuestion) return;
       sessionStorage.removeItem("mody-pending-question");
@@ -359,6 +363,26 @@ function ModyPage() {
             ) : null}
           </div>
         ) : null}
+
+        {quizAssistMode && quizAnswerReady && !pending && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <p className="text-sm text-muted-foreground">
+              بعد ما عرفت الإجابة، ارجع للاختبار واختارها بنفسك. هذا السؤال لن يمنحك نقاطًا.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.removeItem("mody-return-to-test");
+                setQuizAssistMode(false);
+                setQuizAnswerReady(false);
+                void navigate({ to: "/" });
+              }}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              العودة للاختبار
+            </button>
+          </div>
+        )}
 
         {/* Input */}
         <div className="mt-3 rounded-xl border border-border/70 bg-card/60 p-3 shadow-sm backdrop-blur">
