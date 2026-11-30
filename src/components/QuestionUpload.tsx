@@ -10,9 +10,9 @@ import {
   teacherDeleteQuestion,
   type ExtractedQuestion,
 } from "@/lib/teacher-questions.functions";
-import { QuestionText } from "@/components/TestsView";
+import { QuestionText, fmt } from "@/components/TestsView";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
-import { questionPages, splitQuestionPage, cropQuestionDiagrams } from "@/lib/question-pages";
+import { questionPages, cropQuestionDiagrams } from "@/lib/question-pages";
 
 const UNITS = [
   { id: 1, label: "الوحدة الأولى: الأعداد والعمليات عليها" },
@@ -29,7 +29,6 @@ type Level = (typeof LEVELS)[number]["id"];
 const LETTERS = ["أ", "ب", "ج", "د"];
 const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const btn = "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
-type PreviewQuestion = ExtractedQuestion & { keep: boolean; reviewNotes?: string[] };
 
 export function QuestionUpload({ token }: { token: string }) {
   const qc = useQueryClient();
@@ -43,7 +42,7 @@ export function QuestionUpload({ token }: { token: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [pageNumber, setPageNumber] = useState(0);
-  const [found, setFound] = useState<PreviewQuestion[] | null>(null);
+  const [found, setFound] = useState<(ExtractedQuestion & { keep: boolean })[] | null>(null);
   const { data: saved } = useQuery({ queryKey: ["teacher_questions"], queryFn: () => listFn({ data: { token } }), retry: false });
 
   async function extract() {
@@ -56,58 +55,22 @@ export function QuestionUpload({ token }: { token: string }) {
     setPageNumber(0);
     setFound(null);
     try {
-      const questions: PreviewQuestion[] = [];
+      const questions: (ExtractedQuestion & { keep: boolean })[] = [];
       let page = 0;
-      let sectionNumber = 0;
       let fallbacks = 0;
-      let omitted = 0;
-
-      for await (const pageImage of questionPages(file)) {
-        page += 1;
-        const sections = await splitQuestionPage(pageImage, 3);
-        for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex += 1) {
-          const image = sections[sectionIndex]!;
-          sectionNumber += 1;
-          setPageNumber(sectionNumber);
-          const r = await extractFn({
-            data: {
-              token,
-              unit,
-              level,
-              fileName: `${file.name} — صفحة ${page} — جزء ${sectionIndex + 1}`,
-              file: image,
-            },
-          });
-          fallbacks += r.fullPageFallbacks;
-          omitted += r.omittedCandidates;
-          for (const q of r.questions) {
-            const { diagram_regions, reviewNotes, ...question } = q;
-            const diagrams = await cropQuestionDiagrams(image, diagram_regions);
-            questions.push({ ...question, diagrams, reviewNotes, keep: true });
-          }
+      for await (const image of questionPages(file)) {
+        setPageNumber(++page);
+        const r = await extractFn({ data: { token, unit, level, fileName: `${file.name} — ${page}`, file: image } });
+        fallbacks += r.fullPageFallbacks;
+        for (const q of r.questions) {
+          const { diagram_regions, ...question } = q;
+          const diagrams = await cropQuestionDiagrams(image, diagram_regions);
+          questions.push({ ...question, diagrams, keep: true });
         }
       }
-
-      // The overlapping reading bands can see the same question at their edges.
-      // Deduplicate those repeats without dropping questions just because their
-      // options are similar or one option needs manual review.
-      const unique = new Map<string, PreviewQuestion>();
-      for (const question of questions) {
-        const textKey = question.text.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
-        const optionsKey = question.options.map((option) => option.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "")).join("|");
-        const key = `${textKey}::${optionsKey}`;
-        if (!unique.has(key)) unique.set(key, question);
-      }
-      const extracted = [...unique.values()];
-
-      if (!extracted.length) {
-        toast.error("لم يتم العثور على أسئلة. جرّب صورة أوضح أو قصّ الصفحة.");
-      } else {
-        toast.success(`تم استخراج ${extracted.length} سؤالًا من ${sectionNumber} أجزاء.`);
-      }
-      if (omitted) toast.warning(`تعذّر قراءة نص ${omitted} عنصرًا؛ راجع الصفحة الأصلية.`);
-      if (fallbacks) toast.warning("بعض الأسئلة تحتاج مراجعة الرسم الأصلي قبل إضافتها.");
-      setFound(extracted);
+      if (!questions.length) toast.error("لم يتم العثور على أسئلة في الملف.");
+      if (fallbacks) toast.warning("حُفظت الصفحة كاملة لبعض الأشكال؛ راجعها قبل إضافة الأسئلة.");
+      setFound(questions);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر قراءة الملف.");
     } finally {
@@ -116,17 +79,8 @@ export function QuestionUpload({ token }: { token: string }) {
   }
 
   async function save() {
-    const selected = (found ?? []).filter((q) => q.keep);
-    if (!selected.length) return;
-    if (selected.some((q) => q.options.some((option) => !option.trim() || option.startsWith("اختيار غير مقروء")))) {
-      toast.error("فيه اختيارات ناقصة. راجعها واكتب الاختيارات غير المقروءة قبل الحفظ.");
-      return;
-    }
-    if (selected.some((q) => (q.reviewNotes ?? []).some((note) => note.includes("الإجابة الصحيحة")))) {
-      toast.error("راجع الإجابة الصحيحة لكل سؤال قبل الحفظ.");
-      return;
-    }
-    const qs = selected.map(({ keep: _k, reviewNotes: _review, ...q }) => q);
+    const qs = (found ?? []).filter((q) => q.keep).map(({ keep: _k, ...q }) => q);
+    if (!qs.length) return;
     setBusy(true);
     try {
       const r = await saveFn({ data: { token, unit, level, questions: qs } });
@@ -174,92 +128,32 @@ export function QuestionUpload({ token }: { token: string }) {
         </button>
         {file && <span className="min-w-0 truncate text-sm text-muted-foreground"><bdi>{file.name}</bdi></span>}
         <button type="button" onClick={extract} disabled={!file || busy} className={`${btn} flex items-center gap-2`}>
-          {busy && !found ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {busy && !found && pageNumber ? `استخراج الجزء ${pageNumber}…` : "استخراج الأسئلة"}
+          {busy && !found ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {busy && !found && pageNumber ? `استخراج الصفحة ${pageNumber}…` : "استخراج الأسئلة"}
         </button>
       </div>
 
       {found && found.length > 0 && (
         <div className="mt-5 space-y-3">
-          <p className="text-sm text-muted-foreground">
-            تم استخراج {found.length} سؤال. النص والاختيارات أدناه نصوص قابلة للتعديل قبل الحفظ:
-          </p>
+          <p className="text-sm text-muted-foreground">تم العثور على {found.length} سؤال — ألغِ تحديد أي سؤال لا تريد إضافته:</p>
           {found.map((q, i) => (
-            <div key={i} dir="rtl" className="space-y-3 rounded-md border border-border p-3 text-sm">
+            <label key={i} dir="rtl" className="block text-start rounded-md border border-border p-3 text-sm">
               <div className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={q.keep}
-                  aria-label={`اختيار السؤال ${i + 1} للحفظ`}
-                  className="mt-1"
-                  onChange={(e) => setFound((items) => items?.map((item, index) =>
-                    index === i ? { ...item, keep: e.target.checked } : item,
-                  ) ?? null)}
-                />
+                <input type="checkbox" checked={q.keep} className="mt-1"
+                  onChange={(e) => setFound((f) => f?.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)) ?? null)} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">{q.lesson}</p>
-                    <span className="text-xs text-muted-foreground">السؤال {i + 1}</span>
-                  </div>
-                  <label className="mt-2 block text-xs font-semibold text-muted-foreground">نص السؤال</label>
-                  <textarea
-                    value={q.text}
-                    rows={3}
-                    onChange={(e) => setFound((items) => items?.map((item, index) =>
-                      index === i ? { ...item, text: e.target.value } : item,
-                    ) ?? null)}
-                    className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm leading-7"
-                  />
+                  <p className="text-xs text-muted-foreground">{q.lesson}</p>
+                  <p className="mt-1 font-medium leading-8"><QuestionText text={q.text} /></p>
                   <QuestionDiagrams diagrams={q.diagrams} />
-                  <p className="mt-3 text-xs font-semibold text-muted-foreground">الاختيارات</p>
-                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
-                    {q.options.map((option, optionIndex) => (
-                      <label key={optionIndex} className="flex items-center gap-2">
-                        <span className="shrink-0 font-semibold">{LETTERS[optionIndex]})</span>
-                        <input
-                          value={option}
-                          onChange={(e) => setFound((items) => items?.map((item, index) => {
-                            if (index !== i) return item;
-                            const options = item.options.map((value, j) => j === optionIndex ? e.target.value : value);
-                            const reviewNotes = options.every((value) => value.trim() && !value.startsWith("اختيار غير مقروء"))
-                              ? (item.reviewNotes ?? []).filter((note) => !note.includes("الاختيارات"))
-                              : item.reviewNotes;
-                            return reviewNotes === undefined
-                              ? { ...item, options }
-                              : { ...item, options, reviewNotes };
-                          }) ?? null)}
-                          className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-2 text-sm"
-                        />
-                      </label>
+                  <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                    {q.options.map((o, k) => (
+                      <li key={k} className={k === q.answer ? "font-semibold text-primary" : ""}>
+                        {LETTERS[k]}) <QuestionText text={fmt(o)} /> {k === q.answer ? "✓" : ""}
+                      </li>
                     ))}
-                  </div>
-                  <label className="mt-3 block text-xs font-semibold text-muted-foreground">
-                    الإجابة الصحيحة
-                    <select
-                      value={q.answer}
-                      onChange={(e) => setFound((items) => items?.map((item, index) =>
-                        index === i
-                          ? {
-                              ...item,
-                              answer: Number(e.target.value),
-                              reviewNotes: (item.reviewNotes ?? []).filter((note) => !note.includes("الإجابة الصحيحة")),
-                            }
-                          : item,
-                      ) ?? null)}
-                      className={`${sel} mt-1 max-w-xs`}
-                    >
-                      {LETTERS.map((letter, answerIndex) => (
-                        <option key={letter} value={answerIndex}>{letter}</option>
-                      ))}
-                    </select>
-                  </label>
-                  {(q.reviewNotes ?? []).length > 0 && (
-                    <ul className="mt-3 list-inside list-disc space-y-1 text-xs text-amber-600">
-                      {q.reviewNotes!.map((note, noteIndex) => <li key={noteIndex}>{note}</li>)}
-                    </ul>
-                  )}
+                  </ul>
                 </div>
               </div>
-            </div>
+            </label>
           ))}
           <button type="button" onClick={save} disabled={busy || !found.some((q) => q.keep)} className={btn}>
             إضافة الأسئلة المحددة إلى {UNITS[unit - 1]?.label.split(":")[0]} — {LEVELS.find((l) => l.id === level)?.label}
