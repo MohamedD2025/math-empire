@@ -2,8 +2,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AuthScreen } from "@/components/AuthScreen";
 import { useSession } from "@/hooks/useSession";
-// Served from /public so it also works outside Lovable hosting (the /__l5e/ asset path only exists there).
-const logo = "/math-empire-site-logo.png";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
