@@ -1,14 +1,15 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  FileCheck, BookOpen, Users, MessagesSquare, Video, Bot, UserCircle,
+  FileCheck, BookOpen, Users, MessagesSquare, Video, UserCircle,
   History, Trophy, Lightbulb, GraduationCap, Info, LayoutGrid, X, Sparkles,
 } from "lucide-react";
+import { ModyIcon } from "@/components/ModyIcon";
 
 const mainTabs = [
   { to: "/", label: "الاختبارات", icon: FileCheck, exact: true },
   { to: "/lessons", label: "الدروس", icon: BookOpen },
-  { to: "/mody", label: "MODY", icon: Bot },
+  { to: "/mody", label: "MODY", icon: ModyIcon },
   { to: "/group-chat", label: "الدردشة", icon: MessagesSquare },
 ] as const;
 
