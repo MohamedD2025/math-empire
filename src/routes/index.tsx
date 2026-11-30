@@ -1,10 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { TestsView } from "@/components/TestsView";
-import { ScheduledExams } from "@/components/ScheduledExams";
+
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { useSession } from "@/hooks/useSession";
-import { AuthScreen } from "./auth";
+const LazyAuthScreen = lazy(() =>
+  import("@/components/AuthScreen").then((module) => ({ default: module.AuthScreen })),
+);
+
+const HomeTests = lazy(async () => {
+  const [{ ScheduledExams }, { TestsView }] = await Promise.all([
+    import("@/components/ScheduledExams"),
+    import("@/components/TestsView"),
+  ]);
+  return {
+    default: function HomeTestsContent() {
+      return (
+        <ScheduledExams>
+          <TestsView />
+        </ScheduledExams>
+      );
+    },
+  };
+});
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -38,14 +56,22 @@ function HomePage() {
     );
   }
 
-  if (!session) return <AuthScreen />;
+  if (!session) {
+    return (
+      <Suspense fallback={<main className="hero-surface min-h-screen" />}>
+        <LazyAuthScreen />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="hero-surface min-h-screen overflow-x-hidden">
       <AppHeader />
       <main className="mx-auto max-w-5xl px-5 py-10">
         <InstallAppButton />
-        <ScheduledExams><TestsView /></ScheduledExams>
+        <Suspense fallback={<section className="panel mt-6 min-h-40 animate-pulse p-6 text-center text-sm text-muted-foreground">جارٍ تحميل الاختبارات…</section>}>
+          <HomeTests />
+        </Suspense>
       </main>
     </div>
   );
