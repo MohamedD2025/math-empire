@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import type { QuestionDiagram } from "@/lib/question-diagrams";
 
 const SUP: Record<string, string> = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "ˣ": "x", "⁺": "+", "⁻": "−", "⁽": "(", "⁾": ")" };
 const SUP_RUN = /([⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)/g;
@@ -18,5 +19,7 @@ export function MathExpr({ value }: { value: string }) {
 export function QuestionText({ text }: { text: string }): ReactNode {
   return text.split(/`([^`]+)`/g).map((p, i) => (i % 2 ? <MathExpr key={i} value={p} /> : <Fragment key={i}>{p}</Fragment>));
 }
+
+export type TestQuestion = { id: number; text: string; options: string[]; answer: number; selected?: number; diagrams?: QuestionDiagram[] };
 
 export const fmt = (opt: string) => (/[\u0600-\u06FF]/.test(opt) ? opt : String.fromCharCode(96) + opt + String.fromCharCode(96));
