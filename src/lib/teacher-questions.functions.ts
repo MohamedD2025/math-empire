@@ -121,71 +121,121 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       ? { type: "file", file: { filename: data.fileName || "questions.pdf", file_data: data.file } }
       : { type: "image_url", image_url: { url: data.file } };
 
-    // Keep the original prompt, image/PDF payload, response schema and model.
-    // Retry only transient upstream overloads; do not silently switch models.
-    const requestBody = JSON.stringify({
-      model: ai.chatModel,
-      ...(ai.lovable ? { reasoning_effort: "low" } : {}),
-      response_format: { type: "json_schema", json_schema: SCHEMA },
-      messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
-    });
-
+    // Keep the proven extraction prompt, file payload and JSON schema unchanged.
+    // If the configured model is overloaded or rate-limited, use a second
+    // Google Flash model without changing the extraction instructions.
+    const models = [...new Set([ai.chatModel, "gemini-3.5-flash-lite"])];
     let res: Response | null = null;
+    let lastStatus = 0;
     let lastProviderMessage = "";
-    const retryDelays = [1200, 2800, 6000];
+    let lastProviderCode = "";
+    let successfulModel = ai.chatModel;
 
-    for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
-      try {
-        res = await fetch(`${ai.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...ai.headers },
-          body: requestBody,
-          signal: AbortSignal.timeout(90_000),
+    for (const model of models) {
+      let modelSucceeded = false;
+      const attempts = 2;
+
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        const requestBody = JSON.stringify({
+          model,
+          ...(ai.lovable ? { reasoning_effort: "low" } : {}),
+          response_format: { type: "json_schema", json_schema: SCHEMA },
+          messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
         });
-      } catch (error) {
-        if (attempt === retryDelays.length) {
-          const message = error instanceof Error && error.name === "TimeoutError"
-            ? "انتهت مهلة الاتصال بخدمة استخراج الأسئلة. حاول مرة أخرى."
-            : "تعذّر الاتصال بخدمة استخراج الأسئلة. تحقق من الإنترنت وحاول مرة أخرى.";
-          throw new Error(message);
+
+        try {
+          res = await fetch(`${ai.baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...ai.headers },
+            body: requestBody,
+            signal: AbortSignal.timeout(90_000),
+          });
+        } catch (error) {
+          if (attempt === attempts - 1) {
+            lastStatus = 0;
+            lastProviderMessage = error instanceof Error ? error.message : "Network error";
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2500));
+          continue;
         }
-        await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]!));
-        continue;
+
+        if (res.ok) {
+          modelSucceeded = true;
+          successfulModel = model;
+          break;
+        }
+
+        const errorBody = await res.json().catch(() => null) as {
+          message?: string;
+          code?: string | number;
+          type?: string;
+          error?: {
+            message?: string;
+            status?: string;
+            code?: string | number;
+            type?: string;
+          };
+        } | null;
+
+        lastStatus = res.status;
+        lastProviderMessage = errorBody?.error?.message || errorBody?.message || "";
+        lastProviderCode = String(
+          errorBody?.error?.code ??
+          errorBody?.error?.status ??
+          errorBody?.error?.type ??
+          errorBody?.code ??
+          errorBody?.type ??
+          "",
+        );
+
+        console.error("Question extraction provider response", JSON.stringify({
+          status: lastStatus,
+          model,
+          attempt: attempt + 1,
+          providerCode: lastProviderCode || "not-provided",
+          providerMessage: lastProviderMessage.slice(0, 500),
+        }));
+
+        // 429 normally means a quota/rate limit. Repeating the same model
+        // immediately makes that worse; go straight to the alternate model.
+        if (res.status === 429) break;
+
+        // Retry only temporary capacity/server failures once, then fall back.
+        if (![502, 503, 504].includes(res.status) || attempt === attempts - 1) break;
+
+        const retryAfterHeader = Number(res.headers.get("retry-after"));
+        const waitMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+          ? Math.min(retryAfterHeader * 1000, 12_000)
+          : 3500;
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
       }
 
-      if (res.ok) break;
-
-      const error = await res.json().catch(() => null) as {
-        message?: string;
-        error?: { message?: string; status?: string };
-      } | null;
-      lastProviderMessage = error?.message || error?.error?.message || "";
-      const transient = [502, 503, 504].includes(res.status);
-      const retryAfter = Number(res.headers.get("retry-after"));
-      console.error("Question extraction provider response", JSON.stringify({
-        status: res.status,
-        model: ai.chatModel,
-        attempt: attempt + 1,
-        providerStatus: error?.error?.status ?? "unknown",
-      }));
-
-      if (!transient || attempt === retryDelays.length) {
-        if (res.status === 503) {
-          throw new Error("خدمة Gemini مشغولة حاليًا. حاول مرة أخرى بعد دقيقة.");
-        }
-        throw new Error(lastProviderMessage || `تعذّر استخراج الأسئلة (${res.status}).`);
-      }
-
-      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 10_000)
-        : retryDelays[attempt]!;
-      const jitterMs = Math.floor(Math.random() * 350);
-      await new Promise((resolve) => setTimeout(resolve, waitMs + jitterMs));
+      if (modelSucceeded) break;
     }
 
     if (!res?.ok) {
-      throw new Error("خدمة استخراج الأسئلة غير متاحة مؤقتًا. حاول مرة أخرى بعد دقيقة.");
+      console.error("Question extraction failed on all configured models", JSON.stringify({
+        status: lastStatus,
+        providerCode: lastProviderCode || "not-provided",
+        providerMessage: lastProviderMessage.slice(0, 500),
+      }));
+
+      if (lastStatus === 429) {
+        throw new Error(
+          "Gemini رفض الطلب بسبب حد الاستخدام أو الحصة المتاحة، حتى بعد تجربة الموديل الاحتياطي. راجع صفحة Usage & Rate Limits لمشروع Gemini.",
+        );
+      }
+      if ([502, 503, 504].includes(lastStatus)) {
+        throw new Error("موديلات Gemini مشغولة حاليًا. جرّب مرة أخرى بعد قليل.");
+      }
+      if (lastStatus === 0) {
+        throw new Error("تعذّر الاتصال بخدمة استخراج الأسئلة. تحقق من الاتصال وحاول مرة أخرى.");
+      }
+      throw new Error(lastProviderMessage || `تعذّر استخراج الأسئلة (${lastStatus}).`);
     }
+
+    console.info("Question extraction completed", JSON.stringify({ model: successfulModel }));
     const payload = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const raw = payload.choices?.[0]?.message?.content ?? "";
     const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
