@@ -24,12 +24,12 @@ export const Route = createFileRoute("/tips")({
       { title: "تريكات الرياضيات | Math Empire" },
       {
         name: "description",
-        content: "30 تريك وملاحظة رياضية لطلاب الصف الثالث الإعدادي، مع مراجعة ذكية لأساسيات السنوات السابقة.",
+        content: "60 تريكًا رياضيًا لطلاب الصف الثالث الإعدادي، منها 30 تحديًا متقدمًا تحت عنوان للـشاطرين فقط.",
       },
       { property: "og:title", content: "تريكات الرياضيات | Math Empire" },
       {
         property: "og:description",
-        content: "قواعد مختصرة وأفكار امتحانات وأمثلة سريعة في الجبر والهندسة والمثلثات والإحصاء.",
+        content: "60 فكرة رياضية بين التريكات الأساسية والتحديات المتقدمة في الجبر والهندسة والمثلثات والإحصاء.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -684,8 +684,6 @@ function TipsPage() {
       .toLocaleLowerCase();
     return matchesCategory && (!normalizedSearch || searchable.includes(normalizedSearch));
   });
-  const currentCount = tips.filter((tip) => tip.scope === "منهج تالتة إعدادي").length;
-  const reviewCount = tips.length - currentCount;
   const featured = tips[18];
 
   if (loading || !session) {
@@ -726,12 +724,12 @@ function TipsPage() {
               <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">تريك وتحدّي</p>
             </div>
             <div className="rounded-xl border border-border/70 bg-background/70 p-3">
-              <p className="text-2xl font-bold tabular-nums">{currentCount}</p>
-              <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">من منهج تالتة</p>
+              <p className="text-2xl font-bold tabular-nums">30</p>
+              <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">تريكة أساسية</p>
             </div>
             <div className="rounded-xl border border-border/70 bg-background/70 p-3">
-              <p className="text-2xl font-bold tabular-nums">{reviewCount}</p>
-              <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">مراجعة سابقة</p>
+              <p className="text-2xl font-bold tabular-nums">30</p>
+              <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">للشاطرين فقط</p>
             </div>
           </div>
         </section>
@@ -761,7 +759,7 @@ function TipsPage() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            ظاهر {filteredTips.length} من {tips.length} تريك
+            في القسم الأساسي: {filteredTips.length} من {tips.length}
           </p>
         </div>
 
