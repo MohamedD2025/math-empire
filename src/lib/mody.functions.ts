@@ -72,39 +72,57 @@ async function callGemini(messages: ChatMessage[]) {
     throw new Error("MODY is not configured yet. Please try again later.");
   }
 
-  const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({ model, messages, temperature: 0.2 }),
-    },
-  );
+  const primaryModel = process.env["GEMINI_MODEL"] || "gemini-3.5-flash-lite";
+  const models = [primaryModel, ...(primaryModel === "gemini-3.5-flash-lite" ? [] : ["gemini-3.5-flash-lite"])];
+  let lastStatus = 0;
 
-  const payload = (await response.json().catch(() => null)) as {
-    choices?: Array<{ message?: { content?: string } }>;
-    error?: { message?: string };
-  } | null;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({ model, messages, temperature: 0.2 }),
+        },
+      );
 
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      console.error("MODY Gemini authentication failed", response.status);
-      throw new Error("MODY's Gemini API key is invalid or does not have access. Please contact the administrator.");
+      const payload = (await response.json().catch(() => null)) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        error?: { message?: string };
+      } | null;
+
+      if (response.ok) {
+        const content = payload?.choices?.[0]?.message?.content?.trim();
+        if (!content) throw new Error("MODY returned an empty answer. Please try again.");
+        return content;
+      }
+
+      lastStatus = response.status;
+      if (response.status === 401 || response.status === 403) {
+        console.error("MODY Gemini authentication failed", response.status, payload?.error?.message ?? "");
+        throw new Error("MODY's Gemini API key is invalid or does not have access. Please contact the administrator.");
+      }
+      if (response.status === 429) {
+        throw new Error("MODY is getting a lot of requests right now. Please try again in a moment.");
+      }
+
+      console.error("MODY Gemini API error", response.status, "model:", model, "message:", payload?.error?.message ?? "Unknown error");
+
+      if ([500, 502, 503, 504].includes(response.status) && attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        continue;
+      }
+      if ([500, 502, 503, 504].includes(response.status)) break;
+      throw new Error("MODY couldn't answer right now. Please try again.");
     }
-    if (response.status === 429) {
-      throw new Error("MODY is getting a lot of requests right now. Please try again in a moment.");
-    }
-    console.error("MODY Gemini API error", response.status, payload?.error?.message ?? "Unknown error");
-    throw new Error("MODY couldn't answer right now. Please try again.");
   }
 
-  const content = payload?.choices?.[0]?.message?.content?.trim();
-  if (!content) throw new Error("MODY returned an empty answer. Please try again.");
-  return content;
+  console.error("MODY Gemini models unavailable after retry; last status:", lastStatus);
+  throw new Error("Gemini is temporarily busy. Please try again in a minute.");
 }
 
 /** Load (or create) the user's active MODY conversation along with its messages. */
