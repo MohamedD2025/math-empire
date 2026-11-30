@@ -72,3 +72,46 @@ export async function cropQuestionDiagrams(source: string, regions: DiagramRegio
     return { image: canvas.toDataURL("image/png"), alt: region.alt };
   });
 }
+/**
+ * Split a rendered page into three overlapping reading regions. The model
+ * sees fewer, larger characters per request while every point remains in at
+ * least one complete region. Diagram coordinates are relative to each region.
+ */
+export async function questionSections(source: string): Promise<string[]> {
+  const image = await loadImage(source);
+  const splitAlongY = image.height >= image.width;
+  const axisLength = splitAlongY ? image.height : image.width;
+  const overlap = Math.round(axisLength * 0.08);
+  const sections: string[] = [];
+
+  for (let index = 0; index < 3; index += 1) {
+    const start = Math.max(
+      0,
+      Math.floor((index * axisLength) / 3) - (index === 0 ? 0 : overlap),
+    );
+    const end = Math.min(
+      axisLength,
+      Math.ceil(((index + 1) * axisLength) / 3) + (index === 2 ? 0 : overlap),
+    );
+    const width = splitAlongY ? image.width : end - start;
+    const height = splitAlongY ? end - start : image.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("تعذّر تجهيز أجزاء صفحة الأسئلة.");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, width, height);
+
+    if (splitAlongY) {
+      ctx.drawImage(image, 0, start, image.width, end - start, 0, 0, width, height);
+    } else {
+      ctx.drawImage(image, start, 0, end - start, image.height, 0, 0, width, height);
+    }
+
+    // JPEG keeps printed text sharp while reducing request size substantially.
+    sections.push(canvas.toDataURL("image/jpeg", 0.94));
+  }
+
+  return sections;
+}
