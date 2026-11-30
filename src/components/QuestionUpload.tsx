@@ -90,6 +90,9 @@ function optionsSimilarity(a: string[], b: string[]): number {
 
 function areOverlapDuplicates(a: LocatedQuestion, b: LocatedQuestion): boolean {
   if (a.sourcePage !== b.sourcePage) return false;
+  // Deduplicate only across neighboring strips. Two similar questions that
+  // Gemini found inside the very same strip may be intentionally distinct.
+  if (a.sourceSection === b.sourceSection) return false;
   if (Math.abs(a.sourceSection - b.sourceSection) > 1) return false;
 
   const left = normalizeQuestionPart(a.text);
