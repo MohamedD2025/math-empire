@@ -89,8 +89,11 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("الخدمة غير مهيأة.");
+    const geminiKey = process.env["GEMINI_API_KEY"];
+    const lovableKey = process.env["LOVABLE_API_KEY"];
+    if (!geminiKey && !lovableKey) {
+      throw new Error("الخدمة غير مهيأة. يرجى توفير مفتاح GEMINI_API_KEY أو LOVABLE_API_KEY.");
+    }
     const lessons = UNIT_LESSONS[data.unit];
     if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
     const isPdf = data.file.startsWith("data:application/pdf");
@@ -120,13 +123,26 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       ? { type: "file", file: { filename: data.fileName || "questions.pdf", file_data: data.file } }
       : { type: "image_url", image_url: { url: data.file } };
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // Use Gemini directly on Vercel, or fall back to Lovable in Preview.
+    let apiUrl = "https://ai.gateway.lovable.dev/v1/chat/completions";
+    const apiHeaders: Record<string, string> = { "Content-Type": "application/json" };
+    let apiModel = "google/gemini-3.8-flash";
+
+    if (geminiKey) {
+      apiUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+      apiHeaders["Authorization"] = `Bearer ${geminiKey}`;
+      apiModel = process.env["GEMINI_MODEL"] || "gemini-1.5-flash";
+    } else {
+      apiHeaders["Lovable-API-Key"] = lovableKey!;
+      apiHeaders["X-Lovable-AIG-SDK"] = "fetch";
+    }
+
+    const res = await fetch(apiUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
+      headers: apiHeaders,
       body: JSON.stringify({
-        model: "google/gemini-3.8-flash",
-        reasoning_effort: "low",
-        response_format: { type: "json_schema", json_schema: SCHEMA },
+        model: apiModel,
+        response_format: { type: "json_object" },
         messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
       }),
     });
