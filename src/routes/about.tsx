@@ -3,12 +3,10 @@ import { AppHeader } from "@/components/AppHeader";
 import {
   BookOpen,
   Bot,
-  CalendarClock,
   ChartNoAxesCombined,
   ClipboardList,
   FileText,
   GraduationCap,
-  MessageCircle,
   MessagesSquare,
   PlayCircle,
   ShieldCheck,
@@ -66,13 +64,6 @@ const features = [
     body: "اسأل MODY عن مسائل رياضيات الصف الثالث الإعدادي، أو ابعت صورة للمسألة، واكتب سؤالك أو استخدم الإدخال الصوتي. هدفه يشرح الفكرة بمثال عملي من الحياة الأول، وبعدها يوضّح القاعدة والحل خطوة بخطوة، ويساعدك تراجع محاولتك وتفهم الغلط. تقدر تبدأ محادثة جديدة وترجع لمحادثتك المحفوظة.",
     href: "/mody",
     link: "افتح MODY",
-  },
-  {
-    icon: CalendarClock,
-    title: "الامتحانات المجدولة",
-    body: "المدرس يقدر يحدد امتحان بعنوان ووحدة ومستوى وعدد أسئلة ومدة، وكمان يحدد وقت بداية ونهاية. الطالب يقدر يبدأ الامتحان خلال الفترة المحددة، يتابع الوقت والأسئلة، ويحفظ اختياراته أثناء المحاولة، وبعد التسليم يشوف نتيجته.",
-    href: "/",
-    link: "اذهب إلى الاختبارات",
   },
   {
     icon: BookOpen,
@@ -238,14 +229,14 @@ function AboutPage() {
           <article className="panel p-5 sm:p-6">
             <h2 className="text-xl font-semibold">إزاي النقاط بتتحسب؟</h2>
             <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              النقاط بتُضاف عند الإجابة الصحيحة في الاختبارات العادية، وقيمة السؤال بتختلف حسب
+              النقاط بتُضاف عند الإجابة الصحيحة في الاختبارات، وقيمة السؤال بتختلف حسب
               المستوى:
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               {[
                 ["سهل", "3"],
                 ["متوسط", "4"],
-                ["صعب", "6"],
+                ["صعب", "7"],
               ].map(([label, points]) => (
                 <div key={label} className="rounded-lg border border-border bg-background/50 p-3">
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -288,7 +279,7 @@ function AboutPage() {
             صفحة المدرس محمية بكود إشراف منفصل عن حسابات الطلاب. من خلالها يقدر المدرس يتابع الطلاب
             ونقاطهم ومحاولاتهم ونشاط المجتمع، ويضيف أسئلة يدويًا أو يستخرجها من صور وملفات PDF،
             ويراجع الأسئلة والاختيارات والرسومات قبل الحفظ. كمان يقدر ينشر ملخصات الدروس والملفات،
-            وينشئ امتحانات مجدولة ويشرف على محتوى المجتمع والدردشة والفيديوهات.
+             ويشرف على محتوى المجتمع والدردشة والفيديوهات.
           </p>
           <p className="mt-3 text-xs leading-6 text-muted-foreground">
             استخراج الأسئلة من الصور وملفات PDF يعتمد على خدمة Gemini؛ توافره مرتبط بحصة الخدمة
