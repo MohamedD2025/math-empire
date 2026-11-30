@@ -16,7 +16,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
-const ICON_VERSION = "2";
+const ICON_VERSION = "3";
 
 const FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600&display=swap";
