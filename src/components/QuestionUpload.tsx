@@ -30,6 +30,100 @@ const LETTERS = ["أ", "ب", "ج", "د"];
 const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const btn = "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 
+type LocatedQuestion = ExtractedQuestion & {
+  keep: boolean;
+  sourcePage: number;
+  sourceSection: number;
+};
+
+function normalizeQuestionPart(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase("ar")
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[\u064B-\u065F\u0670ـ]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function questionNumbers(value: string): string[] {
+  const withoutQuestionNumber = value.replace(
+    /^\s*(?:(?:سؤال|السؤال)\s*)?\d{1,3}\s*[).:\-،]\s*/iu,
+    "",
+  );
+  return withoutQuestionNumber.match(/\d+(?:[.,]\d+)?/g) ?? [];
+}
+
+function editSimilarity(left: string, right: string): number {
+  if (left === right) return 1;
+  if (!left || !right) return 0;
+  if (Math.abs(left.length - right.length) / Math.max(left.length, right.length) > 0.45) {
+    return 0;
+  }
+
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  let current = new Array<number>(right.length + 1);
+
+  for (let i = 1; i <= left.length; i += 1) {
+    current[0] = i;
+    for (let j = 1; j <= right.length; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      current[j] = Math.min(
+        previous[j]! + 1,
+        current[j - 1]! + 1,
+        previous[j - 1]! + cost,
+      );
+    }
+    [previous, current] = [current, previous];
+  }
+
+  return 1 - previous[right.length]! / Math.max(left.length, right.length);
+}
+
+function optionsSimilarity(a: string[], b: string[]): number {
+  const left = a.map(normalizeQuestionPart).sort();
+  const right = b.map(normalizeQuestionPart).sort();
+  if (left.length !== right.length || !left.length) return 0;
+  return left.reduce((total, value, index) => total + editSimilarity(value, right[index]!), 0) / left.length;
+}
+
+function areOverlapDuplicates(a: LocatedQuestion, b: LocatedQuestion): boolean {
+  if (a.sourcePage !== b.sourcePage) return false;
+  if (Math.abs(a.sourceSection - b.sourceSection) > 1) return false;
+
+  const left = normalizeQuestionPart(a.text);
+  const right = normalizeQuestionPart(b.text);
+  if (!left || !right) return false;
+
+  const leftNumbers = questionNumbers(a.text);
+  const rightNumbers = questionNumbers(b.text);
+  // Different math values normally indicate different questions, even if
+  // their wording is otherwise almost identical.
+  if (
+    leftNumbers.length &&
+    rightNumbers.length &&
+    leftNumbers.join("|") !== rightNumbers.join("|")
+  ) {
+    return false;
+  }
+
+  const stemScore = editSimilarity(left, right);
+  const optionsScore = optionsSimilarity(a.options, b.options);
+  const shorter = left.length <= right.length ? left : right;
+  const longer = left.length > right.length ? left : right;
+  const isTruncatedCopy = longer.includes(shorter) && shorter.length / longer.length >= 0.68;
+
+  return (stemScore >= 0.88 && optionsScore >= 0.72) ||
+    (isTruncatedCopy && optionsScore >= 0.84);
+}
+
+function questionCompletenessScore(question: LocatedQuestion): number {
+  return question.text.trim().length +
+    question.options.reduce((total, option) => total + option.trim().length, 0) +
+    question.diagrams.length * 180;
+}
+
 export function QuestionUpload({ token }: { token: string }) {
   const qc = useQueryClient();
   const extractFn = useServerFn(teacherExtractQuestions);
@@ -55,7 +149,7 @@ export function QuestionUpload({ token }: { token: string }) {
     setPageNumber(0);
     setFound(null);
     try {
-      const questions: (ExtractedQuestion & { keep: boolean })[] = [];
+      const questions: LocatedQuestion[] = [];
       let page = 0;
       let sectionsProcessed = 0;
       let fallbacks = 0;
@@ -81,31 +175,45 @@ export function QuestionUpload({ token }: { token: string }) {
           for (const q of result.questions) {
             const { diagram_regions, ...question } = q;
             const diagrams = await cropQuestionDiagrams(section, diagram_regions);
-            questions.push({ ...question, diagrams, keep: true });
+            questions.push({
+              ...question,
+              diagrams,
+              keep: true,
+              sourcePage: page,
+              sourceSection: sectionIndex,
+            });
           }
         }
       }
 
-      // Overlapping areas can return the same edge question twice. Remove only
-      // exact repeated stem+options; questions sharing a stem but different
-      // data or choices must remain separate.
-      const unique = new Map<string, (ExtractedQuestion & { keep: boolean })>();
+      // Adjacent strips overlap intentionally. Compare only questions that
+      // came from the same page and same/neighboring strips; use the stem and
+      // all four options so different questions with similar wording survive.
+      const unique: LocatedQuestion[] = [];
+      let duplicatesRemoved = 0;
+
       for (const question of questions) {
-        const normalize = (value: string) =>
-          value.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
-        const key = `${normalize(question.text)}::${question.options.map(normalize).join("|")}`;
-        const existing = unique.get(key);
-        if (!existing) {
-          unique.set(key, question);
-        } else if (!existing.diagrams.length && question.diagrams.length) {
-          // Prefer the overlapping copy that actually includes the diagram.
-          unique.set(key, question);
+        const duplicateIndex = unique.findIndex((existing) =>
+          areOverlapDuplicates(existing, question),
+        );
+
+        if (duplicateIndex === -1) {
+          unique.push(question);
+          continue;
+        }
+
+        duplicatesRemoved += 1;
+        const existing = unique[duplicateIndex]!;
+        if (questionCompletenessScore(question) > questionCompletenessScore(existing)) {
+          unique[duplicateIndex] = question;
         }
       }
-      const completeQuestions = [...unique.values()];
+      const completeQuestions = unique.map(
+        ({ sourcePage: _page, sourceSection: _section, ...question }) => question,
+      );
 
       if (!completeQuestions.length) toast.error("لم يتم العثور على أسئلة في الملف.");
-      else toast.success(`تم استخراج ${completeQuestions.length} سؤالًا من ${sectionsProcessed} أجزاء.`);
+      else toast.success(`تم استخراج ${completeQuestions.length} سؤالًا بعد حذف ${duplicatesRemoved} تكرارات من ${sectionsProcessed} أجزاء.`);
       if (fallbacks) toast.warning("حُفظت الصفحة كاملة لبعض الأشكال؛ راجعها قبل إضافة الأسئلة.");
       setFound(completeQuestions);
     } catch (e) {
