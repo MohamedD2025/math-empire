@@ -90,35 +90,33 @@ function optionsSimilarity(a: string[], b: string[]): number {
 
 function areOverlapDuplicates(a: LocatedQuestion, b: LocatedQuestion): boolean {
   if (a.sourcePage !== b.sourcePage) return false;
-  // Deduplicate only across neighboring strips. Two similar questions that
-  // Gemini found inside the very same strip may be intentionally distinct.
   if (a.sourceSection === b.sourceSection) return false;
-  if (Math.abs(a.sourceSection - b.sourceSection) > 1) return false;
 
   const left = normalizeQuestionPart(a.text);
   const right = normalizeQuestionPart(b.text);
   if (!left || !right) return false;
 
-  const leftNumbers = questionNumbers(a.text);
-  const rightNumbers = questionNumbers(b.text);
-  // Different math values normally indicate different questions, even if
-  // their wording is otherwise almost identical.
-  if (
-    leftNumbers.length &&
-    rightNumbers.length &&
-    leftNumbers.join("|") !== rightNumbers.join("|")
-  ) {
-    return false;
-  }
-
   const stemScore = editSimilarity(left, right);
   const optionsScore = optionsSimilarity(a.options, b.options);
+  const leftNumbers = questionNumbers(a.text);
+  const rightNumbers = questionNumbers(b.text);
+  const numbersDiffer =
+    leftNumbers.length > 0 &&
+    rightNumbers.length > 0 &&
+    leftNumbers.join("|") !== rightNumbers.join("|");
+
+  // OCR may read one digit differently in two overlapping crops. Only merge
+  // such a pair when both its stem and all four options are almost identical.
+  if (numbersDiffer) {
+    return stemScore >= 0.97 && optionsScore >= 0.92;
+  }
+
   const shorter = left.length <= right.length ? left : right;
   const longer = left.length > right.length ? left : right;
   const isTruncatedCopy = longer.includes(shorter) && shorter.length / longer.length >= 0.68;
 
-  return (stemScore >= 0.88 && optionsScore >= 0.72) ||
-    (isTruncatedCopy && optionsScore >= 0.84);
+  return (stemScore >= 0.88 && optionsScore >= 0.78) ||
+    (isTruncatedCopy && optionsScore >= 0.88);
 }
 
 function questionCompletenessScore(question: LocatedQuestion): number {
@@ -189,9 +187,9 @@ export function QuestionUpload({ token }: { token: string }) {
         }
       }
 
-      // Adjacent strips overlap intentionally. Compare only questions that
-      // came from the same page and same/neighboring strips; use the stem and
-      // all four options so different questions with similar wording survive.
+      // The strips overlap substantially, so one printed question can
+      // reappear in several non-adjacent strip results. Compare all strips
+      // belonging to the same source page, not only immediately adjacent ones.
       const unique: LocatedQuestion[] = [];
       let duplicatesRemoved = 0;
 
