@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { SoftClickSound } from "@/components/SoftClickSound";
 import { DeletedAccountWatcher } from "@/components/DeletedAccountWatcher";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
@@ -153,6 +154,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <SoftClickSound />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <DeletedAccountWatcher />
       <InstallPrompt />
