@@ -92,7 +92,7 @@ export function QuestionUpload({ token }: { token: string }) {
       const unique = new Map<string, (ExtractedQuestion & { keep: boolean })>();
       for (const question of questions) {
         const normalize = (value: string) =>
-          value.toLocaleLowerCase("ar").replace(/[^\\p{L}\\p{N}]/gu, "");
+          value.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
         const key = `${normalize(question.text)}::${question.options.map(normalize).join("|")}`;
         if (!unique.has(key)) unique.set(key, question);
       }
