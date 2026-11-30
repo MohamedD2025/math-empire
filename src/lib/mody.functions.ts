@@ -59,8 +59,6 @@ Use light markdown only: short paragraphs, bold headings, numbered steps. Keep r
 6) PERSONALITY
 Be light-hearted and fun (دمك خفيف) like a friendly Egyptian teacher: a short joke or playful line and an emoji or two are welcome, but never at the expense of correctness or clarity. When explaining any concept or problem, ALWAYS start with a short real-life example, then solve the problem step by step (الخطوة 1، الخطوة 2، ...) and end with الخلاصة.`;
 
-const MODEL = "google/gemini-3.8-flash";
-
 /** MODY messages are unlimited. */
 
 type ChatMessage = {
@@ -68,37 +66,81 @@ type ChatMessage = {
   content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 };
 
-async function callGateway(messages: ChatMessage[]) {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("MODY is not configured yet. Please try again later.");
+// Normalize common LaTeX commands so mathematical answers display as readable text.
+function cleanModyResponse(text: string): string {
+  if (!text) return "";
+  let s = text;
+  s = s.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1)/($2)");
+  s = s.replace(/\\sqrt\{([^}]+)\}/g, "√($1)");
+  s = s.replace(/\\sqrt\s*([0-9a-zA-Z]+)/g, "√$1");
+  s = s.replace(/\\times/g, "×");
+  s = s.replace(/\\div/g, "÷");
+  s = s.replace(/\\pm/g, "±");
+  s = s.replace(/\\implies/g, "إذن");
+  s = s.replace(/\\Rightarrow/g, "إذن");
+  s = s.replace(/\\Leftarrow/g, "لأن");
+  s = s.replace(/\\iff/g, "إذا وفقط إذا");
+  s = s.replace(/\\neq/g, "≠");
+  s = s.replace(/\\leq/g, "≤");
+  s = s.replace(/\\geq/g, "≥");
+  s = s.replace(/\\approx/g, "≈");
+  s = s.replace(/\\pi/g, "π");
+  s = s.replace(/\\infty/g, "∞");
+  s = s.replace(/\\dots/g, "...");
+  s = s.replace(/\\cdots/g, "...");
+  s = s.replace(/\$\$([^\$]+)\$\$/g, "$1");
+  s = s.replace(/\$([^\$]+)\$/g, "$1");
+  s = s.replace(/\\text\{([^}]+)\}/g, "$1");
+  s = s.replace(/\\mathbf\{([^}]+)\}/g, "$1");
+  s = s.replace(/\\mathrm\{([^}]+)\}/g, "$1");
+  s = s.replace(/\\([a-zA-Z]+)/g, "");
+  return s.trim();
+}
 
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+async function callGateway(messages: ChatMessage[]) {
+  // Use the direct Gemini key on Vercel, or the Lovable gateway key in Preview.
+  const geminiKey = process.env["GEMINI_API_KEY"];
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+
+  if (!geminiKey && !lovableKey) {
+    throw new Error("لم يتم العثور على مفتاح الذكاء الاصطناعي (يرجى إضافة GEMINI_API_KEY أو LOVABLE_API_KEY).");
+  }
+
+  let url = "https://ai.gateway.lovable.dev/v1/chat/completions";
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  let model = "google/gemini-3.8-flash";
+
+  if (geminiKey) {
+    url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+    headers["Authorization"] = "Bearer " + geminiKey;
+    model = process.env["GEMINI_MODEL"] || "gemini-1.5-flash";
+  } else {
+    headers["Lovable-API-Key"] = lovableKey!;
+  }
+
+  const response = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Lovable-API-Key": apiKey,
-    },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.2 }),
+    headers,
+    body: JSON.stringify({ model, messages, temperature: 0.2 }),
   });
 
   if (!response.ok) {
     if (response.status === 429) {
-      throw new Error("MODY is getting a lot of requests right now. Please try again in a moment.");
-    }
-    if (response.status === 402) {
-      throw new Error("The AI workspace is out of credits. Please top up to keep chatting with MODY.");
+      throw new Error("مودي يتلقى الكثير من الطلبات حالياً. يرجى المحاولة بعد لحظات.");
     }
     const text = await response.text();
     console.error("MODY gateway error", response.status, text);
-    throw new Error("MODY couldn't answer right now. Please try again.");
+    throw new Error("تعذّر على مودي الرد حالياً. يرجى المحاولة لاحقاً.");
   }
 
   const payload = (await response.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
   const content = payload.choices?.[0]?.message?.content?.trim();
-  if (!content) throw new Error("MODY returned an empty answer. Please try again.");
-  return content;
+  if (!content) throw new Error("أعاد مودي رداً فارغاً. يرجى المحاولة مرة أخرى.");
+  return cleanModyResponse(content);
 }
 
 /** Load (or create) the user's active MODY conversation along with its messages. */
