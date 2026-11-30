@@ -267,7 +267,7 @@ function deduplicateModelQuestions<T extends { text: string; options: string[] }
       .map(normalizeQuestionForDuplicateCheck)
       .sort()
       .join("|");
-    const key = textKey.length >= 12 ? textKey : textKey + "::" + optionsKey;
+    const key = textKey + "::" + optionsKey;
     if (!key || seen.has(key)) continue;
     seen.add(key);
     questions.push(item);
