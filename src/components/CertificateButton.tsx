@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Award, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import logoAsset from "@/assets/math-empire-site-logo.png.asset.json";
 import type { CertKind } from "@/lib/achievements";
 import { renderCertificate, type CertificateContent } from "@/lib/certificate-themes";
+// Served from /public so it also works outside Lovable hosting (the /__l5e/ asset path only exists there).
+const LOGO_URL = "/math-empire-site-logo.png";
 
 async function studentName() {
   const { data: u } = await supabase.auth.getUser();
@@ -29,7 +30,7 @@ async function buildPdf(content: Omit<CertificateContent, "logo">) {
   c.width = W; c.height = H;
   const g = c.getContext("2d")!;
   let logo: HTMLImageElement | null = null;
-  try { logo = await loadImg(logoAsset.url); } catch { /* logo optional */ }
+  try { logo = await loadImg(LOGO_URL); } catch { /* logo optional */ }
   renderCertificate(g, W, H, { ...content, logo });
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });

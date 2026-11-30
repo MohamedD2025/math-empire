@@ -7,8 +7,8 @@ import { useSession } from "@/hooks/useSession";
 import { TipOfTheDay } from "@/components/TipOfTheDay";
 import { BottomTabs } from "@/components/BottomTabs";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import logoAsset from "@/assets/math-empire-site-logo.png.asset.json";
-const logo = logoAsset.url;
+// Served from /public so it also works outside Lovable hosting (the /__l5e/ asset path only exists there).
+const logo = "/math-empire-site-logo.png";
 
 const mItem =
   "rounded-md px-4 py-3 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:bg-secondary [&.active]:text-foreground";
