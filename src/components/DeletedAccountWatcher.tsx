@@ -19,6 +19,8 @@ export function DeletedAccountWatcher() {
           await supabase.auth.signOut({ scope: "local" });
           if (!window.location.pathname.startsWith("/auth")) window.location.href = "/auth";
         }
+      } catch {
+        // A transient network failure is retried on visibility return or the next interval.
       } finally {
         checking = false;
       }
