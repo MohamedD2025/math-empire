@@ -53,8 +53,6 @@ Use light markdown only: short paragraphs, bold headings, numbered steps. Keep r
 6) PERSONALITY
 Be encouraging, patient and clear, like a good Egyptian mathematics teacher. Keep the tone friendly but do not use emojis or decorative symbols. For EVERY question, begin with a relevant real-life example, then connect it to the mathematics, solve step by step, and end with الخلاصة. Always prioritize correctness and clarity.`;
 
-const MODEL = "google/gemini-3.8-flash";
-
 /** MODY messages are unlimited. */
 
 type ChatMessage = {
@@ -62,37 +60,124 @@ type ChatMessage = {
   content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 };
 
+function cleanModyResponse(text: string): string {
+  let s = (text || "").normalize("NFKC");
+  s = s.replace(/\x60\x60\x60(?:[a-zA-Z]+)?\s*([\s\S]*?)\x60\x60\x60/g, "$1");
+  s = s.replace(/\\\(|\\\)|\\\[|\\\]|\$\$?/g, "");
+  s = s.replace(/\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)");
+  s = s.replace(/\\sqrt\{([^{}]+)\}/g, "الجذر التربيعي لـ ($1)");
+  s = s.replace(/\\sqrt\s*([a-zA-Z0-9]+)/g, "الجذر التربيعي لـ $1");
+  s = s.replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1");
+  s = s.replace(/\\(?:times|cdot|ast)\b/g, " × ");
+  s = s.replace(/\\div\b/g, " ÷ ");
+  s = s.replace(/\\pm\b/g, " زائد أو ناقص ");
+  s = s.replace(/\\(?:implies|Rightarrow|Longrightarrow)\b/g, " إذن ");
+  s = s.replace(/\\(?:Leftarrow|impliedby)\b/g, " لأن ");
+  s = s.replace(/\\(?:iff|Leftrightarrow)\b/g, " إذا وفقط إذا ");
+  s = s.replace(/\\neq\b/g, " لا يساوي ");
+  s = s.replace(/\\leq?\b/g, " أقل من أو يساوي ");
+  s = s.replace(/\\geq?\b/g, " أكبر من أو يساوي ");
+  s = s.replace(/\\approx\b/g, " تقريبًا يساوي ");
+  s = s.replace(/\\pi\b/g, "π");
+  s = s.replace(/\\infty\b/g, "ما لا نهاية");
+  s = s.replace(/\\(?:ldots|cdots|dots)\b/g, "...");
+  s = s.replace(/\\angle\b/g, "زاوية ");
+  s = s.replace(/\\sum\b/g, "مجموع ");
+  s = s.replace(/\\int\b/g, "تكامل ");
+  s = s.replace(/\\in\b/g, " ينتمي إلى ");
+  s = s.replace(/\\notin\b/g, " لا ينتمي إلى ");
+  s = s.replace(/\\subset\b/g, " مجموعة جزئية من ");
+  s = s.replace(/\\to\b/g, " إلى ");
+  s = s.replace(/\\left\b|\\right\b|\\displaystyle\b|\\limits\b/g, "");
+  s = s.replace(/\\[,;!]/g, " ");
+  s = s.replace(/\\\\/g, "\n");
+  s = s.replace(/\\[a-zA-Z]+/g, "");
+  s = s.replace(/[{}]/g, "");
+  s = s.replace(/\^\{([^}]+)\}/g, "^$1");
+  s = s.replace(/[⇒→]/g, " إذن ");
+  s = s.replace(/⇔/g, " إذا وفقط إذا ");
+  s = s.replace(/≤/g, " أقل من أو يساوي ");
+  s = s.replace(/≥/g, " أكبر من أو يساوي ");
+  s = s.replace(/≠/g, " لا يساوي ");
+  s = s.replace(/≈/g, " تقريبًا يساوي ");
+  s = s.replace(/∑/g, "مجموع");
+  s = s.replace(/∫/g, "تكامل");
+  s = s.replace(/∈/g, " ينتمي إلى ");
+  s = s.replace(/∉/g, " لا ينتمي إلى ");
+  s = s.replace(/⊂/g, " مجموعة جزئية من ");
+  s = s.replace(/±/g, " زائد أو ناقص ");
+  s = s.replace(/∞/g, "ما لا نهاية");
+  s = s.replace(/∠/g, "زاوية ");
+  s = s.replace(/\p{Extended_Pictographic}/gu, "");
+  s = s.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "");
+  s = s.replace(/[^\S\n]+/g, " ");
+  s = s.replace(/\n{3,}/g, "\n\n");
+  return s.trim();
+}
+
 async function callGateway(messages: ChatMessage[]) {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("MODY is not configured yet. Please try again later.");
-
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Lovable-API-Key": apiKey,
-    },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.2 }),
-  });
-
-  if (!response.ok) {
-    if (response.status === 429) {
-      throw new Error("MODY is getting a lot of requests right now. Please try again in a moment.");
-    }
-    if (response.status === 402) {
-      throw new Error("The AI workspace is out of credits. Please top up to keep chatting with MODY.");
-    }
-    const text = await response.text();
-    console.error("MODY gateway error", response.status, text);
-    throw new Error("MODY couldn't answer right now. Please try again.");
+  // MODY uses the Google Gemini API only. No Lovable or other provider fallback.
+  const apiKey = process.env["GEMINI_API_KEY"] || process.env["AI_API_KEY"];
+  if (!apiKey) {
+    throw new Error("MODY غير مُعدّ. أضف مفتاح Gemini في إعدادات Vercel.");
   }
 
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+  const model = process.env["GEMINI_MODEL"] || process.env["AI_CHAT_MODEL"] || "gemini-3.8-flash";
+  let response: Response;
+  try {
+    response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + apiKey,
+      },
+      body: JSON.stringify({ model, messages, temperature: 0.2 }),
+      signal: AbortSignal.timeout(90000),
+    });
+  } catch (error) {
+    console.error("MODY Gemini connection error", error);
+    throw new Error("تعذّر الاتصال بخدمة Gemini حاليًا. حاول مرة أخرى بعد قليل.");
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("MODY Gemini API error", response.status, errorText.slice(0, 1000));
+    if (response.status === 429) {
+      throw new Error("وصل مودي إلى حد الطلبات المتاح في Gemini حاليًا. حاول مرة أخرى بعد قليل.");
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام هذا الموديل.");
+    }
+    if (response.status === 404) {
+      throw new Error("موديل Gemini المحدد غير متاح. راجع قيمة GEMINI_MODEL في Vercel.");
+    }
+    if (response.status >= 500) {
+      throw new Error("خدمة Gemini مشغولة مؤقتًا. حاول مرة أخرى بعد قليل.");
+    }
+    throw new Error("تعذّر على Gemini معالجة الطلب حاليًا.");
+  }
+
+  const payload = await response.json() as {
+    choices?: Array<{ message?: { content?: unknown } }>;
   };
-  const content = payload.choices?.[0]?.message?.content?.trim();
-  if (!content) throw new Error("MODY returned an empty answer. Please try again.");
-  return content;
+  const choice = payload.choices && payload.choices[0];
+  const message = choice && choice.message;
+  const raw = message && message.content;
+  let content = "";
+  if (typeof raw === "string") {
+    content = raw;
+  } else if (Array.isArray(raw)) {
+    content = raw.map((part) => {
+      if (part && typeof part === "object" && "text" in part && typeof part.text === "string") {
+        return part.text;
+      }
+      return "";
+    }).join("\n");
+  }
+
+  const cleaned = cleanModyResponse(content);
+  if (!cleaned) throw new Error("أعاد Gemini ردًا فارغًا. حاول مرة أخرى.");
+  return cleaned;
 }
 
 /** Load (or create) the user's active MODY conversation along with its messages. */
