@@ -95,7 +95,9 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     const lessons = UNIT_LESSONS[data.unit];
     if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
     const isPdf = data.file.startsWith("data:application/pdf");
-    const prompt = `أنت خبير في رياضيات الصف الثالث الإعدادي (مصر). مهمتك: استخراج أسئلة الاختيار من متعدد من الملف المرفق بدقة تامة.
+    const prompt = `أنت خبير في رياضيات الصف الثالث الإعدادي (مصر). مهمتك: استخراج أسئلة الاختيار من متعدد من الجزء المرفق من الورقة بدقة تامة.
+
+مهم جدًا: استخرج كل سؤال ظاهر في هذه الصورة الجزئية، من أولها إلى آخرها، ولا تكتفِ بعينة أو بأول سؤالين. لا يوجد حد لعدد الأسئلة في الصورة. كل سؤال ظاهر يجب أن يكون عنصرًا مستقلًا في questions، حتى لو كان قريبًا من حافة الصورة.
 
 خطوات العمل:
 1. اقرأ الملف كاملًا بعناية، سطرًا بسطر، بما فيه الرسومات والجداول والأسس والكسور.
@@ -263,8 +265,12 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
           }
           return regions.flatMap((d) => d.success ? [d.data] : []);
         })(),
-      }))
-      .filter((q, i, all) => new Set(q.options).size === 4 && all.findIndex((x) => x.text === q.text) === i);
+      }));
+    console.info("Question extraction parsed", JSON.stringify({
+      returnedByModel: list.length,
+      keptAfterValidation: questions.length,
+      rejectedByValidation: list.length - questions.length,
+    }));
     return { questions, fullPageFallbacks };
   });
 
