@@ -18,7 +18,11 @@ const UNITS = [
   { id: 3, label: "الوحدة الثالثة: الهندسة" },
   { id: 4, label: "الوحدة الرابعة: الإحصاء" },
 ];
-const BANK_BY_LEVEL: Record<"easy" | "medium" | "hard", BankQuestion[]> = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK };
+const BANK_BY_LEVEL: Record<"easy" | "medium" | "hard", BankQuestion[]> = {
+  easy: EASY_BANK,
+  medium: MEDIUM_BANK,
+  hard: HARD_BANK,
+};
 /** Questions belong to a unit by their lesson number prefix (e.g. "2-3 ..." → unit 2). */
 let EXTRA: (BankQuestion & { unit: number; level: string })[] = [];
 const unitBank = (unit: number, l: "easy" | "medium" | "hard") => [
@@ -33,7 +37,6 @@ const LEVELS: { id: Level; label: string; title: string }[] = [
   { id: "medium", label: "متوسط", title: "المستوى المتوسط" },
   { id: "hard", label: "صعب", title: "المستوى الصعب" },
 ];
-
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -44,12 +47,19 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function buildTest(bank: BankQuestion[]): TestQuestion[] {
-  return shuffle(bank).slice(0, TEST_SIZE).map((q) => {
-    const order = shuffle([0, 1, 2, 3]);
-    return { id: q.id, text: q.text, diagrams: q.diagrams ?? [], options: order.map((o) => q.options[o] ?? ""), answer: order.indexOf(q.answer) };
-  });
+  return shuffle(bank)
+    .slice(0, TEST_SIZE)
+    .map((q) => {
+      const order = shuffle([0, 1, 2, 3]);
+      return {
+        id: q.id,
+        text: q.text,
+        diagrams: q.diagrams ?? [],
+        options: order.map((o) => q.options[o] ?? ""),
+        answer: order.indexOf(q.answer),
+      };
+    });
 }
-
 
 const LETTERS = ["أ", "ب", "ج", "د"];
 
@@ -91,7 +101,13 @@ export function TestsView() {
           const raw = localStorage.getItem(`df_active_test_${uid}`);
           if (raw) {
             const s = JSON.parse(raw);
-            if (s && s.level && Array.isArray(s.questions) && s.questions.length && typeof s.attemptId === "string") {
+            if (
+              s &&
+              s.level &&
+              Array.isArray(s.questions) &&
+              s.questions.length &&
+              typeof s.attemptId === "string"
+            ) {
               setUnit(s.unit ?? 1);
               setLevel(s.level);
               setQuestions(s.questions);
@@ -104,7 +120,9 @@ export function TestsView() {
               localStorage.removeItem("df_active_test_" + uid);
             }
           }
-        } catch {}
+        } catch {
+          /* Ignore invalid saved progress and start fresh. */
+        }
       }
       setRestored(true);
     });
@@ -113,7 +131,10 @@ export function TestsView() {
   useEffect(() => {
     if (!restored || !storeKey) return;
     if (level && !done && questions.length) {
-      localStorage.setItem(storeKey, JSON.stringify({ unit, level, questions, index, choice, submitted, attemptId }));
+      localStorage.setItem(
+        storeKey,
+        JSON.stringify({ unit, level, questions, index, choice, submitted, attemptId }),
+      );
     } else {
       localStorage.removeItem(storeKey);
     }
@@ -190,7 +211,12 @@ export function TestsView() {
     setDone(true);
     const correct = questions.filter((q) => q.selected === q.answer).length;
     const row = {
-      difficulty: level === "medium" ? "المستوى المتوسط" : level === "hard" ? "المستوى الصعب" : "المستوى السهل",
+      difficulty:
+        level === "medium"
+          ? "المستوى المتوسط"
+          : level === "hard"
+            ? "المستوى الصعب"
+            : "المستوى السهل",
       unit: unitLabel,
       score: correct,
       correct_count: correct,
@@ -210,7 +236,9 @@ export function TestsView() {
   const header = (
     <div className="mb-8">
       <h1 className="font-display text-3xl font-semibold">الاختبارات</h1>
-      <p className="mt-2 text-sm text-muted-foreground">رياضيات الصف الثالث الإعدادي{unit ? ` — ${unitLabel}` : ""}</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        رياضيات الصف الثالث الإعدادي{unit ? ` — ${unitLabel}` : ""}
+      </p>
     </div>
   );
 
@@ -222,7 +250,11 @@ export function TestsView() {
         <p className="mb-4 text-sm text-muted-foreground">اختر الوحدة</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {UNITS.map((u) => (
-            <button key={u.id} onClick={() => setUnit(u.id)} className="panel p-6 text-start transition-colors hover:border-primary">
+            <button
+              key={u.id}
+              onClick={() => setUnit(u.id)}
+              className="panel p-6 text-start transition-colors hover:border-primary"
+            >
               <p className="text-lg font-semibold text-primary">{u.label}</p>
             </button>
           ))}
@@ -238,31 +270,46 @@ export function TestsView() {
         {header}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">اختر المستوى</p>
-          <button onClick={() => setUnit(null)} className="rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20">تغيير الوحدة</button>
+          <button
+            onClick={() => setUnit(null)}
+            className="rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20"
+          >
+            تغيير الوحدة
+          </button>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          {LEVELS.map((l) => unitBank(unit, l.id).length === 0 ? (
-            <div key={l.id} className="panel p-6 text-start opacity-50">
-              <p className="text-xl font-semibold text-primary">{l.label}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
-              <p className="mt-3 text-xs text-muted-foreground">لا توجد أسئلة متاحة بعد</p>
-            </div>
-          ) : (
-            <button key={l.id} disabled={starting} onClick={() => void start(l.id)} className="panel p-6 text-start transition-colors hover:border-primary disabled:opacity-50">
-              <p className="text-xl font-semibold text-primary">{l.label}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
-              <p className="mt-3 text-xs text-muted-foreground">
-                {`${TEST_SIZE} أسئلة اختيار من متعدد`}
-              </p>
-            </button>
-          ))}
+          {LEVELS.map((l) =>
+            unitBank(unit, l.id).length === 0 ? (
+              <div key={l.id} className="panel p-6 text-start opacity-50">
+                <p className="text-xl font-semibold text-primary">{l.label}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
+                <p className="mt-3 text-xs text-muted-foreground">لا توجد أسئلة متاحة بعد</p>
+              </div>
+            ) : (
+              <button
+                key={l.id}
+                disabled={starting}
+                onClick={() => void start(l.id)}
+                className="panel p-6 text-start transition-colors hover:border-primary disabled:opacity-50"
+              >
+                <p className="text-xl font-semibold text-primary">{l.label}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {`${TEST_SIZE} أسئلة اختيار من متعدد`}
+                </p>
+              </button>
+            ),
+          )}
         </div>
       </div>
     );
   }
 
   const back = (
-    <button onClick={() => setLevel(null)} className="rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary">
+    <button
+      onClick={() => setLevel(null)}
+      className="rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary"
+    >
       العودة إلى المستويات
     </button>
   );
@@ -274,18 +321,43 @@ export function TestsView() {
         {header}
         <div className="panel p-6 sm:p-8">
           <p className="text-sm text-muted-foreground">الدرجة</p>
-          <p className="mt-1 text-5xl font-semibold text-primary"><bdi dir="ltr">{correct} / {TEST_SIZE}</bdi></p>
+          <p className="mt-1 text-5xl font-semibold text-primary">
+            <bdi dir="ltr">
+              {correct} / {TEST_SIZE}
+            </bdi>
+          </p>
           <dl className="mt-6 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-            <div><dt className="text-muted-foreground">الإجابات الصحيحة</dt><dd className="mt-1 font-semibold">{correct} من {TEST_SIZE}</dd></div>
-            <div><dt className="text-muted-foreground">الإجابات الخاطئة</dt><dd className="mt-1 font-semibold">{questions.length - correct}</dd></div>
-            <div><dt className="text-muted-foreground">مستوى الاختبار</dt><dd className="mt-1 font-semibold">{LEVELS.find((l) => l.id === level)?.label}</dd></div>
-            <div><dt className="text-muted-foreground">الوحدة</dt><dd className="mt-1 font-semibold">{unitLabel}</dd></div>
+            <div>
+              <dt className="text-muted-foreground">الإجابات الصحيحة</dt>
+              <dd className="mt-1 font-semibold">
+                {correct} من {TEST_SIZE}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">الإجابات الخاطئة</dt>
+              <dd className="mt-1 font-semibold">{questions.length - correct}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">مستوى الاختبار</dt>
+              <dd className="mt-1 font-semibold">{LEVELS.find((l) => l.id === level)?.label}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">الوحدة</dt>
+              <dd className="mt-1 font-semibold">{unitLabel}</dd>
+            </div>
           </dl>
           <div className="mt-8 flex flex-wrap gap-2">
-            <button disabled={starting} onClick={() => void start(level)} className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
+            <button
+              disabled={starting}
+              onClick={() => void start(level)}
+              className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            >
               إعادة الاختبار
             </button>
-            <CertificateButton title={`اختبار ${unitLabel}`} score={Math.round((correct / TEST_SIZE) * 100)} />
+            <CertificateButton
+              title={`اختبار ${unitLabel}`}
+              score={Math.round((correct / TEST_SIZE) * 100)}
+            />
             {back}
           </div>
           <JustEarned level={level} correct={correct} streak={maxStreak(questions)} />
@@ -301,18 +373,28 @@ export function TestsView() {
       {header}
       <div className="panel p-5 sm:p-8">
         <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>السؤال {index + 1} من {questions.length}</span>
+          <span>
+            السؤال {index + 1} من {questions.length}
+          </span>
           <span>{LEVELS.find((l) => l.id === level)?.title}</span>
         </div>
         <div className="mt-3 flex justify-end">
-          <button onClick={exitTest} className="rounded-md bg-destructive px-3 py-1.5 text-xs font-semibold text-destructive-foreground hover:opacity-90">
+          <button
+            onClick={exitTest}
+            className="rounded-md bg-destructive px-3 py-1.5 text-xs font-semibold text-destructive-foreground hover:opacity-90"
+          >
             خروج من الاختبار
           </button>
         </div>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-          <div className="h-full bg-primary transition-all" style={{ width: `${((index + (submitted ? 1 : 0)) / questions.length) * 100}%` }} />
+          <div
+            className="h-full bg-primary transition-all"
+            style={{ width: `${((index + (submitted ? 1 : 0)) / questions.length) * 100}%` }}
+          />
         </div>
-        <p className="mt-6 break-words text-lg leading-loose sm:text-xl"><QuestionText text={q.text} /></p>
+        <p className="mt-6 break-words text-lg leading-loose sm:text-xl">
+          <QuestionText text={q.text} />
+        </p>
         <QuestionDiagrams diagrams={q.diagrams} />
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           {q.options.map((opt, i) => {
@@ -327,7 +409,9 @@ export function TestsView() {
                 className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-start transition-colors ${cls}`}
               >
                 <span className="text-sm text-muted-foreground">{LETTERS[i]})</span>
-                <span className="min-w-0 break-words"><QuestionText text={fmt(opt)} /></span>
+                <span className="min-w-0 break-words">
+                  <QuestionText text={fmt(opt)} />
+                </span>
               </button>
             );
           })}
@@ -335,7 +419,10 @@ export function TestsView() {
 
         {submitted && (
           <div className="mt-6 flex flex-wrap gap-2">
-            <button onClick={next} className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+            <button
+              onClick={next}
+              className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
               {last ? "إنهاء الاختبار" : "التالي"}
             </button>
           </div>
