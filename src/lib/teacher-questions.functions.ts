@@ -388,13 +388,15 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     const first = parseGeminiPageOutput(firstRaw);
 
     let mergedQuestions = [...first.questions];
-    let targetCount = Math.max(first.detectedQuestionCount, mergedQuestions.length);
-    let unreadableCount = first.unreadableQuestionCount;
+    let targetCount = Math.max(
+      first.detectedQuestionCount,
+      mergedQuestions.length + first.unreadableQuestionCount,
+    );
 
-    // Use one targeted completion pass only when the count and extracted list disagree.
+    // Use one targeted completion pass only when the reported total exceeds the usable list.
     for (let attempt = 0; attempt < 1; attempt += 1) {
       const uniqueBefore = deduplicateModelQuestions(mergedQuestions).questions;
-      const missingBefore = Math.max(0, targetCount - uniqueBefore.length, unreadableCount);
+      const missingBefore = Math.max(0, targetCount - uniqueBefore.length);
       if (missingBefore === 0) break;
 
       const alreadyFound = uniqueBefore.map((question, index) => ({
@@ -416,8 +418,11 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       );
       const supplement = parseGeminiPageOutput(supplementRaw);
       mergedQuestions = [...mergedQuestions, ...supplement.questions];
-      targetCount = Math.max(targetCount, supplement.detectedQuestionCount, mergedQuestions.length);
-      unreadableCount = Math.max(unreadableCount, supplement.unreadableQuestionCount);
+      targetCount = Math.max(
+        targetCount,
+        supplement.detectedQuestionCount,
+        mergedQuestions.length + supplement.unreadableQuestionCount,
+      );
     }
 
     const deduplicated = deduplicateModelQuestions(mergedQuestions);
