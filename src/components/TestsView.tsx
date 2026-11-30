@@ -417,6 +417,18 @@ export function TestsView() {
           })}
         </div>
 
+        {!submitted && (
+          <div className="mt-6 flex justify-start">
+            <button
+              type="button"
+              onClick={() => void next()}
+              className="rounded-md border border-border px-5 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+            >
+              تخطي السؤال
+            </button>
+          </div>
+        )}
+
         {submitted && (
           <div className="mt-6 flex flex-wrap gap-2">
             <button
