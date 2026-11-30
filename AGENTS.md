@@ -34,3 +34,4 @@ use the editor.
 - Keep the imported application in the existing TanStack Start file-route structure; preserve its route, component, feature, and asset locations.
 - Preserve the shared logo assets and Android icon archive pointer, original question diagrams, and PDF page crops as supplied.
 - Keep shared storage reads scoped to accessible records and user-owned folders; retain the teacher authorization helpers behind server handlers.
+- Keep MODY response cleanup in a pure helper shared by server persistence and chat rendering so old and new replies display consistently.

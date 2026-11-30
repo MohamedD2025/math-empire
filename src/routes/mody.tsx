@@ -7,6 +7,7 @@ import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
 import { MarkdownText } from "@/components/MarkdownText";
 import { detectDir } from "@/lib/text-direction";
+import { cleanModyResponse } from "@/lib/mody-response";
 import { CopyButton } from "@/components/CopyButton";
 import { VoiceTextarea } from "@/components/VoiceTextarea";
 import { useSession } from "@/hooks/useSession";
@@ -315,9 +316,9 @@ function ModyPage() {
                       <Bot className="h-3.5 w-3.5" />
                     </div>
                     <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-border/70 bg-card px-4 py-3 shadow-sm">
-                      <MarkdownText text={message.content} perLineDir />
+                      <MarkdownText text={cleanModyResponse(message.content)} perLineDir />
                       <div className="mt-2.5 flex justify-end border-t border-border/40 pt-2">
-                        <CopyButton text={message.content} />
+                        <CopyButton text={cleanModyResponse(message.content)} />
                       </div>
                     </div>
                   </div>

@@ -160,14 +160,16 @@ async function uploadWithTus(
     throw new Error("إعدادات اتصال التخزين غير مكتملة في بيئة النشر.");
   }
 
-  const parsedUrl = new URL(projectUrl);
+  const resolvedProjectUrl: string = projectUrl;
+  const resolvedApiKey: string = apiKey;
+  const parsedUrl = new URL(resolvedProjectUrl);
   const host = parsedUrl.hostname.endsWith(".supabase.co")
     ? `https://${parsedUrl.hostname.split(".")[0]}.storage.supabase.co`
     : parsedUrl.origin;
   const endpoint = `${host}/storage/v1/upload/resumable`;
   const token = await getCurrentAccessToken();
   const commonHeaders = {
-    apikey: apiKey,
+    apikey: resolvedApiKey,
     Authorization: `Bearer ${token}`,
     "Tus-Resumable": "1.0.0",
   };
@@ -201,7 +203,7 @@ async function uploadWithTus(
     const response = await sendTusRequest(
       "HEAD",
       uploadUrl,
-      { apikey: apiKey, Authorization: `Bearer ${freshToken}`, "Tus-Resumable": "1.0.0" },
+      { apikey: resolvedApiKey, Authorization: `Bearer ${freshToken}`, "Tus-Resumable": "1.0.0" },
       null,
       generation,
     );
@@ -229,7 +231,7 @@ async function uploadWithTus(
           "PATCH",
           uploadUrl,
           {
-            apikey: apiKey,
+            apikey: resolvedApiKey,
             Authorization: `Bearer ${freshToken}`,
             "Tus-Resumable": "1.0.0",
             "Upload-Offset": String(offset),

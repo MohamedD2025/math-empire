@@ -223,7 +223,9 @@ export function QuestionUpload({ token }: { token: string }) {
                             const reviewNotes = options.every((value) => value.trim() && !value.startsWith("اختيار غير مقروء"))
                               ? (item.reviewNotes ?? []).filter((note) => !note.includes("الاختيارات"))
                               : item.reviewNotes;
-                            return { ...item, options, reviewNotes };
+                            return reviewNotes === undefined
+                              ? { ...item, options }
+                              : { ...item, options, reviewNotes };
                           }) ?? null)}
                           className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-2 text-sm"
                         />
