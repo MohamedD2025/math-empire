@@ -45,6 +45,37 @@ export async function* questionPages(file: File): AsyncGenerator<string> {
   }
 }
 
+/**
+ * Splits a page into overlapping horizontal bands.
+ * Used only when the full-page pass reports that it missed visible questions.
+ * The overlap protects questions and diagrams close to a band boundary.
+ */
+export async function splitQuestionPage(source: string, bandCount = 3, overlapRatio = 0.12): Promise<string[]> {
+  const image = await loadImage(source);
+  const count = Math.max(2, Math.min(4, Math.floor(bandCount)));
+  const overlap = Math.max(0, Math.min(0.2, overlapRatio));
+  const bandHeight = image.height / count;
+  const result: string[] = [];
+
+  for (let index = 0; index < count; index += 1) {
+    const start = Math.max(0, Math.floor(index * bandHeight - (index > 0 ? bandHeight * overlap : 0)));
+    const end = Math.min(
+      image.height,
+      Math.ceil((index + 1) * bandHeight + (index < count - 1 ? bandHeight * overlap : 0)),
+    );
+    const height = Math.max(1, end - start);
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("تعذّر تقسيم الصفحة لاستكمال استخراج الأسئلة.");
+    ctx.drawImage(image, 0, start, image.width, height, 0, 0, image.width, height);
+    result.push(canvas.toDataURL("image/png"));
+  }
+
+  return result;
+}
+
 function loadImage(source: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
