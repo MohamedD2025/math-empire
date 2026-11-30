@@ -1,5 +1,7 @@
 import type { DiagramRegion, QuestionDiagram } from "./question-diagrams";
 
+const MAX_REQUEST_IMAGE_CHARS = 3_800_000;
+
 const readURL = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result));
@@ -7,20 +9,33 @@ const readURL = (file: File) => new Promise<string>((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-/** Browser-only, lazy PDF loading; page images retain the original artwork. */
+function canvasToUploadDataURL(canvas: HTMLCanvasElement) {
+  // Vercel Server Functions have a small request-body limit. Compress each
+  // page before base64 encoding so the JSON request stays safely below it.
+  for (const quality of [0.9, 0.86, 0.82, 0.78, 0.74]) {
+    const data = canvas.toDataURL("image/jpeg", quality);
+    if (data.length <= MAX_REQUEST_IMAGE_CHARS) return data;
+  }
+  throw new Error("الصورة كبيرة جدًا بعد تجهيزها. قصّ الصفحة إلى أجزاء أصغر أو استخدم صورة بدقة أقل.");
+}
+
+/** Browser-only PDF loading; render one page at a time and retain math diagrams. */
 export async function* questionPages(file: File): AsyncGenerator<string> {
   if (file.type !== "application/pdf") {
     const image = await loadImage(await readURL(file));
-    const scale = Math.min(1, 2400 / Math.max(image.width, image.height));
+    const scale = Math.min(1, 2200 / Math.max(image.width, image.height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(image.width * scale);
-    canvas.height = Math.round(image.height * scale);
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("تعذّر تجهيز الصورة.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    yield canvas.toDataURL("image/png");
+    yield canvasToUploadDataURL(canvas);
     return;
   }
+
   const pdfjs = await import("pdfjs-dist");
   const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
@@ -30,14 +45,16 @@ export async function* questionPages(file: File): AsyncGenerator<string> {
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(3, 2400 / Math.max(base.width, base.height)) });
+      const viewport = page.getViewport({ scale: Math.min(2.75, 2200 / Math.max(base.width, base.height)) });
       const canvas = document.createElement("canvas");
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("تعذّر تجهيز صفحة PDF.");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport }).promise;
-      yield canvas.toDataURL("image/png");
+      yield canvasToUploadDataURL(canvas);
       page.cleanup();
     }
   } finally {
