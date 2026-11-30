@@ -16,7 +16,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
-const ICON_VERSION = "3";
+const ICON_VERSION = "4";
 
 const FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600&display=swap";
@@ -122,7 +122,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preload", as: "style", href: FONTS_HREF },
       // Global site icon. The ?v= suffix busts the browser's aggressive favicon cache,
       // so bump it whenever the icon files in /public change.
-      { rel: "icon", href: `/favicon.ico?v=${ICON_VERSION}`, sizes: "any" },
       {
         rel: "icon",
         href: `/favicon-32x32.png?v=${ICON_VERSION}`,
