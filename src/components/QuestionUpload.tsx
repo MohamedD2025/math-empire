@@ -47,7 +47,7 @@ function deduplicatePreviewQuestions<T extends { text: string; options: string[]
   for (const item of items) {
     const textKey = normalizeQuestionForDuplicateCheck(item.text);
     const optionsKey = item.options.map(normalizeQuestionForDuplicateCheck).sort().join("|");
-    const key = textKey.length >= 12 ? textKey : textKey + "::" + optionsKey;
+    const key = textKey + "::" + optionsKey;
     if (!key || seen.has(key)) continue;
     seen.add(key);
     questions.push(item);
