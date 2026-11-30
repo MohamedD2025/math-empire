@@ -30,6 +30,31 @@ const LETTERS = ["أ", "ب", "ج", "د"];
 const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const btn = "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 
+function normalizeQuestionForDuplicateCheck(value: string) {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function deduplicatePreviewQuestions<T extends { text: string; options: string[] }>(items: T[]) {
+  const seen = new Set<string>();
+  const questions: T[] = [];
+  for (const item of items) {
+    const textKey = normalizeQuestionForDuplicateCheck(item.text);
+    const optionsKey = item.options.map(normalizeQuestionForDuplicateCheck).sort().join("|");
+    const key = textKey.length >= 12 ? textKey : textKey + "::" + optionsKey;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    questions.push(item);
+  }
+  return { questions, duplicatesRemoved: items.length - questions.length };
+}
+
 export function QuestionUpload({ token }: { token: string }) {
   const qc = useQueryClient();
   const extractFn = useServerFn(teacherExtractQuestions);
@@ -43,6 +68,9 @@ export function QuestionUpload({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [pageNumber, setPageNumber] = useState(0);
   const [found, setFound] = useState<(ExtractedQuestion & { keep: boolean })[] | null>(null);
+  const [detectedQuestionCount, setDetectedQuestionCount] = useState(0);
+  const [missingQuestionCount, setMissingQuestionCount] = useState(0);
+  const [duplicatesRemoved, setDuplicatesRemoved] = useState(0);
   const { data: saved } = useQuery({ queryKey: ["teacher_questions"], queryFn: () => listFn({ data: { token } }), retry: false });
 
   async function extract() {
@@ -54,23 +82,65 @@ export function QuestionUpload({ token }: { token: string }) {
     setBusy(true);
     setPageNumber(0);
     setFound(null);
+    setDetectedQuestionCount(0);
+    setMissingQuestionCount(0);
+    setDuplicatesRemoved(0);
     try {
       const questions: (ExtractedQuestion & { keep: boolean })[] = [];
       let page = 0;
       let fallbacks = 0;
+      let detectedAcrossPages = 0;
+      let missingAcrossPages = 0;
+      let modelDuplicates = 0;
+
       for await (const image of questionPages(file)) {
         setPageNumber(++page);
-        const r = await extractFn({ data: { token, unit, level, fileName: `${file.name} — ${page}`, file: image } });
+        const r = await extractFn({
+          data: { token, unit, level, fileName: file.name + " — " + page, file: image },
+        });
+
         fallbacks += r.fullPageFallbacks;
+        detectedAcrossPages += r.detectedQuestionCount;
+        missingAcrossPages += r.missingQuestionCount;
+        modelDuplicates += r.duplicatesRemoved;
+
         for (const q of r.questions) {
           const { diagram_regions, ...question } = q;
           const diagrams = await cropQuestionDiagrams(image, diagram_regions);
           questions.push({ ...question, diagrams, keep: true });
         }
       }
-      if (!questions.length) toast.error("لم يتم العثور على أسئلة في الملف.");
-      if (fallbacks) toast.warning("حُفظت الصفحة كاملة لبعض الأشكال؛ راجعها قبل إضافة الأسئلة.");
-      setFound(questions);
+
+      const deduplicated = deduplicatePreviewQuestions(questions);
+      const uniqueQuestions = deduplicated.questions;
+      const totalDetected = Math.max(0, detectedAcrossPages - deduplicated.duplicatesRemoved);
+      const stillMissing = Math.max(
+        missingAcrossPages,
+        totalDetected - uniqueQuestions.length,
+      );
+      const totalDuplicates = modelDuplicates + deduplicated.duplicatesRemoved;
+
+      setFound(uniqueQuestions);
+      setDetectedQuestionCount(totalDetected);
+      setMissingQuestionCount(stillMissing);
+      setDuplicatesRemoved(totalDuplicates);
+
+      if (!uniqueQuestions.length && !stillMissing) {
+        toast.error("لم يتم العثور على أسئلة في الملف.");
+      }
+      if (stillMissing > 0) {
+        toast.warning(
+          "تم التعرف على " + totalDetected + " سؤالًا، لكن أمكن استخراج " +
+          uniqueQuestions.length + " فقط. راجع وضوح الصورة وأعد المحاولة قبل الحفظ.",
+          { duration: 7000 },
+        );
+      }
+      if (totalDuplicates > 0) {
+        toast.info("تم استبعاد " + totalDuplicates + " سؤال مكرر تلقائيًا.");
+      }
+      if (fallbacks) {
+        toast.warning("حُفظت الصفحة كاملة لبعض الأشكال؛ راجعها قبل إضافة الأسئلة.");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر قراءة الملف.");
     } finally {
@@ -87,6 +157,9 @@ export function QuestionUpload({ token }: { token: string }) {
       toast.success(`تمت إضافة ${r.added} سؤال`);
       setFound(null);
       setFile(null);
+      setDetectedQuestionCount(0);
+      setMissingQuestionCount(0);
+      setDuplicatesRemoved(0);
       qc.invalidateQueries({ queryKey: ["teacher_questions"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر حفظ الأسئلة.");
@@ -120,7 +193,14 @@ export function QuestionUpload({ token }: { token: string }) {
         </label>
       </div>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden"
-        onChange={(e) => { setFile(e.target.files?.[0] ?? null); setFound(null); e.target.value = ""; }} />
+        onChange={(e) => {
+          setFile(e.target.files?.[0] ?? null);
+          setFound(null);
+          setDetectedQuestionCount(0);
+          setMissingQuestionCount(0);
+          setDuplicatesRemoved(0);
+          e.target.value = "";
+        }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}
           className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
@@ -132,9 +212,22 @@ export function QuestionUpload({ token }: { token: string }) {
         </button>
       </div>
 
+      {found !== null && missingQuestionCount > 0 && (
+        <p role="status" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+          Gemini رصد {detectedQuestionCount} سؤالًا، لكن المستخرج حاليًا {found.length} فقط.
+          ينقص {missingQuestionCount} سؤال. لن يتم تفعيل الحفظ حتى يكتمل الاستخراج.
+        </p>
+      )}
+      {found !== null && duplicatesRemoved > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          تم حذف {duplicatesRemoved} تكرارًا، وتُعرض الأسئلة الفريدة فقط.
+        </p>
+      )}
       {found && found.length > 0 && (
         <div className="mt-5 space-y-3">
-          <p className="text-sm text-muted-foreground">تم العثور على {found.length} سؤال — ألغِ تحديد أي سؤال لا تريد إضافته:</p>
+          <p className="text-sm text-muted-foreground">
+            تم استخراج {found.length} سؤالًا من أصل {detectedQuestionCount} — ألغِ تحديد أي سؤال لا تريد إضافته:
+          </p>
           {found.map((q, i) => (
             <label key={i} dir="rtl" className="block text-start rounded-md border border-border p-3 text-sm">
               <div className="flex items-start gap-2">
@@ -155,7 +248,7 @@ export function QuestionUpload({ token }: { token: string }) {
               </div>
             </label>
           ))}
-          <button type="button" onClick={save} disabled={busy || !found.some((q) => q.keep)} className={btn}>
+          <button type="button" onClick={save} disabled={busy || missingQuestionCount > 0 || !found.some((q) => q.keep)} className={btn}>
             إضافة الأسئلة المحددة إلى {UNITS[unit - 1]?.label.split(":")[0]} — {LEVELS.find((l) => l.id === level)?.label}
           </button>
         </div>
