@@ -297,7 +297,7 @@ export function QuestionUpload({ token }: { token: string }) {
               </div>
             </label>
           ))}
-          <button type="button" onClick={save} disabled={busy || missingQuestionCount > 0 || !found.some((q) => q.keep)} className={btn}>
+          <button type="button" onClick={save} disabled={busy || !found.some((q) => q.keep)} className={btn}>
             إضافة الأسئلة المحددة إلى {UNITS[unit - 1]?.label.split(":")[0]} — {LEVELS.find((l) => l.id === level)?.label}
           </button>
         </div>
