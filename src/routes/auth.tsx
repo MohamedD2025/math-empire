@@ -2,8 +2,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { EmailAuthForm } from "@/components/EmailAuthForm";
 import { useSession } from "@/hooks/useSession";
-import logoAsset from "@/assets/math-empire-site-logo.png.asset.json";
-const logo = logoAsset.url;
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -44,7 +42,7 @@ export function AuthScreen() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <img
-            src={logo}
+            src="/icon-192.png"
             alt="Math Empire logo"
             width={72}
             height={72}
