@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
 
 const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const;
-const POINTS = { easy: 3, medium: 4, hard: 6 } as const;
+const POINTS = { easy: 3, medium: 4, hard: 7 } as const;
 async function bankFor(level: keyof typeof BANKS) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin.from("teacher_questions").select("id, lesson, text, options, answer").eq("level", level);
