@@ -432,11 +432,9 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
       })(),
     }));
 
-    const missingQuestionCount = Math.max(
-      0,
-      targetCount - finalQuestions.length,
-      unreadableCount,
-    );
+    // The final list size is the decisive completeness check. A prior unreadable
+    // count must not block saving when the retry successfully recovered those questions.
+    const missingQuestionCount = Math.max(0, targetCount - finalQuestions.length);
 
     return {
       questions: finalQuestions,
