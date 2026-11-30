@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,7 @@ import { CertificateButton } from "@/components/CertificateButton";
 import { JustEarned } from "@/components/MyCertificates";
 import { maxStreak } from "@/lib/achievements";
 import type { QuestionDiagram } from "@/lib/question-diagrams";
-import { fmt, MathExpr, QuestionText } from "@/components/QuestionText";
+import { fmt, QuestionText } from "@/components/QuestionText";
 
 export const UNIT_LABEL = "الوحدة الأولى";
 const UNITS = [
