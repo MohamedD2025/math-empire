@@ -72,7 +72,7 @@ async function callGemini(messages: ChatMessage[]) {
     throw new Error("MODY is not configured yet. Please try again later.");
   }
 
-  const model = process.env["GEMINI_MODEL"] || "gemini-2.5-flash";
+  const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     {
