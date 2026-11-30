@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Bot, ImagePlus, MessageSquarePlus, Send, User2, X } from "lucide-react";
+import { ImagePlus, MessageSquarePlus, Send, User2, X } from "lucide-react";
+import { ModyIcon } from "@/components/ModyIcon";
 import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
 import { MarkdownText } from "@/components/MarkdownText";
@@ -34,6 +35,10 @@ export const Route = createFileRoute("/mody")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex, nofollow" },
+    ],
+    links: [
+      { rel: "icon", href: "/mody-favicon.png", type: "image/png", sizes: "48x48" },
+      { rel: "shortcut icon", href: "/mody-favicon.png", type: "image/png" },
     ],
   }),
   component: ModyPage,
@@ -224,7 +229,7 @@ function ModyPage() {
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/60 px-4 py-3 shadow-sm backdrop-blur">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-primary shadow-[0_0_20px_-6px_hsl(var(--primary))]">
-              <Bot className="h-5 w-5" />
+              <ModyIcon className="h-5 w-5" />
             </div>
             <div>
               <h1 className="font-display text-lg font-semibold leading-tight tracking-tight">
@@ -262,7 +267,7 @@ function ModyPage() {
           ) : isEmpty ? (
             <div className="flex h-full flex-col items-center justify-center py-10 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/40 bg-primary/10 text-primary shadow-[0_0_35px_-10px_hsl(var(--primary))]">
-                <Bot className="h-7 w-7" />
+                <ModyIcon className="h-7 w-7" />
               </div>
               <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">MODY</h2>
               <p dir="rtl" className="mt-1 w-full text-center text-sm font-medium text-primary">
@@ -317,7 +322,7 @@ function ModyPage() {
                     className="flex animate-in fade-in slide-in-from-bottom-2 gap-2 duration-300"
                   >
                     <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary">
-                      <Bot className="h-3.5 w-3.5" />
+                      <ModyIcon className="h-3.5 w-3.5" />
                     </div>
                     <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-border/70 bg-card px-4 py-3 shadow-sm">
                       <MarkdownText text={message.content} perLineDir />
@@ -332,7 +337,7 @@ function ModyPage() {
               {pending ? (
                 <div className="flex gap-2">
                   <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary">
-                    <Bot className="h-3.5 w-3.5" />
+                    <ModyIcon className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-border/70 bg-card px-4 py-3.5">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
