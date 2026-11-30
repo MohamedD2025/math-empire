@@ -31,49 +31,255 @@ function clean(t: string) {
     .trim();
 }
 
-const SCHEMA = {
-  name: "questions",
-  strict: true,
-  schema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["questions"],
-    properties: {
-      questions: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-            required: ["lesson", "text", "options", "answer", "has_diagram", "diagram_regions"],
-          properties: {
-            lesson: { type: "string" },
-            text: { type: "string" },
-            options: { type: "array", items: { type: "string" }, minItems: 4, maxItems: 4 },
-            answer: { type: "integer", minimum: 0, maximum: 3 },
-            has_diagram: { type: "boolean" },
-            diagram_regions: {
-              type: "array", maxItems: 12,
-              items: { type: "object", additionalProperties: false,
-                required: ["x", "y", "width", "height", "alt"],
-                properties: {
-                  x: { type: "number", minimum: 0, maximum: 1000 },
-                  y: { type: "number", minimum: 0, maximum: 1000 },
-                  width: { type: "number", minimum: 1, maximum: 1000 },
-                  height: { type: "number", minimum: 1, maximum: 1000 },
-                  alt: { type: "string" },
-                },
+const QUESTION_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    questions: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          lesson: { type: "string" },
+          text: { type: "string" },
+          options: { type: "array", items: { type: "string" } },
+          answer: { type: "integer" },
+          has_diagram: { type: "boolean" },
+          diagram_regions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                x: { type: "number" },
+                y: { type: "number" },
+                width: { type: "number" },
+                height: { type: "number" },
+                alt: { type: "string" },
               },
+              required: ["x", "y", "width", "height", "alt"],
             },
           },
         },
+        required: ["lesson", "text", "options", "answer", "has_diagram", "diagram_regions"],
       },
     },
+    detected_question_count: { type: "integer" },
+    unreadable_question_count: { type: "integer" },
   },
+  required: ["questions", "detected_question_count", "unreadable_question_count"],
 };
 
-const LEVEL_AR = { easy: "سهل", medium: "متوسط", hard: "صعب" } as const;
+const COUNT_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    detected_question_count: { type: "integer" },
+    unreadable_question_count: { type: "integer" },
+  },
+  required: ["detected_question_count", "unreadable_question_count"],
+};
 
-/** Reads an uploaded image/PDF and extracts multiple-choice questions (nothing is saved yet). */
+const ExtractedQuestionOutput = Question.extend({
+  has_diagram: z.boolean(),
+  diagram_regions: z.array(z.unknown()),
+});
+
+const GeminiPageOutput = z.object({
+  questions: z.array(z.unknown()),
+  detected_question_count: z.number().int().nonnegative().optional(),
+  unreadable_question_count: z.number().int().nonnegative().optional(),
+});
+
+const GeminiCountOutput = z.object({
+  detected_question_count: z.number().int().nonnegative(),
+  unreadable_question_count: z.number().int().nonnegative(),
+});
+
+type ParsedGeminiPage = {
+  questions: z.infer<typeof ExtractedQuestionOutput>[];
+  detectedQuestionCount: number;
+  unreadableQuestionCount: number;
+  invalidQuestionCount: number;
+};
+
+async function callGeminiForQuestionPage(
+  apiKey: string,
+  model: string,
+  imageDataUrl: string,
+  prompt: string,
+  schema: typeof QUESTION_OUTPUT_SCHEMA | typeof COUNT_OUTPUT_SCHEMA,
+  maxOutputTokens: number,
+): Promise<string> {
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(imageDataUrl);
+  if (!match) throw new Error("تعذّر تجهيز صورة الصفحة لإرسالها إلى Gemini.");
+
+  let response: Response;
+  try {
+    response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+        "Api-Revision": "2026-05-20",
+      },
+      body: JSON.stringify({
+        model,
+        input: [
+          { type: "text", text: prompt },
+          { type: "image", data: match[2], mime_type: match[1] },
+        ],
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema,
+        },
+        generation_config: {
+          thinking_level: "MEDIUM",
+          max_output_tokens: maxOutputTokens,
+        },
+        store: false,
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new Error("تعذّر الاتصال بخدمة Gemini. حاول مرة أخرى.");
+  }
+
+  const responseText = await response.text();
+  if (!response.ok) {
+    let providerMessage = "";
+    try {
+      const errorPayload = JSON.parse(responseText) as { error?: { message?: string } };
+      providerMessage = errorPayload.error?.message ?? "";
+    } catch {
+      providerMessage = responseText.slice(0, 300);
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.");
+    }
+    if (response.status === 404) {
+      throw new Error("نموذج Gemini المحدد غير متاح. راجع إعداد GEMINI_MODEL في Vercel.");
+    }
+    if (response.status === 429) {
+      throw new Error("حصة Gemini مشغولة أو مستهلكة حاليًا. حاول بعد تجدد الحصة.");
+    }
+    if ([500, 502, 503, 504].includes(response.status)) {
+      throw new Error("خدمة Gemini مشغولة مؤقتًا. حاول مرة أخرى بعد قليل.");
+    }
+    console.error("Gemini question extraction API error", response.status, providerMessage);
+    throw new Error(
+      providerMessage
+        ? "رفض Gemini طلب استخراج الأسئلة: " + providerMessage
+        : "تعذّر استخراج الأسئلة من Gemini (" + response.status + ").",
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(responseText);
+  } catch {
+    throw new Error("أعاد Gemini استجابة غير مفهومة. حاول مرة أخرى.");
+  }
+
+  const root = payload && typeof payload === "object"
+    ? payload as Record<string, unknown>
+    : {};
+  const interaction = root.interaction && typeof root.interaction === "object"
+    ? root.interaction as Record<string, unknown>
+    : root;
+
+  if (typeof interaction.output_text === "string" && interaction.output_text.trim()) {
+    return interaction.output_text.trim();
+  }
+
+  const blocks = Array.isArray(interaction.output)
+    ? interaction.output
+    : Array.isArray(interaction.steps)
+      ? interaction.steps
+      : [];
+  const textParts: string[] = [];
+  for (const block of blocks) {
+    if (!block || typeof block !== "object") continue;
+    const item = block as Record<string, unknown>;
+    if (typeof item.text === "string" && item.text.trim()) textParts.push(item.text);
+    if (Array.isArray(item.content)) {
+      for (const part of item.content) {
+        if (!part || typeof part !== "object") continue;
+        const text = (part as Record<string, unknown>).text;
+        if (typeof text === "string" && text.trim()) textParts.push(text);
+      }
+    }
+  }
+
+  const output = textParts.join("\n").trim();
+  if (!output) throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");
+  return output;
+}
+
+function parseJsonObject(raw: string): unknown {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("تعذّر قراءة بيانات الأسئلة التي أرجعها Gemini.");
+  try {
+    return JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw new Error("تعذّر استخراج الأسئلة بصيغة JSON سليمة.");
+  }
+}
+
+function parseGeminiPageOutput(raw: string): ParsedGeminiPage {
+  const parsed = GeminiPageOutput.safeParse(parseJsonObject(raw));
+  if (!parsed.success) throw new Error("تنسيق الأسئلة المستخرجة غير مكتمل. حاول مرة أخرى.");
+
+  const questions: ParsedGeminiPage["questions"] = [];
+  let invalidQuestionCount = 0;
+  for (const item of parsed.data.questions) {
+    const question = ExtractedQuestionOutput.safeParse(item);
+    if (question.success) questions.push(question.data);
+    else invalidQuestionCount += 1;
+  }
+
+  return {
+    questions,
+    detectedQuestionCount: Math.max(
+      parsed.data.detected_question_count ?? 0,
+      parsed.data.questions.length,
+      questions.length,
+    ),
+    unreadableQuestionCount: parsed.data.unreadable_question_count ?? 0,
+    invalidQuestionCount,
+  };
+}
+
+function normalizeQuestionForDuplicateCheck(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[٠-٩]/g, (digit) => String(AR_DIGITS.indexOf(digit)))
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function deduplicateModelQuestions<T extends { text: string; options: string[] }>(items: T[]) {
+  const seen = new Set<string>();
+  const questions: T[] = [];
+  for (const item of items) {
+    const textKey = normalizeQuestionForDuplicateCheck(item.text);
+    const optionsKey = item.options
+      .map(normalizeQuestionForDuplicateCheck)
+      .sort()
+      .join("|");
+    const key = textKey.length >= 12 ? textKey : textKey + "::" + optionsKey;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    questions.push(item);
+  }
+  return { questions, duplicatesRemoved: items.length - questions.length };
+}
+
+
+/** Reads an uploaded image/PDF page and extracts every multiple-choice question with Gemini. */
 export const teacherExtractQuestions = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
@@ -82,88 +288,166 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
         unit: Unit,
         level: Level,
         fileName: z.string().max(255),
-        file: z.string().max(15_000_000).regex(/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/),
+        file: z.string().max(15_000_000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("الخدمة غير مهيأة.");
+
+    // Use the same Gemini key/model configuration as MODY, without routing through Lovable.
+    const apiKey = process.env["GEMINI_API_KEY"] || process.env["AI_API_KEY"];
+    if (!apiKey) {
+      throw new Error("مفتاح Gemini غير مضبوط في إعدادات Vercel. أضف GEMINI_API_KEY.");
+    }
+    const model = (process.env["GEMINI_MODEL"] || "gemini-3.8-flash").trim();
+    if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
+      throw new Error("قيمة GEMINI_MODEL غير صالحة في إعدادات Vercel.");
+    }
+
     const lessons = UNIT_LESSONS[data.unit];
     if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
-    const isPdf = data.file.startsWith("data:application/pdf");
-    const prompt = `أنت خبير في رياضيات الصف الثالث الإعدادي (مصر). مهمتك: استخراج أسئلة الاختيار من متعدد من الملف المرفق بدقة تامة.
 
-خطوات العمل:
-1. اقرأ الملف كاملًا بعناية، سطرًا بسطر، بما فيه الرسومات والجداول والأسس والكسور.
-2. انقل نص كل سؤال كما هو حرفيًا (صحح الأخطاء الإملائية الواضحة فقط). لا تخترع أسئلة غير موجودة.
-3. لو السؤال له اختيارات في الملف، انسخها كما هي وبنفس الترتيب. لو أقل من 4 أو بلا اختيارات (مثل "أكمل" أو "أوجد")، كوّن اختيارات معقولة حتى تصبح 4 بالضبط، منها واحدة فقط صحيحة، والباقي أخطاء شائعة للطلاب.
-4. حل كل سؤال بنفسك بدقة وتحقق من الحل بالتعويض، ثم ضع رقم الاختيار الصحيح في answer (من 0 إلى 3). لو الإجابة المعلّمة في الملف تختلف عن حلك، اعتمد الحل الرياضي الصحيح.
-5. تجاهل فقط السؤال غير المقروء أو ناقص البيانات. لا تتجاهل أي سؤال بسبب وجود رسم.
-6. لكل سؤال يحتوي على شكل هندسي، مستوى إحداثي، رسم بياني إحصائي، جدول، خط أعداد أو شكل ضمن الاختيارات: ضع has_diagram=true وحدد كل الرسومات التابعة له في diagram_regions. احفظ الرسم الأصلي ولا تخترع رسمًا بديلًا ولا تستنتج أبعادًا أو تسميات غير موجودة.
-7. الإحداثيات نسبية للصورة كاملة من 0 إلى 1000؛ نقطة الأصل أعلى اليسار، x لليمين و y لأسفل. x,y موضع أعلى يسار المستطيل و width,height حجمه (وليست نهاية المستطيل). ضم كل أسماء النقاط والأرقام والعلامات والزوايا وتدريج المحاور والأسهم داخل المستطيل، بهامش مناسب. alt وصف قصير أمين للرسم بدون كشف الحل. إذا تشاركت أسئلة في نفس الرسم أرفقه بكل سؤال. إن تعذر تحديد حدوده بدقة استخدم كامل الصورة x=0,y=0,width=1000,height=1000 ولا تسقطه. للسؤال بلا رسوم has_diagram=false و diagram_regions=[].
+    const commonInstructions = [
+      "أنت متخصص في قراءة أوراق امتحانات الرياضيات للصف الثالث الإعدادي في مصر.",
+      "مهمتك استخراج الأسئلة الموجودة فعليًا في صورة الصفحة، لا تأليف أسئلة جديدة.",
+      "",
+      "قواعد الاستخراج:",
+      "1. افحص الصورة كاملة من أعلى لأسفل ومن اليمين لليسار قبل كتابة أي سؤال. لا تتوقف بعد أول سؤالين أو ثلاثة؛ أكمل حتى آخر الصفحة وآخر سؤال ظاهر.",
+      "2. استخرج كل سؤال مستقل ظاهر في الصفحة وبنفس ترتيبه. السؤال المرقم أو الذي له بداية مستقلة يُعد سؤالًا مستقلًا. لا تعد الاختيارات أو الفروع التابعة للسؤال نفسه أسئلة منفصلة.",
+      "3. لا تكرر السؤال نفسه. إذا ظهر السؤال نفسه مرتين في الصورة، أخرجه مرة واحدة فقط.",
+      "4. انقل نص السؤال بأمانة وبأقرب صياغة ممكنة للنص الأصلي. لا تختصر نص السؤال ولا تحذف شرطًا أو رقمًا أو رمزًا أو وحدة قياس.",
+      "5. لو السؤال له اختيارات، انقلها بنفس الترتيب. لو أقل من أربعة أو بلا اختيارات، أنشئ الاختيارات الناقصة حتى يصبح العدد أربعة بالضبط، مع إجابة صحيحة واحدة فقط.",
+      "6. حل كل سؤال بدقة، وتحقق من الإجابة، ثم اجعل answer رقم الاختيار الصحيح بداية من صفر: 0 أو 1 أو 2 أو 3.",
+      "7. لا تخترع سؤالًا أو رقمًا غير موجود. تجاهل فقط السؤال الذي لا يمكن قراءته إطلاقًا أو الذي لا تكفي بياناته، وعدّه في unreadable_question_count.",
+      "8. detected_question_count هو العدد الكلي للأسئلة المستقلة المختلفة الظاهرة في الصورة، بما فيها غير المقروءة. unreadable_question_count هو عدد الأسئلة التي تعذر استخراجها، وهو جزء من العدد الكلي.",
+      "9. اختر الدرس الأنسب من القائمة التالية فقط، وانسخه حرفيًا: " + lessons.join(" | "),
+      "10. المستوى المطلوب: " + LEVEL_AR[data.level] + ".",
+      "",
+      "تنسيق النص والرياضيات:",
+      "- اجعل نص السؤال والاختيارات نصًا واضحًا قابلًا للعرض والنسخ، وليس صورة أو HTML.",
+      "- النص العربي عادي. ضع كل تعبير رياضي أو متغير أو معادلة بين علامتي ` مثل: أوجد قيمة `x` إذا كان `2x + 3 = 7`.",
+      "- استخدم x و y و a و b والأرقام 0-9. اكتب الأسس مثل `x^2` أو `x^3`، والكسور مثل `(x+1)/(x-2)`، والجذور مثل `√x`، والضرب × والزوايا 30°.",
+      "- لا تستخدم LaTeX أو \\frac أو \\sqrt أو علامات الدولار.",
+      "- الاختيارات الرياضية لا تضع حولها backticks داخل JSON؛ التطبيق سيعرضها بشكل صحيح.",
+      "",
+      "الرسومات والصور:",
+      "- لكل سؤال يحتوي على شكل هندسي أو رسم بياني أو جدول أو خط أعداد أو شكل ضمن الاختيارات، اجعل has_diagram=true وحدد كل منطقة رسم تابعة له في diagram_regions.",
+      "- الإحداثيات من 0 إلى 1000 بالنسبة للصورة كاملة؛ نقطة الأصل أعلى اليسار. x و y موضع أعلى يسار الرسم، و width و height حجمه.",
+      "- ضم أسماء النقاط والأرقام والعلامات والزوايا وتدريج المحاور والأسهم داخل حدود الرسم مع هامش مناسب.",
+      "- اجعل alt وصفًا أمينًا قصيرًا للرسم، ولا تكشف الحل.",
+      "- إذا اشترك سؤالان في الرسم نفسه، أرفق الرسم بكل سؤال منهما.",
+      "- إذا كان الرسم موجودًا لكن حدوده غير واضحة، استخدم كامل الصورة: x=0 و y=0 و width=1000 و height=1000. لا تسقط الرسم.",
+      "- للسؤال بلا رسم استخدم has_diagram=false و diagram_regions=[].",
+      "",
+      "اسم الملف: " + data.fileName + ".",
+      "أعد JSON فقط دون أي مقدمة أو شرح خارج JSON.",
+    ].join("\n");
 
-قواعد الكتابة (مهمة جدًا لمحاذاة العربي مع الإنجليزي):
-- النص العربي يُكتب عاديًا، وكل تعبير رياضي (متغيرات، معادلات، أرقام داخل معادلة) يوضع بين علامتي \` مثل: أوجد قيمة \`x\` إذا كان \`2x + 3 = 7\`
-- استخدم x, y, a, b (وليس س أو ص)، والأرقام 0-9 فقط (وليس ٠-٩).
-- الأسس: x² أو x^3، الكسور: (x+1)/(x-2)، الجذور: √x، الزوايا: 30°، الضرب ×.
-- ممنوع LaTeX أو $ أو \\frac أو \\sqrt.
-- الاختيارات: الاختيار الرياضي يُكتب بدون علامات \` (مثل: x + 2)، والاختيار العربي يُكتب عربيًا.
+    const countPrompt = [
+      "افحص صورة صفحة امتحان الرياضيات كاملة من أعلى لأسفل.",
+      "مهمتك الآن العد فقط، لا تستخرج الأسئلة ولا تحلها.",
+      "احسب عدد الأسئلة المستقلة المختلفة الظاهرة في الصفحة. لا تحسب الاختيارات أو الفروع التابعة للسؤال نفسه.",
+      "لا تتوقف عند بداية الصفحة؛ افحص آخر سطر وآخر جزء في الصورة.",
+      "إذا ظهر السؤال نفسه مكررًا، احسبه مرة واحدة.",
+      "إذا كان السؤال ظاهرًا لكنه غير مقروء، أدخله في العدد الكلي وعدّه أيضًا ضمن unreadable_question_count.",
+      "أعد JSON فقط يحتوي على detected_question_count و unreadable_question_count.",
+    ].join("\n");
 
-الدرس: اختر الأنسب من هذه القائمة فقط وانسخه حرفيًا: ${lessons.join(" | ")}
-المستوى المطلوب: ${LEVEL_AR[data.level]}.
-
-أعد JSON فقط.`;
-    const filePart = isPdf
-      ? { type: "file", file: { filename: data.fileName || "questions.pdf", file_data: data.file } }
-      : { type: "image_url", image_url: { url: data.file } };
-
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
-      body: JSON.stringify({
-        model: "google/gemini-3.8-flash",
-        reasoning_effort: "low",
-        response_format: { type: "json_schema", json_schema: SCHEMA },
-        messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
-      }),
-    });
-    if (!res.ok) {
-      const error = await res.json().catch(() => null) as { message?: string; error?: { message?: string } } | null;
-      throw new Error(error?.message || error?.error?.message || `تعذّر استخراج الأسئلة (${res.status}).`);
-    }
-    const payload = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const raw = payload.choices?.[0]?.message?.content ?? "";
-    const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
-    let list: unknown[] = [];
+    let auditedCount = 0;
+    let auditedUnreadable = 0;
     try {
-      list = (JSON.parse(json) as { questions?: unknown[] }).questions ?? [];
-    } catch {
-      throw new Error("تعذّر استخراج الأسئلة من الملف.");
+      const countRaw = await callGeminiForQuestionPage(
+        apiKey, model, data.file, countPrompt, COUNT_OUTPUT_SCHEMA, 512,
+      );
+      const countData = GeminiCountOutput.safeParse(parseJsonObject(countRaw));
+      if (countData.success) {
+        auditedCount = countData.data.detected_question_count;
+        auditedUnreadable = countData.data.unreadable_question_count;
+      }
+    } catch (error) {
+      // The extraction pass still runs; its own detected count becomes the fallback.
+      console.warn("Gemini independent question count failed", error);
     }
-    const Extracted = Question.extend({ has_diagram: z.boolean(), diagram_regions: z.array(z.unknown()) });
+
+    const extractionPrompt = commonInstructions + (
+      auditedCount > 0
+        ? "\n\nفحص العد المستقل رصد " + auditedCount +
+          " سؤالًا مختلفًا في هذه الصفحة. يجب أن يحتوي questions على كل هذه الأسئلة المقروءة، ولا تكتفِ بعدد أقل."
+        : ""
+    );
+
+    const firstRaw = await callGeminiForQuestionPage(
+      apiKey, model, data.file, extractionPrompt, QUESTION_OUTPUT_SCHEMA, 14_000,
+    );
+    const first = parseGeminiPageOutput(firstRaw);
+
+    let mergedQuestions = [...first.questions];
+    let targetCount = Math.max(auditedCount, first.detectedQuestionCount, mergedQuestions.length);
+    let unreadableCount = Math.max(auditedUnreadable, first.unreadableQuestionCount);
+
+    // If the visual count and extracted list differ, ask Gemini to scan again for only the missing items.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const uniqueBefore = deduplicateModelQuestions(mergedQuestions).questions;
+      const missingBefore = Math.max(0, targetCount - uniqueBefore.length, unreadableCount);
+      if (missingBefore === 0) break;
+
+      const alreadyFound = uniqueBefore.map((question, index) => ({
+        number: index + 1,
+        text: question.text,
+        options: question.options,
+      }));
+      const supplementPrompt = commonInstructions +
+        "\n\nمراجعة استكمال إلزامية: العدد الكلي الذي رصده فحص الصفحة هو " + targetCount +
+        " سؤالًا مختلفًا.\nتم استخراج الأسئلة التالية بالفعل، فلا تكرر أيًا منها:\n" +
+        JSON.stringify(alreadyFound) +
+        "\nأعد فحص الصورة كاملة وابحث عن الأسئلة التي لم تظهر في القائمة السابقة فقط. أعد الأسئلة الناقصة في questions فقط." +
+        "\nيجب أن يظل detected_question_count هو العدد الكلي في الصفحة (" + targetCount + ")، وليس عدد الأسئلة الناقصة." +
+        "\nإذا وجدت سؤالًا واضحًا لم يرد في القائمة، أضفه كاملًا. لا تكرر سؤالًا موجودًا لمجرد اختلاف بسيط في المسافات أو علامات الترقيم." +
+        "\nلا تعتبر السؤال مفقودًا لمجرد وجود رسم؛ استخرج نصه وحدد الرسم في diagram_regions.";
+
+      const supplementRaw = await callGeminiForQuestionPage(
+        apiKey, model, data.file, supplementPrompt, QUESTION_OUTPUT_SCHEMA, 14_000,
+      );
+      const supplement = parseGeminiPageOutput(supplementRaw);
+      mergedQuestions = [...mergedQuestions, ...supplement.questions];
+      targetCount = Math.max(targetCount, supplement.detectedQuestionCount, mergedQuestions.length);
+      unreadableCount = Math.max(unreadableCount, supplement.unreadableQuestionCount);
+    }
+
+    const deduplicated = deduplicateModelQuestions(mergedQuestions);
     let fullPageFallbacks = 0;
-    const questions = list
-      .map((q) => Extracted.safeParse(q))
-      .filter((r) => r.success)
-      .map((r) => ({
-        lesson: lessons.find((l) => l === r.data.lesson.trim() || r.data.lesson.startsWith(l.split(" ")[0] ?? l)) ?? lessons[0] ?? "",
-        text: clean(r.data.text),
-        options: r.data.options.map((o) => clean(o).replace(/^`(.*)`$/, "$1")),
-        answer: r.data.answer,
-        diagram_regions: (() => {
-          const regions = r.data.diagram_regions.map((d) => DiagramRegionSchema.safeParse(d));
-          if ((r.data.has_diagram && !regions.length) || regions.some((d) => !d.success)) {
-            fullPageFallbacks++;
-            return [{ x: 0, y: 0, width: 1000, height: 1000, alt: "الرسم الأصلي في صفحة السؤال" }];
-          }
-          return regions.flatMap((d) => d.success ? [d.data] : []);
-        })(),
-      }))
-      .filter((q, i, all) => new Set(q.options).size === 4 && all.findIndex((x) => x.text === q.text) === i);
-    return { questions, fullPageFallbacks };
+    const finalQuestions = deduplicated.questions.map((question) => ({
+      lesson: lessons.find((lesson) =>
+        lesson === question.lesson.trim() || question.lesson.startsWith(lesson.split(" ")[0] ?? lesson)
+      ) ?? lessons[0] ?? "",
+      text: clean(question.text),
+      options: question.options.map((option) => clean(option).replace(/^`(.*)`$/, "$1")),
+      answer: question.answer,
+      diagram_regions: (() => {
+        const regions = question.diagram_regions.map((region) => DiagramRegionSchema.safeParse(region));
+        if ((question.has_diagram && !regions.length) || regions.some((region) => !region.success)) {
+          fullPageFallbacks += 1;
+          return [{ x: 0, y: 0, width: 1000, height: 1000, alt: "الرسم الأصلي في صفحة السؤال" }];
+        }
+        return regions.flatMap((region) => region.success ? [region.data] : []);
+      })(),
+    }));
+
+    const missingQuestionCount = Math.max(
+      0,
+      targetCount - finalQuestions.length,
+      unreadableCount,
+    );
+
+    return {
+      questions: finalQuestions,
+      fullPageFallbacks,
+      detectedQuestionCount: targetCount,
+      missingQuestionCount,
+      duplicatesRemoved: deduplicated.duplicatesRemoved,
+    };
   });
 
 /** Saves reviewed questions into the chosen unit and level. */
