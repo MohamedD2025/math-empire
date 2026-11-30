@@ -80,19 +80,19 @@ export async function cropQuestionDiagrams(source: string, regions: DiagramRegio
 export async function questionSections(source: string): Promise<string[]> {
   const image = await loadImage(source);
   const axisLength = image.height;
-  const overlap = Math.round(axisLength * 0.08);
+  const overlap = Math.round(axisLength * 0.12);
   const sections: string[] = [];
 
   // Keep the full page width in every request so Arabic question lines,
   // equations and answer choices are never cut horizontally.
-  for (let index = 0; index < 3; index += 1) {
+  for (let index = 0; index < 6; index += 1) {
     const start = Math.max(
       0,
-      Math.floor((index * axisLength) / 3) - (index === 0 ? 0 : overlap),
+      Math.floor((index * axisLength) / 6) - (index === 0 ? 0 : overlap),
     );
     const end = Math.min(
       axisLength,
-      Math.ceil(((index + 1) * axisLength) / 3) + (index === 2 ? 0 : overlap),
+      Math.ceil(((index + 1) * axisLength) / 6) + (index === 5 ? 0 : overlap),
     );
     const width = image.width;
     const height = end - start;
