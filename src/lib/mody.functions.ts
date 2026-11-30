@@ -116,34 +116,86 @@ function cleanModyResponse(text: string): string {
 }
 
 async function callGateway(messages: ChatMessage[]) {
-  // MODY uses the Google Gemini API only. No Lovable or other provider fallback.
+  // MODY uses Google Gemini only. The fallback is another Gemini model,
+  // not Lovable or any third-party provider.
   const apiKey = process.env["GEMINI_API_KEY"] || process.env["AI_API_KEY"];
   if (!apiKey) {
     throw new Error("MODY غير مُعدّ. أضف مفتاح Gemini في إعدادات Vercel.");
   }
 
-  const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
-  let response: Response;
-  try {
-    response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + apiKey,
-      },
-      body: JSON.stringify({ model, messages, temperature: 0.2 }),
-      signal: AbortSignal.timeout(90000),
-    });
-  } catch (error) {
-    console.error("MODY Gemini connection error", error);
-    throw new Error("تعذّر الاتصال بخدمة Gemini حاليًا. حاول مرة أخرى بعد قليل.");
-  }
+  const primaryModel = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
+  const models = [...new Set([primaryModel, "gemini-3.5-flash-lite"])];
+  let lastStatus = 0;
+  let lastErrorText = "";
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error("MODY Gemini API error", response.status, errorText.slice(0, 1000));
+  for (let index = 0; index < models.length; index += 1) {
+    const model = models[index]!;
+    let response: Response;
+
+    try {
+      response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + apiKey,
+          },
+          body: JSON.stringify({ model, messages, temperature: 0.2 }),
+          signal: AbortSignal.timeout(90_000),
+        },
+      );
+    } catch (error) {
+      console.error("MODY Gemini connection error", model, error);
+      if (index < models.length - 1) continue;
+      throw new Error("تعذّر الاتصال بخدمة Gemini حاليًا. حاول مرة أخرى بعد قليل.");
+    }
+
+    if (response.ok) {
+      const payload = await response.json() as {
+        choices?: Array<{ message?: { content?: unknown } }>;
+      };
+      const raw = payload.choices?.[0]?.message?.content;
+      const content = typeof raw === "string"
+        ? raw
+        : Array.isArray(raw)
+          ? raw.map((part) => {
+              if (part && typeof part === "object" && "text" in part && typeof part.text === "string") {
+                return part.text;
+              }
+              return "";
+            }).join("\n")
+          : "";
+
+      const cleaned = cleanModyResponse(content);
+      if (!cleaned) throw new Error("أعاد Gemini ردًا فارغًا. حاول مرة أخرى.");
+      console.info("MODY Gemini response completed", model);
+      return cleaned;
+    }
+
+    lastStatus = response.status;
+    lastErrorText = await response.text();
+    console.error("MODY Gemini API error", JSON.stringify({
+      model,
+      status: response.status,
+      body: lastErrorText.slice(0, 1200),
+    }));
+
+    // A quota error on one model can coexist with remaining quota on another
+    // Gemini model. Try the alternate Gemini model once before reporting failure.
+    const canTryAnotherGeminiModel =
+      index < models.length - 1 &&
+      (response.status === 429 || [500, 502, 503, 504].includes(response.status));
+
+    if (canTryAnotherGeminiModel) {
+      console.warn("MODY switching to alternate Gemini model", models[index + 1]);
+      continue;
+    }
+
     if (response.status === 429) {
-      throw new Error("وصل مودي إلى حد الطلبات المتاح في Gemini حاليًا. حاول مرة أخرى بعد قليل.");
+      throw new Error(
+        "استهلك مودي الحصة المتاحة حاليًا في نماذج Gemini التي جربها. راجع حدود الاستخدام في Google AI Studio أو حاول بعد تجدد الحصة اليومية.",
+      );
     }
     if (response.status === 401 || response.status === 403) {
       throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام هذا الموديل.");
@@ -151,33 +203,14 @@ async function callGateway(messages: ChatMessage[]) {
     if (response.status === 404) {
       throw new Error("موديل Gemini المحدد غير متاح. راجع قيمة GEMINI_MODEL في Vercel.");
     }
-    if (response.status >= 500) {
-      throw new Error("خدمة Gemini مشغولة مؤقتًا. حاول مرة أخرى بعد قليل.");
+    if ([500, 502, 503, 504].includes(response.status)) {
+      throw new Error("خدمة Gemini مشغولة مؤقتًا على الموديلات المتاحة. حاول مرة أخرى بعد قليل.");
     }
     throw new Error("تعذّر على Gemini معالجة الطلب حاليًا.");
   }
 
-  const payload = await response.json() as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  const choice = payload.choices && payload.choices[0];
-  const message = choice && choice.message;
-  const raw = message && message.content;
-  let content = "";
-  if (typeof raw === "string") {
-    content = raw;
-  } else if (Array.isArray(raw)) {
-    content = raw.map((part) => {
-      if (part && typeof part === "object" && "text" in part && typeof part.text === "string") {
-        return part.text;
-      }
-      return "";
-    }).join("\n");
-  }
-
-  const cleaned = cleanModyResponse(content);
-  if (!cleaned) throw new Error("أعاد Gemini ردًا فارغًا. حاول مرة أخرى.");
-  return cleaned;
+  console.error("MODY Gemini models exhausted", lastStatus, lastErrorText.slice(0, 500));
+  throw new Error("تعذّر على نماذج Gemini المتاحة معالجة الطلب حاليًا.");
 }
 
 /** Load (or create) the user's active MODY conversation along with its messages. */
