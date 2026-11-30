@@ -206,9 +206,15 @@ function ModyPage() {
         {/* Header */}
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/60 px-4 py-3 shadow-sm backdrop-blur">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-primary shadow-[0_0_20px_-6px_hsl(var(--primary))]">
-              <Bot className="h-5 w-5" />
-            </div>
+            <img
+              src="/mody-icon.svg"
+              alt="MODY"
+              width={40}
+              height={40}
+              fetchPriority="high"
+              decoding="async"
+              className="h-10 w-10 rounded-xl object-cover shadow-[0_0_20px_-6px_hsl(var(--primary))]"
+            />
             <div>
               <h1 className="font-display text-lg font-semibold leading-tight tracking-tight">
                 MODY
@@ -244,9 +250,15 @@ function ModyPage() {
             <p className="text-sm text-muted-foreground">Loading your conversation…</p>
           ) : isEmpty ? (
             <div className="flex h-full flex-col items-center justify-center py-10 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/40 bg-primary/10 text-primary shadow-[0_0_35px_-10px_hsl(var(--primary))]">
-                <Bot className="h-7 w-7" />
-              </div>
+              <img
+                src="/mody-icon.svg"
+                alt="MODY"
+                width={56}
+                height={56}
+                fetchPriority="high"
+                decoding="async"
+                className="h-14 w-14 rounded-2xl object-cover shadow-[0_0_35px_-10px_hsl(var(--primary))]"
+              />
               <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">MODY</h2>
               <p dir="rtl" className="mt-1 w-full text-center text-sm font-medium text-primary">
                 مساعدك الذكي في الرياضيات
