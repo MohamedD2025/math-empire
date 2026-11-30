@@ -122,7 +122,7 @@ async function callGateway(messages: ChatMessage[]) {
     throw new Error("MODY غير مُعدّ. أضف مفتاح Gemini في إعدادات Vercel.");
   }
 
-  const model = process.env["GEMINI_MODEL"] || process.env["AI_CHAT_MODEL"] || "gemini-3.8-flash";
+  const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
   let response: Response;
   try {
     response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
