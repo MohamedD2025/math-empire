@@ -32,13 +32,13 @@ export const Route = createFileRoute("/mody")({
           "اكتب مسألتك لـ MODY واحصل على طريقة الحل والشرح والأخطاء الشائعة.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/mody-icon.svg" },
+      { property: "og:image", content: "/mody-icon.webp" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
     ],
     links: [
-      { rel: "icon", href: "/mody-icon.svg?v=1", type: "image/svg+xml" },
-      { rel: "shortcut icon", href: "/mody-icon.svg?v=1", type: "image/svg+xml" },
+      { rel: "icon", href: "/mody-icon.webp?v=1", type: "image/svg+xml" },
+      { rel: "shortcut icon", href: "/mody-icon.webp?v=1", type: "image/svg+xml" },
     ],
   }),
   component: ModyPage,
@@ -207,7 +207,7 @@ function ModyPage() {
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/60 px-4 py-3 shadow-sm backdrop-blur">
           <div className="flex items-center gap-3">
             <img
-              src="/mody-icon.svg"
+              src="/mody-icon.webp"
               alt="MODY"
               width={40}
               height={40}
@@ -251,7 +251,7 @@ function ModyPage() {
           ) : isEmpty ? (
             <div className="flex h-full flex-col items-center justify-center py-10 text-center">
               <img
-                src="/mody-icon.svg"
+                src="/mody-icon.webp"
                 alt="MODY"
                 width={56}
                 height={56}
