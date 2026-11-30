@@ -283,27 +283,82 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     } catch {
       throw new Error("تعذّر استخراج الأسئلة من الملف.");
     }
-    const Extracted = Question.extend({ has_diagram: z.boolean(), diagram_regions: z.array(z.unknown()) });
+    const Candidate = z.object({
+      lesson: z.unknown().optional(),
+      text: z.unknown().optional(),
+      options: z.unknown().optional(),
+      answer: z.unknown().optional(),
+      has_diagram: z.unknown().optional(),
+      diagram_regions: z.unknown().optional(),
+    }).passthrough();
+
     let fullPageFallbacks = 0;
-    const questions = list
-      .map((q) => Extracted.safeParse(q))
-      .filter((r) => r.success)
-      .map((r) => ({
-        lesson: lessons.find((l) => l === r.data.lesson.trim() || r.data.lesson.startsWith(l.split(" ")[0] ?? l)) ?? lessons[0] ?? "",
-        text: clean(r.data.text),
-        options: r.data.options.map((o) => clean(o).replace(/^`(.*)`$/, "$1")),
-        answer: r.data.answer,
-        diagram_regions: (() => {
-          const regions = r.data.diagram_regions.map((d) => DiagramRegionSchema.safeParse(d));
-          if ((r.data.has_diagram && !regions.length) || regions.some((d) => !d.success)) {
-            fullPageFallbacks++;
-            return [{ x: 0, y: 0, width: 1000, height: 1000, alt: "الرسم الأصلي في صفحة السؤال" }];
-          }
-          return regions.flatMap((d) => d.success ? [d.data] : []);
-        })(),
-      }))
-      .filter((q, i, all) => new Set(q.options).size === 4 && all.findIndex((x) => x.text === q.text) === i);
-    return { questions, fullPageFallbacks };
+    let omittedCandidates = 0;
+    const seen = new Set<string>();
+    const questions = list.flatMap((item) => {
+      const parsed = Candidate.safeParse(item);
+      const candidate = parsed.success ? parsed.data : null;
+      if (!candidate || typeof candidate.text !== "string" || !candidate.text.trim()) {
+        omittedCandidates += 1;
+        return [];
+      }
+
+      const text = clean(candidate.text);
+      const key = text.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
+      if (!key || seen.has(key)) return [];
+      seen.add(key);
+
+      const reviewNotes: string[] = [];
+      const rawOptions = Array.isArray(candidate.options) ? candidate.options : [];
+      let options = rawOptions
+        .filter((option): option is string => typeof option === "string")
+        .map((option) => clean(option).replace(/^\`(.*)\`$/, "$1"))
+        .filter(Boolean);
+
+      if (options.length !== 4) {
+        reviewNotes.push("راجع الاختيارات: لم يتم استخراج أربعة اختيارات كاملة.");
+      }
+      if (options.length > 4) options = options.slice(0, 4);
+      while (options.length < 4) options.push("اختيار غير مقروء — اكتبه هنا");
+
+      const answer = typeof candidate.answer === "number" &&
+        Number.isInteger(candidate.answer) && candidate.answer >= 0 && candidate.answer <= 3
+        ? candidate.answer
+        : 0;
+      if (typeof candidate.answer !== "number" ||
+          !Number.isInteger(candidate.answer) || candidate.answer < 0 || candidate.answer > 3) {
+        reviewNotes.push("راجع الإجابة الصحيحة وحددها من القائمة.");
+      }
+
+      const rawLesson = typeof candidate.lesson === "string" ? candidate.lesson.trim() : "";
+      const lesson = lessons.find(
+        (entry) => entry === rawLesson || rawLesson.startsWith(entry.split(" ")[0] ?? entry),
+      ) ?? lessons[0] ?? "";
+      if (!rawLesson || !lessons.some((entry) => entry === rawLesson || rawLesson.startsWith(entry.split(" ")[0] ?? entry))) {
+        reviewNotes.push("راجع تصنيف الدرس.");
+      }
+
+      const rawRegions = Array.isArray(candidate.diagram_regions) ? candidate.diagram_regions : [];
+      const regions = rawRegions.map((region) => DiagramRegionSchema.safeParse(region));
+      let diagram_regions = regions.flatMap((region) => region.success ? [region.data] : []);
+      const hasDiagram = candidate.has_diagram === true;
+      if ((hasDiagram && !diagram_regions.length) || regions.some((region) => !region.success)) {
+        fullPageFallbacks += 1;
+        diagram_regions = [{ x: 0, y: 0, width: 1000, height: 1000, alt: "راجع الرسم الأصلي في جزء الصفحة" }];
+        reviewNotes.push("راجع الرسم المرفق للتأكد من احتوائه على كل العلامات والأرقام.");
+      }
+
+      return [{
+        lesson,
+        text,
+        options,
+        answer,
+        diagram_regions,
+        reviewNotes,
+      }];
+    });
+
+    return { questions, fullPageFallbacks, omittedCandidates };
   });
 
 /** Saves reviewed questions into the chosen unit and level. */
