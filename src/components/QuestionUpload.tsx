@@ -94,7 +94,13 @@ export function QuestionUpload({ token }: { token: string }) {
         const normalize = (value: string) =>
           value.toLocaleLowerCase("ar").replace(/[^\p{L}\p{N}]/gu, "");
         const key = `${normalize(question.text)}::${question.options.map(normalize).join("|")}`;
-        if (!unique.has(key)) unique.set(key, question);
+        const existing = unique.get(key);
+        if (!existing) {
+          unique.set(key, question);
+        } else if (!existing.diagrams.length && question.diagrams.length) {
+          // Prefer the overlapping copy that actually includes the diagram.
+          unique.set(key, question);
+        }
       }
       const completeQuestions = [...unique.values()];
 
