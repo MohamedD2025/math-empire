@@ -219,7 +219,6 @@ async function uploadWithTus(
   while (offset < file.size) {
     if (generation !== uploadGeneration) throw new Error("تم إلغاء الرفع.");
     const end = Math.min(offset + TUS_CHUNK_SIZE, file.size);
-    const chunk = file.slice(offset, end);
     let recovered = false;
     let lastError: unknown;
 
@@ -236,7 +235,7 @@ async function uploadWithTus(
             "Upload-Offset": String(offset),
             "Content-Type": "application/offset+octet-stream",
           },
-          chunk,
+          file.slice(offset, end),
           generation,
           (loaded) => onProgress(Math.min(99, Math.floor(((offset + loaded) / file.size) * 100))),
         );
@@ -377,38 +376,80 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
     if (err) toast.error(err);
   }
 
-  const { data: videos = [], isLoading } = useQuery({
+  const {
+    data: videos = [],
+    isLoading,
+    isError,
+    error: videosError,
+    refetch: refetchVideos,
+  } = useQuery({
     queryKey: ["videos"],
     queryFn: async (): Promise<Video[]> => {
       const { data, error } = await supabase.from("videos").select("*").order("created_at", { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
       if (!rows.length) return [];
-      const { data: signed } = await supabase.storage.from("videos").createSignedUrls(rows.map((r) => r.video_path), 3600);
-      const m = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
-      return rows.map((r) => ({ ...r, url: m.get(r.video_path) ?? null }));
+      const { data: signed, error: signedError } = await supabase.storage
+        .from("videos")
+        .createSignedUrls(rows.map((row) => row.video_path), 3600);
+      if (signedError) throw signedError;
+      const urls = new Map((signed ?? []).map((item) => [item.path, item.signedUrl]));
+      return rows.map((row) => ({ ...row, url: urls.get(row.video_path) ?? null }));
     },
   });
 
   async function upload(): Promise<void> {
-    if (!up.path || !up.done || !title.trim()) { toast.error("اكتب عنوان واختار فيديو"); return; }
+    if (!up.path || !up.done) {
+      toast.error("اختار فيديو الأول.");
+      return;
+    }
+    if (up.error) {
+      toast.error(up.error);
+      return;
+    }
+    if (up.progress !== 100) {
+      toast.error("استنى لحد ما رفع الفيديو يكتمل.");
+      return;
+    }
+    if (!title.trim()) {
+      toast.error("اكتب عنوان الفيديو قبل النشر.");
+      return;
+    }
+
     const path = up.path;
     const size = up.fileSize;
     setBusy(true);
     try {
       await up.done;
-    } catch {
+      const { error } = await supabase.from("videos").insert({
+        title: title.trim(),
+        video_path: path,
+        video_size: size,
+        user_id: userId,
+      });
+
+      if (error) {
+        const cleanup = await supabase.storage.from("videos").remove([path]);
+        console.error("Video metadata insert failed", error, cleanup.error);
+        toast.error(
+          cleanup.error
+            ? `تم رفع الملف لكن تعذّر نشره وحذف النسخة المؤقتة: ${error.message}`
+            : `تعذّر نشر الفيديو: ${error.message}`,
+        );
+        return;
+      }
+
+      toast.success("تم رفع الفيديو ونشره بنجاح.");
+      setTitle("");
+      resetUpload();
+      if (fileRef.current) fileRef.current.value = "";
+      await qc.invalidateQueries({ queryKey: ["videos"] });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "تعذّر نشر الفيديو.";
+      toast.error(message);
+    } finally {
       setBusy(false);
-      return; // toast already shown by beginUpload catch
     }
-    const { error } = await supabase.from("videos").insert({ title: title.trim(), video_path: path, video_size: size, user_id: userId });
-    setBusy(false);
-    if (error) { await supabase.storage.from("videos").remove([path]); { toast.error("تعذّر حفظ الفيديو"); return; } }
-    toast.success("اترفع الفيديو ✅");
-    setTitle("");
-    resetUpload();
-    if (fileRef.current) fileRef.current.value = "";
-    qc.invalidateQueries({ queryKey: ["videos"] });
   }
 
   async function remove(v: Video) {
@@ -433,28 +474,62 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
       <div className="panel space-y-3 p-4">
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="عنوان الفيديو"
           className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
-        <input ref={fileRef} type="file" accept="video/*" className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) startUpload(f); }} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="video/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) startUpload(file);
+            e.currentTarget.value = "";
+          }}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => fileRef.current?.click()} className={goldBtn}>
             اختيار ملف
           </button>
-          {up.fileName && <span className="max-w-[220px] truncate text-sm text-muted-foreground">{up.fileName}</span>}
+          {up.fileName && (
+            <span className="max-w-[220px] truncate text-sm text-muted-foreground" title={up.fileName}>
+              {up.fileName} · {(up.fileSize / (1024 * 1024)).toFixed(1)} MB
+            </span>
+          )}
         </div>
         {up.progress !== null && (
           <div className="space-y-1">
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-[#C9A227] transition-all" style={{ width: `${up.progress}%` }} />
             </div>
-            <p className="text-xs text-muted-foreground">{up.progress < 100 ? `بيترفع... ${up.progress}%` : "خلص الرفع، اضغط \"رفع فيديو\" للنشر ✅"}</p>
+            <p className="text-xs text-muted-foreground">
+              {up.progress < 100
+                ? `جاري رفع الفيديو على أجزاء قابلة للاستكمال... ${up.progress}%`
+                : "اكتمل الرفع. اكتب العنوان واضغط «نشر الفيديو» ✅"}
+            </p>
           </div>
         )}
-        <button onClick={() => void upload()} disabled={busy || !up.path} className={`${btn} flex items-center gap-2`}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {busy ? "جارٍ النشر..." : "رفع فيديو"}
+        {up.error && (
+          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {up.error}
+          </p>
+        )}
+        <button
+          onClick={() => void upload()}
+          disabled={busy || !up.path || !up.done || up.progress !== 100 || Boolean(up.error)}
+          className={`${btn} flex items-center gap-2`}
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          {busy ? "جارٍ النشر..." : "نشر الفيديو"}
         </button>
       </div>
       {isLoading ? (
         <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : isError ? (
+        <div className="panel space-y-3 p-5 text-center">
+          <p className="text-sm text-destructive">
+            تعذّر تحميل الفيديوهات: {videosError instanceof Error ? videosError.message : "خطأ غير معروف"}
+          </p>
+          <button type="button" onClick={() => void refetchVideos()} className={goldBtn}>إعادة المحاولة</button>
+        </div>
       ) : videos.length === 0 ? (
         <p className="py-10 text-center text-muted-foreground">لسه مفيش فيديوهات.</p>
       ) : (
