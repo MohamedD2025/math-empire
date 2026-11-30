@@ -19,8 +19,9 @@ use the editor.
   Ask Lovable to change the schema.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
+- **MODY AI provider.** MODY calls Google's Gemini API directly from server-side code using
+  `GEMINI_API_KEY`; never expose this key to browser code. Other AI features may continue using
+  the shared AI gateway unless they are explicitly migrated.
 - **Connectors.** Lovable provides native connectors. `list_connectors` shows
   which are enabled; `add_connector` only returns the dashboard link. When a
   connector is enabled, calls go through the connector gateway and need
