@@ -63,8 +63,19 @@ type ChatMessage = {
 };
 
 function hasPracticalExampleHeading(text: string): boolean {
-  const firstLine = text.normalize("NFKC").trimStart().split("\n", 1)[0] ?? "";
-  return /^(?:#{1,6}\s*)?(?:\*\*)?مثال عملي من الحياة(?:\*\*)?\s*[:：]/u.test(firstLine);
+  const normalized = text.normalize("NFKC").trimStart();
+  const heading = normalized.match(/^(?:#{1,6}\s*)?(?:\*\*)?مثال عملي من الحياة(?:\*\*)?\s*[:：]\s*/u);
+  if (!heading) return false;
+
+  const exampleSection = normalized
+    .slice(heading[0].length)
+    .split(/\n\s*(?:#{1,6}\s*)?(?:\*\*)?(?:الربط بالرياضيات|ربط المثال بالرياضيات|الحل(?: خطوة بخطوة)?|الإجابة|الخلاصة)(?:\*\*)?\s*[:：]?\s*/u, 1)[0]
+    ?.trim() ?? "";
+  const wordCount = exampleSection.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+  const describesARealSituation =
+    /(?:مثلاً|مثلًا|على سبيل المثال|تخيّل|تخيل|لنفترض|لو معاك|لو عندك|إذا كان معك|إذا كان عندك|عندما تشتري|تشتري|في محل|في السوق|في البيت|في المدرسة|في الحياة اليومية|في يوم|عندك|معك|تقسم|توزع|تقيس|سعر|مسافة|وقت|فلوس|نقود|for example|imagine|suppose|if you have|when you buy|at a shop|in everyday life|in real life|you have|you buy|you share|you divide|measuring)/iu.test(exampleSection);
+
+  return wordCount >= 10 && describesARealSituation;
 }
 
 async function callGatewayWithRequiredExample(messages: ChatMessage[]): Promise<string> {
