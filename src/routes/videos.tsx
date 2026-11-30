@@ -30,74 +30,299 @@ const goldBtn = "rounded-md bg-[#C9A227] px-4 py-2 text-sm font-semibold text-[#
 
 type Video = { id: string; user_id: string; title: string; video_path: string; created_at: string; url: string | null };
 
-// Upload lives at module scope so it survives navigating to another tab/page and back.
+// Upload state is module-scoped so the transfer survives navigation between tabs.
 type UploadState = {
   fileName: string | null;
   fileSize: number;
   progress: number | null;
   path: string | null;
   done: Promise<void> | null;
+  error: string | null;
 };
-let uploadState: UploadState = { fileName: null, fileSize: 0, progress: null, path: null, done: null };
-let uploadFile: File | null = null;
+let uploadState: UploadState = {
+  fileName: null,
+  fileSize: 0,
+  progress: null,
+  path: null,
+  done: null,
+  error: null,
+};
 let uploadXhr: XMLHttpRequest | null = null;
+let uploadGeneration = 0;
 const uploadListeners = new Set<() => void>();
+const TUS_CHUNK_SIZE = 6 * 1024 * 1024;
+const TUS_RETRY_DELAYS = [1000, 3000, 7000, 15000, 20000];
 
 function emitUpload() {
-  uploadListeners.forEach((l) => l());
+  uploadListeners.forEach((listener) => listener());
 }
 function setUploadState(patch: Partial<UploadState>) {
   uploadState = { ...uploadState, ...patch };
   emitUpload();
 }
 function resetUpload() {
+  uploadGeneration += 1;
   uploadXhr?.abort();
   uploadXhr = null;
-  uploadFile = null;
-  uploadState = { fileName: null, fileSize: 0, progress: null, path: null, done: null };
+  uploadState = {
+    fileName: null,
+    fileSize: 0,
+    progress: null,
+    path: null,
+    done: null,
+    error: null,
+  };
   emitUpload();
 }
-function beginUpload(f: File, userId: string): string | null {
-  if (!f.type.startsWith("video/")) return "الملف لازم يكون فيديو";
-  if (f.size > MAX) return "أقصى حجم للفيديو 200 ميجا";
+function encodeTusMetadata(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+function getUploadError(xhr: XMLHttpRequest, fallback: string) {
+  const raw = xhr.responseText?.trim();
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as { message?: string; error?: string; statusCode?: number };
+      if (parsed.message) return parsed.message;
+      if (parsed.error) return parsed.error;
+    } catch {
+      return raw.slice(0, 240);
+    }
+  }
+  if (xhr.status === 401 || xhr.status === 403) {
+    return "انتهت صلاحية تسجيل الدخول أو ليس لديك إذن لرفع الفيديو. سجّل الدخول مجددًا.";
+  }
+  if (xhr.status === 413) return "حجم الفيديو أكبر من الحد المسموح به في التخزين.";
+  if (xhr.status === 415) return "صيغة الفيديو غير مسموح بها في مساحة التخزين.";
+  if (xhr.status === 404) return "مساحة تخزين الفيديوهات غير موجودة أو أن رابط الرفع غير صحيح.";
+  if (xhr.status === 409) return "حدث تعارض أثناء الرفع. أعد اختيار الفيديو وحاول مرة أخرى.";
+  if (xhr.status === 0) return "تعذّر الاتصال بخدمة التخزين. تحقق من الإنترنت وحاول مرة أخرى.";
+  return fallback;
+}
+function sendTusRequest(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  body: Blob | null,
+  generation: number,
+  onProgress?: (loaded: number) => void,
+) {
+  return new Promise<XMLHttpRequest>((resolve, reject) => {
+    if (generation !== uploadGeneration) {
+      reject(new Error("تم إلغاء الرفع."));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    uploadXhr = xhr;
+    xhr.open(method, url, true);
+    xhr.timeout = 120_000;
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    if (onProgress) xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded);
+    };
+    xhr.onload = () => {
+      if (uploadXhr === xhr) uploadXhr = null;
+      resolve(xhr);
+    };
+    xhr.onerror = () => {
+      if (uploadXhr === xhr) uploadXhr = null;
+      reject(new Error("انقطع الاتصال أثناء نقل الفيديو."));
+    };
+    xhr.ontimeout = () => {
+      if (uploadXhr === xhr) uploadXhr = null;
+      reject(new Error("استغرق نقل الفيديو وقتًا طويلًا بسبب الاتصال. سيحاول الاستكمال تلقائيًا."));
+    };
+    xhr.onabort = () => {
+      if (uploadXhr === xhr) uploadXhr = null;
+      reject(new Error("تم إلغاء الرفع."));
+    };
+    xhr.send(body);
+  });
+}
+async function getCurrentAccessToken() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new Error("تعذّر التحقق من تسجيل الدخول. سجّل الدخول مجددًا.");
+  const token = data.session?.access_token;
+  if (!token) throw new Error("سجّل الدخول قبل رفع الفيديو.");
+  return token;
+}
+async function uploadWithTus(
+  file: File,
+  path: string,
+  generation: number,
+  onProgress: (percent: number) => void,
+) {
+  const projectUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+  const apiKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+  if (!projectUrl || !apiKey) {
+    throw new Error("إعدادات اتصال التخزين غير مكتملة في بيئة النشر.");
+  }
+
+  const parsedUrl = new URL(projectUrl);
+  const host = parsedUrl.hostname.endsWith(".supabase.co")
+    ? `https://${parsedUrl.hostname.split(".")[0]}.storage.supabase.co`
+    : parsedUrl.origin;
+  const endpoint = `${host}/storage/v1/upload/resumable`;
+  const token = await getCurrentAccessToken();
+  const commonHeaders = {
+    apikey: apiKey,
+    Authorization: `Bearer ${token}`,
+    "Tus-Resumable": "1.0.0",
+  };
+  const metadata = [
+    `bucketName ${encodeTusMetadata("videos")}`,
+    `objectName ${encodeTusMetadata(path)}`,
+    `contentType ${encodeTusMetadata(file.type || "application/octet-stream")}`,
+    `cacheControl ${encodeTusMetadata("3600")}`,
+  ].join(",");
+
+  const created = await sendTusRequest(
+    "POST",
+    endpoint,
+    {
+      ...commonHeaders,
+      "Upload-Length": String(file.size),
+      "Upload-Metadata": metadata,
+    },
+    null,
+    generation,
+  );
+  if (created.status !== 201) {
+    throw new Error(getUploadError(created, `فشل بدء رفع الفيديو (HTTP ${created.status}).`));
+  }
+  const location = created.getResponseHeader("Location");
+  if (!location) throw new Error("خدمة التخزين لم تُرجع رابط استكمال الرفع.");
+  const uploadUrl = new URL(location, endpoint).toString();
+
+  async function readOffset() {
+    const freshToken = await getCurrentAccessToken();
+    const response = await sendTusRequest(
+      "HEAD",
+      uploadUrl,
+      { apikey: apiKey, Authorization: `Bearer ${freshToken}`, "Tus-Resumable": "1.0.0" },
+      null,
+      generation,
+    );
+    if (response.status !== 200 && response.status !== 204) {
+      throw new Error(getUploadError(response, `تعذّر استكمال الرفع (HTTP ${response.status}).`));
+    }
+    const offset = Number(response.getResponseHeader("Upload-Offset"));
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size) {
+      throw new Error("أعاد خادم التخزين موضع استكمال غير صالح.");
+    }
+    return offset;
+  }
+
+  let offset = 0;
+  while (offset < file.size) {
+    if (generation !== uploadGeneration) throw new Error("تم إلغاء الرفع.");
+    const end = Math.min(offset + TUS_CHUNK_SIZE, file.size);
+    const chunk = file.slice(offset, end);
+    let recovered = false;
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt <= TUS_RETRY_DELAYS.length; attempt += 1) {
+      try {
+        const freshToken = await getCurrentAccessToken();
+        const response = await sendTusRequest(
+          "PATCH",
+          uploadUrl,
+          {
+            apikey: apiKey,
+            Authorization: `Bearer ${freshToken}`,
+            "Tus-Resumable": "1.0.0",
+            "Upload-Offset": String(offset),
+            "Content-Type": "application/offset+octet-stream",
+          },
+          chunk,
+          generation,
+          (loaded) => onProgress(Math.min(99, Math.floor(((offset + loaded) / file.size) * 100))),
+        );
+
+        if (response.status === 204) {
+          const nextOffset = Number(response.getResponseHeader("Upload-Offset"));
+          if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset || nextOffset > file.size) {
+            throw new Error("لم يؤكد خادم التخزين استلام جزء الفيديو بشكل صحيح.");
+          }
+          offset = nextOffset;
+          onProgress(Math.min(99, Math.floor((offset / file.size) * 100)));
+          recovered = true;
+          break;
+        }
+
+        if (response.status === 409 || [408, 429, 500, 502, 503, 504].includes(response.status)) {
+          lastError = new Error(getUploadError(response, `تعذّر نقل جزء من الفيديو (HTTP ${response.status}).`));
+        } else {
+          throw new Error(getUploadError(response, `فشل رفع جزء من الفيديو (HTTP ${response.status}).`));
+        }
+      } catch (error) {
+        if (generation !== uploadGeneration) throw error;
+        lastError = error;
+      }
+
+      if (attempt === TUS_RETRY_DELAYS.length) break;
+      await new Promise((resolve) => window.setTimeout(resolve, TUS_RETRY_DELAYS[attempt]));
+      try {
+        offset = await readOffset();
+        onProgress(Math.min(99, Math.floor((offset / file.size) * 100)));
+        if (offset >= end) {
+          recovered = true;
+          break;
+        }
+      } catch (headError) {
+        lastError = headError;
+      }
+    }
+
+    if (!recovered) {
+      throw lastError instanceof Error
+        ? lastError
+        : new Error("تعذّر استكمال رفع الفيديو بعد عدة محاولات.");
+    }
+  }
+
+  onProgress(100);
+}
+function beginUpload(file: File, userId: string): string | null {
+  if (!file.type.startsWith("video/")) return "الملف لازم يكون فيديو.";
+  if (file.size > MAX) return "أقصى حجم للفيديو 200 ميجابايت.";
+  if (file.size === 0) return "ملف الفيديو فارغ.";
+
+  uploadGeneration += 1;
+  const generation = uploadGeneration;
   uploadXhr?.abort();
-  uploadFile = f;
-  const ext = (f.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-  setUploadState({ fileName: f.name, fileSize: f.size, progress: 0, path, done: null });
-  const done = (async () => {
-    const { data: sess } = await supabase.auth.getSession();
-    const token = sess.session?.access_token;
-    if (!token) throw new Error("no session");
-    const url = `${import.meta.env["VITE_SUPABASE_URL"]}/storage/v1/object/videos/${path}`;
-    await new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      uploadXhr = xhr;
-      xhr.open("POST", url);
-      xhr.setRequestHeader("authorization", `Bearer ${token}`);
-      xhr.setRequestHeader("apikey", import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]);
-      xhr.setRequestHeader("content-type", f.type || "application/octet-stream");
-      xhr.setRequestHeader("cache-control", "3600");
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) setUploadState({ progress: Math.round((e.loaded / e.total) * 100) });
-      };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`upload ${xhr.status}`)));
-      xhr.onerror = () => reject(new Error("upload failed"));
-      xhr.send(f);
-    });
-  })();
+  uploadXhr = null;
+
+  const extension = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${userId}/${crypto.randomUUID()}.${extension || "mp4"}`;
+  setUploadState({
+    fileName: file.name,
+    fileSize: file.size,
+    progress: 0,
+    path,
+    done: null,
+    error: null,
+  });
+
+  const done = uploadWithTus(file, path, generation, (progress) => {
+    if (generation === uploadGeneration) setUploadState({ progress });
+  });
   setUploadState({ done });
-  done.catch(() => {
-    resetUpload();
-    toast.error("تعذّر رفع الفيديو، جرّب تاني");
+  done.catch((error: unknown) => {
+    if (generation !== uploadGeneration) return;
+    const message = error instanceof Error ? error.message : "تعذّر رفع الفيديو.";
+    setUploadState({ error: message });
+    toast.error(message);
   });
   return null;
 }
 function useUploadState() {
   return useSyncExternalStore(
-    (cb) => {
-      uploadListeners.add(cb);
-      return () => uploadListeners.delete(cb);
+    (listener) => {
+      uploadListeners.add(listener);
+      return () => uploadListeners.delete(listener);
     },
     () => uploadState,
   );
