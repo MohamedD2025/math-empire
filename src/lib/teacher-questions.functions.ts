@@ -82,16 +82,21 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
         unit: Unit,
         level: Level,
         fileName: z.string().max(255),
-        file: z.string().max(15_000_000).regex(/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/),
+        file: z.string().max(3_800_000).regex(/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
-    const { getAiConfig } = await import("./ai-gateway.server");
-    const ai = getAiConfig();
-    if (!ai) throw new Error("الخدمة غير مهيأة.");
+    // Question extraction uses the Gemini Interactions API directly.
+    // Keep the API key server-side; prefer the dedicated Gemini secret, with
+    // the existing Gemini AI_API_KEY as a compatibility fallback.
+    const apiKey = process.env["GEMINI_API_KEY"] || process.env["AI_API_KEY"];
+    if (!apiKey) {
+      throw new Error("خدمة استخراج الأسئلة غير مهيأة. أضف GEMINI_API_KEY في إعدادات Vercel.");
+    }
+    const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
     const lessons = UNIT_LESSONS[data.unit];
     if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
     const isPdf = data.file.startsWith("data:application/pdf");
@@ -117,26 +122,85 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
 المستوى المطلوب: ${LEVEL_AR[data.level]}.
 
 أعد JSON فقط.`;
-    const filePart = isPdf
-      ? { type: "file", file: { filename: data.fileName || "questions.pdf", file_data: data.file } }
-      : { type: "image_url", image_url: { url: data.file } };
+    const match = data.file.match(/^data:(image\\/(?:jpeg|png|webp)|application\\/pdf);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) throw new Error("صيغة الملف غير مدعومة. اختر صورة JPG أو PNG أو WEBP أو PDF.");
+    const mimeType = match[1]!;
+    const base64 = match[2]!;
+    const mediaPart = mimeType === "application/pdf"
+      ? { type: "document", data: base64, mime_type: "application/pdf" }
+      : { type: "image", data: base64, mime_type: mimeType };
 
-    const res = await fetch(`${ai.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...ai.headers },
-      body: JSON.stringify({
-        model: ai.chatModel,
-        ...(ai.lovable ? { reasoning_effort: "low" } : {}),
-        response_format: { type: "json_schema", json_schema: SCHEMA },
-        messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
-      }),
-    });
-    if (!res.ok) {
-      const error = await res.json().catch(() => null) as { message?: string; error?: { message?: string } } | null;
-      throw new Error(error?.message || error?.error?.message || `تعذّر استخراج الأسئلة (${res.status}).`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90_000);
+    let res: Response;
+    try {
+      res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+          "Api-Revision": "2026-05-20",
+        },
+        body: JSON.stringify({
+          model,
+          store: false,
+          input: [
+            { type: "text", text: prompt },
+            mediaPart,
+          ],
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: SCHEMA.schema,
+          },
+        }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        throw new Error("استغرق استخراج الأسئلة وقتًا طويلًا. جرّب صفحة واحدة أو صورة أوضح.");
+      }
+      throw new Error("تعذّر الاتصال بخدمة Gemini. تحقق من الإنترنت وحاول مرة أخرى.");
+    } finally {
+      clearTimeout(timeout);
     }
-    const payload = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const raw = payload.choices?.[0]?.message?.content ?? "";
+
+    const payload = await res.json().catch(() => null) as {
+      error?: { message?: string; status?: string };
+      status?: string;
+      steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
+    } | null;
+    if (!res.ok) {
+      const providerMessage = payload?.error?.message;
+      console.error("Question extraction Gemini API error", res.status, payload?.error?.status ?? "unknown");
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخراج الأسئلة.");
+      }
+      if (res.status === 429) {
+        throw new Error("وصلت خدمة Gemini إلى حد الطلبات مؤقتًا. انتظر قليلًا ثم حاول مرة أخرى.");
+      }
+      if (res.status === 413) {
+        throw new Error("صورة الصفحة كبيرة جدًا. قلّل دقة الصورة أو ارفع صفحات أقل.");
+      }
+      if (res.status >= 500) {
+        throw new Error("خدمة Gemini مشغولة حاليًا. جرّب مرة أخرى بعد قليل.");
+      }
+      throw new Error(providerMessage || `تعذّر استخراج الأسئلة (HTTP ${res.status}).`);
+    }
+
+    const raw = (payload?.steps ?? [])
+      .filter((step) => step.type === "model_output")
+      .flatMap((step) => step.content ?? [])
+      .filter((part) => part.type === "text" && typeof part.text === "string")
+      .map((part) => part.text ?? "")
+      .join("\\n");
+    if (!raw.trim()) {
+      throw new Error(
+        payload?.status === "in_progress"
+          ? "Gemini لم يُكمل استخراج الأسئلة. جرّب صفحة واحدة في كل مرة."
+          : "لم تُرجع خدمة Gemini نصًا يمكن قراءته. جرّب صورة أوضح.",
+      );
+    }
     const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
     let list: unknown[] = [];
     try {
