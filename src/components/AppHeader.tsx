@@ -7,8 +7,6 @@ import { useSession } from "@/hooks/useSession";
 import { TipOfTheDay } from "@/components/TipOfTheDay";
 import { BottomTabs } from "@/components/BottomTabs";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import logoAsset from "@/assets/math-empire-site-logo.png.asset.json";
-const logo = logoAsset.url;
 
 const mItem =
   "rounded-md px-4 py-3 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:bg-secondary [&.active]:text-foreground";
@@ -50,7 +48,7 @@ export function AppHeader() {
         <Link to="/" className="flex min-w-0 flex-col items-start gap-1">
           <span className="flex min-w-0 items-center gap-2">
             <img
-              src={logo}
+              src="/icon-192.png"
               alt="Math Empire logo"
               width={72}
               height={72}
