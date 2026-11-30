@@ -64,7 +64,7 @@ type ChatMessage = {
 
 function hasPracticalExampleHeading(text: string): boolean {
   const firstLine = text.normalize("NFKC").trimStart().split("\n", 1)[0] ?? "";
-  return /^(?:#{1,6}\\s*)?(?:\\*\\*)?مثال عملي من الحياة(?:\\*\\*)?\\s*[:：]/u.test(firstLine);
+  return /^(?:#{1,6}\s*)?(?:\*\*)?مثال عملي من الحياة(?:\*\*)?\s*[:：]/u.test(firstLine);
 }
 
 async function callGatewayWithRequiredExample(messages: ChatMessage[]): Promise<string> {
@@ -99,8 +99,8 @@ function cleanModyResponse(text: string): string {
   s = s.replace(/\x60\x60\x60(?:[a-zA-Z]+)?\s*([\s\S]*?)\x60\x60\x60/g, "$1");
   s = s.replace(/\\\(|\\\)|\\\[|\\\]|\$\$?/g, "");
   s = s.replace(/\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)");
-  s = s.replace(/\\sqrt\{([^{}]+)\}/g, "الجذر التربيعي لـ ($1)");
-  s = s.replace(/\\sqrt\s*([a-zA-Z0-9]+)/g, "الجذر التربيعي لـ $1");
+  s = s.replace(/\sqrt\{([^{}]+)\}/g, "الجذر التربيعي لـ ($1)");
+  s = s.replace(/\sqrt\s*([a-zA-Z0-9]+)/g, "الجذر التربيعي لـ $1");
   s = s.replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1");
   s = s.replace(/\\(?:times|cdot|ast)\b/g, " × ");
   s = s.replace(/\\div\b/g, " ÷ ");
@@ -108,7 +108,7 @@ function cleanModyResponse(text: string): string {
   s = s.replace(/\\(?:implies|Rightarrow|Longrightarrow)\b/g, " إذن ");
   s = s.replace(/\\(?:Leftarrow|impliedby)\b/g, " لأن ");
   s = s.replace(/\\(?:iff|Leftrightarrow)\b/g, " إذا وفقط إذا ");
-  s = s.replace(/\\neq\b/g, " لا يساوي ");
+  s = s.replace(/\neq\b/g, " لا يساوي ");
   s = s.replace(/\\leq?\b/g, " أقل من أو يساوي ");
   s = s.replace(/\\geq?\b/g, " أكبر من أو يساوي ");
   s = s.replace(/\\approx\b/g, " تقريبًا يساوي ");
@@ -116,11 +116,11 @@ function cleanModyResponse(text: string): string {
   s = s.replace(/\\infty\b/g, "ما لا نهاية");
   s = s.replace(/\\(?:ldots|cdots|dots)\b/g, "...");
   s = s.replace(/\\angle\b/g, "زاوية ");
-  s = s.replace(/\\sum\b/g, "مجموع ");
+  s = s.replace(/\sum\b/g, "مجموع ");
   s = s.replace(/\\int\b/g, "تكامل ");
   s = s.replace(/\\in\b/g, " ينتمي إلى ");
-  s = s.replace(/\\notin\b/g, " لا ينتمي إلى ");
-  s = s.replace(/\\subset\b/g, " مجموعة جزئية من ");
+  s = s.replace(/\notin\b/g, " لا ينتمي إلى ");
+  s = s.replace(/\subset\b/g, " مجموعة جزئية من ");
   s = s.replace(/\\to\b/g, " إلى ");
   s = s.replace(/\\left\b|\\right\b|\\displaystyle\b|\\limits\b/g, "");
   s = s.replace(/\\[,;!]/g, " ");
@@ -346,9 +346,9 @@ export const sendModyMessage = createServerFn({ method: "POST" })
         role: "system",
         content:
           MODY_SYSTEM_PROMPT +
-          "\\n\\n" +
+          "\n\n" +
           NEGOTIATION_REASONING +
-          "\\n\\nMANDATORY RESPONSE GATE: The first line of EVERY reply must be exactly the heading " +
+          "\n\nMANDATORY RESPONSE GATE: The first line of EVERY reply must be exactly the heading " +
           '"مثال عملي من الحياة:" followed by a concrete and accurate everyday-life example that matches the student\'s question. ' +
           "Never answer before this example. Do not imitate earlier assistant messages if they omitted it.",
       },
