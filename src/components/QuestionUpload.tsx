@@ -12,7 +12,7 @@ import {
 } from "@/lib/teacher-questions.functions";
 import { QuestionText, fmt } from "@/components/TestsView";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
-import { questionPages, cropQuestionDiagrams } from "@/lib/question-pages";
+import { questionPages, cropQuestionDiagrams, splitQuestionPage } from "@/lib/question-pages";
 
 const UNITS = [
   { id: 1, label: "الوحدة الأولى: الأعداد والعمليات عليها" },
@@ -41,16 +41,27 @@ function normalizeQuestionForDuplicateCheck(value: string) {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-function deduplicatePreviewQuestions<T extends { text: string; options: string[] }>(items: T[]) {
-  const seen = new Set<string>();
+function deduplicatePreviewQuestions<T extends { text: string; options: string[]; diagrams?: unknown[] }>(items: T[]) {
+  const positions = new Map<string, number>();
   const questions: T[] = [];
   for (const item of items) {
     const textKey = normalizeQuestionForDuplicateCheck(item.text);
     const optionsKey = item.options.map(normalizeQuestionForDuplicateCheck).sort().join("|");
     const key = textKey + "::" + optionsKey;
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    questions.push(item);
+    if (!key) continue;
+    const existingIndex = positions.get(key);
+    if (existingIndex === undefined) {
+      positions.set(key, questions.length);
+      questions.push(item);
+      continue;
+    }
+
+    // A cropped-page pass may recover a diagram missed by the full-page pass.
+    // Keep the first copy's position but retain the recovered diagram.
+    const previous = questions[existingIndex]!;
+    if (!(previous.diagrams?.length) && item.diagrams?.length) {
+      questions[existingIndex] = { ...previous, diagrams: item.diagrams };
+    }
   }
   return { questions, duplicatesRemoved: items.length - questions.length };
 }
@@ -101,16 +112,54 @@ export function QuestionUpload({ token }: { token: string }) {
 
         fallbacks += r.fullPageFallbacks;
         detectedAcrossPages += r.detectedQuestionCount;
-        missingAcrossPages += r.missingQuestionCount;
         modelDuplicates += r.duplicatesRemoved;
 
+        const pageQuestions: (ExtractedQuestion & { keep: boolean })[] = [];
         for (const q of r.questions) {
           const { diagram_regions, ...question } = q;
           const diagrams = await cropQuestionDiagrams(image, diagram_regions);
-          questions.push({ ...question, diagrams, keep: true });
+          pageQuestions.push({ ...question, diagrams, keep: true });
         }
-      }
 
+        // Recover missed questions by reading three overlapping horizontal bands.
+        // This happens only when Gemini's count is higher than the extracted list.
+        if (r.missingQuestionCount > 0) {
+          try {
+            const bands = await splitQuestionPage(image, 3, 0.12);
+            for (let bandIndex = 0; bandIndex < bands.length; bandIndex += 1) {
+              const bandImage = bands[bandIndex]!;
+              try {
+                const bandResult = await extractFn({
+                  data: {
+                    token,
+                    unit,
+                    level,
+                    fileName: file.name + " — " + page + " — جزء " + (bandIndex + 1),
+                    file: bandImage,
+                  },
+                });
+                fallbacks += bandResult.fullPageFallbacks;
+                modelDuplicates += bandResult.duplicatesRemoved;
+
+                for (const q of bandResult.questions) {
+                  const { diagram_regions, ...question } = q;
+                  const diagrams = await cropQuestionDiagrams(bandImage, diagram_regions);
+                  pageQuestions.push({ ...question, diagrams, keep: true });
+                }
+              } catch (bandError) {
+                console.warn("Question extraction band failed", page, bandIndex + 1, bandError);
+              }
+            }
+          } catch (splitError) {
+            console.warn("Question page could not be segmented", page, splitError);
+          }
+        }
+
+        const pageUnique = deduplicatePreviewQuestions(pageQuestions);
+        modelDuplicates += pageUnique.duplicatesRemoved;
+        missingAcrossPages += Math.max(0, r.detectedQuestionCount - pageUnique.questions.length);
+        questions.push(...pageUnique.questions);
+      }
       const deduplicated = deduplicatePreviewQuestions(questions);
       const uniqueQuestions = deduplicated.questions;
       const totalDetected = Math.max(0, detectedAcrossPages - deduplicated.duplicatesRemoved);
