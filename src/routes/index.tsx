@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { VolumeX } from "lucide-react";
+import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
 import { TestsView } from "@/components/TestsView";
 import { InstallAppButton } from "@/components/InstallAppButton";
@@ -41,6 +43,21 @@ function HomePage() {
 
   return (
     <div className="hero-surface min-h-screen overflow-x-hidden">
+      <div className="mx-auto flex max-w-5xl justify-end px-5 pt-3">
+        <button
+          type="button"
+          aria-label="الموسيقى مكتومة"
+          title="الموسيقى مكتومة"
+          onClick={() =>
+            toast("الموسيقى حرام يا حبيبي 😂😂", {
+              description: "انا حطيتها ديكور بس",
+            })
+          }
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/70 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+        >
+          <VolumeX className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       <AppHeader />
       <main className="mx-auto max-w-5xl px-5 py-10">
         <InstallAppButton />
