@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
-import { TestsView } from "@/components/TestsView";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { useSession } from "@/hooks/useSession";
-import { AuthScreen } from "./auth";
+const TestsView = lazy(() =>
+  import("@/components/TestsView").then((module) => ({ default: module.TestsView })),
+);
+const AuthScreen = lazy(() => import("./auth").then((module) => ({ default: module.AuthScreen })));
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -39,7 +42,19 @@ function HomePage() {
     );
   }
 
-  if (!session) return <AuthScreen />;
+  if (!session) {
+    return (
+      <Suspense
+        fallback={
+          <main className="hero-surface flex min-h-screen items-center justify-center px-5">
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" />
+          </main>
+        }
+      >
+        <AuthScreen />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="hero-surface min-h-screen overflow-x-hidden">
@@ -61,7 +76,16 @@ function HomePage() {
       <AppHeader />
       <main className="mx-auto max-w-5xl px-5 py-10">
         <InstallAppButton />
-        <TestsView />
+        <Suspense
+          fallback={
+            <div className="flex min-h-[300px] items-center justify-center gap-3 text-center">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary" />
+              <span className="text-sm text-muted-foreground">جاري تجهيز الاختبارات...</span>
+            </div>
+          }
+        >
+          <TestsView />
+        </Suspense>
       </main>
     </div>
   );
