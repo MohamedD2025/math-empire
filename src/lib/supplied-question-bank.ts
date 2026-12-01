@@ -66,8 +66,9 @@ function makeOptions(answer: string, id: number): string[] {
   }
 
   if (/^-?\d+\/\d+$/.test(answer)) {
-    const [num, den] = answer.split("/").map(Number);
-    candidates.push(`${num + 1}/${den}`, `${num - 1}/${den}`, `${-num}/${den}`);
+    const numerator = Number(answer.split("/")[0]);
+    const denominator = Number(answer.split("/")[1]);
+    candidates.push(`${numerator + 1}/${denominator}`, `${numerator - 1}/${denominator}`, `${-numerator}/${denominator}`);
   } else if (/^-?\d+(?:\.\d+)?$/.test(answer)) {
     const n = Number(answer);
     candidates.push(String(n + 1), String(n - 1), String(n === 0 ? 2 : -n));
