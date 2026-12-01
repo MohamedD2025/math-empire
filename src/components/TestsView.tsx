@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { lazy, Suspense, useRef, useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,11 +7,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { startAttempt, submitAnswer } from "@/lib/points.functions";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK, type BankQuestion } from "@/lib/test-bank";
-import { QuestionDiagrams } from "@/components/QuestionDiagrams";
-import { CertificateButton } from "@/components/CertificateButton";
-import { JustEarned } from "@/components/MyCertificates";
 import { maxStreak } from "@/lib/achievements";
 import { fmt, QuestionText, type TestQuestion } from "@/components/QuestionText";
+
+const QuestionDiagrams = lazy(() =>
+  import("@/components/QuestionDiagrams").then((module) => ({ default: module.QuestionDiagrams })),
+);
+const CertificateButton = lazy(() =>
+  import("@/components/CertificateButton").then((module) => ({
+    default: module.CertificateButton,
+  })),
+);
+const JustEarned = lazy(() =>
+  import("@/components/MyCertificates").then((module) => ({ default: module.JustEarned })),
+);
 
 export const UNIT_LABEL = "الوحدة الأولى";
 const UNITS = [
@@ -86,13 +95,17 @@ export function TestsView() {
   const [, setExtraTick] = useState(0);
 
   useEffect(() => {
-    supabase
-      .from("teacher_questions")
-      .select("id, unit, level, lesson, text, options, answer, diagrams")
-      .then(({ data }) => {
-        EXTRA = (data ?? []) as typeof EXTRA;
-        setExtraTick((t) => t + 1);
-      });
+    // Let the first screen paint before loading additional teacher-created questions.
+    const timer = window.setTimeout(() => {
+      void supabase
+        .from("teacher_questions")
+        .select("id, unit, level, lesson, text, options, answer, diagrams")
+        .then(({ data }) => {
+          EXTRA = (data ?? []) as typeof EXTRA;
+          setExtraTick((t) => t + 1);
+        });
+    }, 180);
+    return () => window.clearTimeout(timer);
   }, []);
   const storeKey = userId ? `df_active_test_${userId}` : null;
 
@@ -361,13 +374,19 @@ export function TestsView() {
             >
               إعادة الاختبار
             </button>
-            <CertificateButton
-              title={`اختبار ${unitLabel}`}
-              score={Math.round((correct / TEST_SIZE) * 100)}
-            />
+            {correct >= 9 && (
+              <Suspense fallback={null}>
+                <CertificateButton
+                  title={"اختبار " + unitLabel}
+                  score={Math.round((correct / TEST_SIZE) * 100)}
+                />
+              </Suspense>
+            )}
             {back}
           </div>
-          <JustEarned level={level} correct={correct} streak={maxStreak(questions)} />
+          <Suspense fallback={null}>
+            <JustEarned level={level} correct={correct} streak={maxStreak(questions)} />
+          </Suspense>
         </div>
       </div>
     );
@@ -436,7 +455,11 @@ export function TestsView() {
         <p className="mt-6 break-words text-lg leading-loose sm:text-xl">
           <QuestionText text={q.text} />
         </p>
-        <QuestionDiagrams diagrams={q.diagrams} />
+        {q.diagrams?.length ? (
+          <Suspense fallback={null}>
+            <QuestionDiagrams diagrams={q.diagrams} />
+          </Suspense>
+        ) : null}
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           {q.options.map((opt, i) => {
             let cls = "border-border hover:border-primary";
