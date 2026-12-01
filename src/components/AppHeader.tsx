@@ -1,16 +1,21 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
-import { TipOfTheDay } from "@/components/TipOfTheDay";
-import { BottomTabs } from "@/components/BottomTabs";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 const mItem =
   "rounded-md px-4 py-3 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:bg-secondary [&.active]:text-foreground";
+
+const TipOfTheDay = lazy(() =>
+  import("@/components/TipOfTheDay").then((module) => ({ default: module.TipOfTheDay })),
+);
+const BottomTabs = lazy(() =>
+  import("@/components/BottomTabs").then((module) => ({ default: module.BottomTabs })),
+);
 
 export function AppHeader() {
   const { session } = useSession();
@@ -217,8 +222,14 @@ export function AppHeader() {
         </nav>
       </div>
     </header>
-    <TipOfTheDay />
-    {session ? <BottomTabs /> : null}
+    <Suspense fallback={null}>
+      <TipOfTheDay />
+    </Suspense>
+    {session ? (
+      <Suspense fallback={null}>
+        <BottomTabs />
+      </Suspense>
+    ) : null}
     </>
   );
 }
