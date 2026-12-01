@@ -33,6 +33,8 @@ export function LessonManager({ token }: { token: string }) {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<FileRef[]>([]);
   const [busy, setBusy] = useState(false);
+  const dragDepth = useRef(0);
+  const [dragActive, setDragActive] = useState(false);
   const existing = rows?.find((r) => r.lesson === lesson);
 
   function pick(l: string) {
@@ -124,10 +126,47 @@ export function LessonManager({ token }: { token: string }) {
           )}
           <input ref={fileRef} type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg" className="hidden"
             onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-          <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} رفع صور أو ملفات (PDF, DOC, DOCX…)
-          </button>
+          <div
+            onDragEnter={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!busy) {
+                dragDepth.current += 1;
+                setDragActive(true);
+              }
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = "copy";
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              dragDepth.current = Math.max(0, dragDepth.current - 1);
+              if (dragDepth.current === 0) setDragActive(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              dragDepth.current = 0;
+              setDragActive(false);
+              if (!busy) void addFiles(e.dataTransfer.files);
+            }}
+            className={`rounded-lg border-2 border-dashed p-4 transition-colors ${dragActive ? "border-primary bg-primary/5" : "border-border/70"}`}
+          >
+            <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-start">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <FileUp className={`h-5 w-5 ${dragActive ? "text-primary" : ""}`} />
+                <span>{dragActive ? "أفلت الملفات هنا لإضافتها إلى الدرس" : "اسحب الصور أو الملفات وأفلتها هنا"}</span>
+              </div>
+              <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}
+                className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} اختيار صور أو ملفات
+              </button>
+            </div>
+            <p className="mt-2 text-center text-xs text-muted-foreground">PDF وWord وPowerPoint وPNG وJPG — حتى 10 ميجابايت للملف</p>
+          </div>
           {files.length > 0 && (
             <ul className="space-y-1 text-sm">
               {files.map((f) => (
