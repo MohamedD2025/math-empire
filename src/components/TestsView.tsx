@@ -380,12 +380,12 @@ const USER_BAD_JOKES = [
 ] as const;
 
 // Keep all 200 submitted jokes, but make marriage jokes much less frequent.
-const BAD_JOKES = [
-  ...USER_BAD_JOKES.slice(0, 25),
-  ...USER_BAD_JOKES.slice(75),
-].flatMap((joke) => [joke, joke, joke, joke]).concat(
-  [...USER_BAD_JOKES.slice(25, 75), ...LEGACY_BAD_JOKES],
-) as readonly string[];
+const BAD_JOKES: readonly string[] = [
+  ...USER_BAD_JOKES.slice(0, 25).flatMap((joke) => [joke, joke, joke, joke]),
+  ...USER_BAD_JOKES.slice(75).flatMap((joke) => [joke, joke, joke, joke]),
+  ...USER_BAD_JOKES.slice(25, 75),
+  ...LEGACY_BAD_JOKES,
+];
 
 export function TestsView() {
   const queryClient = useQueryClient();
