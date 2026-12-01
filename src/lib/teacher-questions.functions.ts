@@ -214,28 +214,28 @@ async function callGeminiForQuestionPage(
     const root = payload && typeof payload === "object"
       ? payload as Record<string, unknown>
       : {};
-    const candidates = Array.isArray(root.candidates) ? root.candidates : [];
+    const candidates = Array.isArray(root["candidates"]) ? root["candidates"] : [];
     const firstCandidate = candidates[0] && typeof candidates[0] === "object"
       ? candidates[0] as Record<string, unknown>
       : {};
-    if (firstCandidate.finishReason === "MAX_TOKENS") {
+    if (firstCandidate["finishReason"] === "MAX_TOKENS") {
       throw new Error("انتهت مساحة الرد قبل اكتمال الأسئلة. قلّل عدد صفحات الملف أو ارفع كل صفحة بصورة منفصلة.");
     }
 
-    const candidateContent = firstCandidate.content && typeof firstCandidate.content === "object"
-      ? firstCandidate.content as Record<string, unknown>
+    const candidateContent = firstCandidate["content"] && typeof firstCandidate["content"] === "object"
+      ? firstCandidate["content"] as Record<string, unknown>
       : {};
-    const parts = Array.isArray(candidateContent.parts) ? candidateContent.parts : [];
+    const parts = Array.isArray(candidateContent["parts"]) ? candidateContent["parts"] : [];
     const textParts = parts.flatMap((part) => {
       if (!part || typeof part !== "object") return [];
       const item = part as Record<string, unknown>;
-      return item.thought === true || typeof item.text !== "string" ? [] : [item.text];
+      return item["thought"] === true || typeof item["text"] !== "string" ? [] : [item["text"]];
     });
 
     const output = textParts.join("\n").trim();
     if (!output) {
-      const blockReason = root.promptFeedback && typeof root.promptFeedback === "object"
-        ? (root.promptFeedback as Record<string, unknown>).blockReason
+      const blockReason = root["promptFeedback"] && typeof root["promptFeedback"] === "object"
+        ? (root["promptFeedback"] as Record<string, unknown>)["blockReason"]
         : null;
       if (blockReason) throw new Error("تعذّر تحليل الصورة بسبب قيود قراءة المحتوى. جرّب صورة أوضح.");
       throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createHmac, timingSafeEqual } from "crypto";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ALLOWED_EXT, MAX_FILE, MIME_BY_EXT, bytesMatchExt, extOf } from "./community-files";
+import { filterLinkedGroupChatAttachmentPaths } from "./group-chat-attachments";
 
 const AUDIO_EXT = ["webm", "ogg", "m4a"] as const;
 const AUDIO_MIME: Record<string, string> = { webm: "audio/webm", ogg: "audio/ogg", m4a: "audio/mp4" };
@@ -75,6 +76,38 @@ export const sendGroupChatMessage = createServerFn({ method: "POST" })
       return { ok: false as const, error: "save_failed" };
     }
     return { ok: true as const };
+  });
+
+export const signGroupChatAttachments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ paths: z.array(z.string().min(1).max(300)).max(200) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const requestedPaths = [...new Set(data.paths)];
+    if (!requestedPaths.length) return { urls: [] as { path: string; signedUrl: string }[] };
+
+    const { data: messages, error } = await context.supabase
+      .from("group_chat_messages")
+      .select("attachment_path")
+      .in("attachment_path", requestedPaths);
+    if (error) throw new Error("Unable to verify group-chat attachments.");
+
+    const paths = filterLinkedGroupChatAttachmentPaths(
+      requestedPaths,
+      (messages ?? []).map((message) => message.attachment_path),
+    );
+    if (!paths.length) return { urls: [] as { path: string; signedUrl: string }[] };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: files, error: signingError } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .createSignedUrls(paths, 3600);
+    if (signingError) throw new Error("Unable to prepare group-chat attachments.");
+
+    return {
+      urls: (files ?? []).flatMap((file) =>
+        file.path && file.signedUrl ? [{ path: file.path, signedUrl: file.signedUrl }] : [],
+      ),
+    };
   });
 
 export const teacherListGroupChat = createServerFn({ method: "POST" })

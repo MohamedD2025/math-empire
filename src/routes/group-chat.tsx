@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Avatar, useIdentities, type Identity } from "@/lib/profiles";
 import { detectDir } from "@/lib/text-direction";
 import { ALLOWED_EXT, MAX_FILE, MIME_BY_EXT, extOf, isPreviewableImage, validateLocalFile } from "@/lib/community-files";
-import { sendGroupChatMessage, teacherDeleteGroupMessage, teacherListGroupChat } from "@/lib/group-chat.functions";
+import { sendGroupChatMessage, signGroupChatAttachments, teacherDeleteGroupMessage, teacherListGroupChat } from "@/lib/group-chat.functions";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 
 export const Route = createFileRoute("/group-chat")({
@@ -126,6 +126,7 @@ function useAutoScroll(dep: unknown) {
 
 function StudentChat({ userId }: { userId: string }) {
   const qc = useQueryClient();
+  const signAttachments = useServerFn(signGroupChatAttachments);
   const { data: msgs = [], isLoading } = useQuery({
     queryKey: ["group_chat"],
     queryFn: async () => {
@@ -134,8 +135,8 @@ function StudentChat({ userId }: { userId: string }) {
       const list = (data ?? []).reverse() as Msg[];
       const paths = list.map((m) => m.attachment_path).filter((p): p is string => !!p);
       if (paths.length) {
-        const { data: s } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
-        const map = new Map((s ?? []).map((x) => [x.path, x.signedUrl]));
+        const { urls } = await signAttachments({ data: { paths } });
+        const map = new Map(urls.map((file) => [file.path, file.signedUrl]));
         list.forEach((m) => { if (m.attachment_path) m.attachment_url = map.get(m.attachment_path) ?? null; });
       }
       return list;

@@ -734,7 +734,7 @@ function TipsPage() {
           </div>
         </section>
 
-        <section className="mt-5 overflow-hidden rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 sm:p-5">
+        {featured && <section className="mt-5 overflow-hidden rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 sm:p-5">
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
             <Target className="h-4 w-4" />
             تريك مميز
@@ -745,7 +745,7 @@ function TipsPage() {
             <bdi dir="ltr" className="overflow-x-auto whitespace-pre-line font-mono text-sm text-foreground">{featured.formula}</bdi>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{featured.note}</p>
-        </section>
+        </section>}
 
         <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
