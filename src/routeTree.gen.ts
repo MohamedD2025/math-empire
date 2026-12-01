@@ -20,6 +20,7 @@ import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as ModyRouteImport } from './routes/mody'
 import { Route as TeacherRouteImport } from './routes/teacher'
+import { Route as TipsRouteImport } from './routes/tips'
 import { Route as VideosRouteImport } from './routes/videos'
 import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
@@ -80,6 +81,11 @@ const TeacherRoute = TeacherRouteImport.update({
   path: '/teacher',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TipsRoute = TipsRouteImport.update({
+  id: '/tips',
+  path: '/tips',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VideosRoute = VideosRouteImport.update({
   id: '/videos',
   path: '/videos',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/lessons': typeof LessonsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
+  '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/lessons': typeof LessonsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
+  '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile': typeof ProfileIndexRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/lessons': typeof LessonsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
+  '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/mody'
     | '/teacher'
+    | '/tips'
     | '/videos'
     | '/profile/$userId'
     | '/profile/'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/mody'
     | '/teacher'
+    | '/tips'
     | '/videos'
     | '/profile/$userId'
     | '/profile'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/mody'
     | '/teacher'
+    | '/tips'
     | '/videos'
     | '/profile/$userId'
     | '/profile/'
@@ -220,6 +232,7 @@ export interface RootRouteChildren {
   LessonsRoute: typeof LessonsRoute
   ModyRoute: typeof ModyRoute
   TeacherRoute: typeof TeacherRoute
+  TipsRoute: typeof TipsRoute
   VideosRoute: typeof VideosRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
@@ -305,6 +318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeacherRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tips': {
+      id: '/tips'
+      path: '/tips'
+      fullPath: '/tips'
+      preLoaderRoute: typeof TipsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/videos': {
       id: '/videos'
       path: '/videos'
@@ -348,6 +368,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonsRoute: LessonsRoute,
   ModyRoute: ModyRoute,
   TeacherRoute: TeacherRoute,
+  TipsRoute: TipsRoute,
   VideosRoute: VideosRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ProfileIndexRoute: ProfileIndexRoute,
