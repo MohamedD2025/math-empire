@@ -34,3 +34,4 @@ use the editor.
 - Preserve the shared logo assets and Android icon archive pointer, original question diagrams, and PDF page crops as supplied.
 - Keep shared storage reads scoped to accessible records and user-owned folders; retain the teacher authorization helpers behind server handlers.
 - Keep group-chat attachment storage owner-bound, and issue shared-chat links only for files referenced by visible messages.
+- Keep direct video and community file reads owner-bound; issue short-lived links only after user-scoped rows verify the exact shared file path.

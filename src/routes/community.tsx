@@ -6,7 +6,7 @@ import { ArrowBigUp, BarChart3, Download, FileText, Flag, ImageIcon, Loader2, Me
 import { MathText } from "@/components/MathText";
 import { detectDir } from "@/lib/text-direction";
 import { ALLOWED_EXT, MIME_BY_EXT, extOf, isPreviewableImage, validateLocalFile } from "@/lib/community-files";
-import { verifyCommunityUpload } from "@/lib/community-files.functions";
+import { getCommunityAttachmentUrls, verifyCommunityUpload } from "@/lib/community-files.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
@@ -102,6 +102,7 @@ const fmtSize = (n: number | null) =>
 function AttachmentCard({ post }: { post: Post }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  const signAttachments = useServerFn(getCommunityAttachmentUrls);
   const attachmentPath = post.attachment_path;
   const isImage = isPreviewableImage(post.attachment_name ?? attachmentPath ?? "");
 
@@ -111,16 +112,18 @@ function AttachmentCard({ post }: { post: Post }) {
     setPreviewFailed(false);
     if (!attachmentPath || !isImage) return () => { active = false; };
 
-    void supabase.storage
-      .from("community-files")
-      .createSignedUrl(attachmentPath, 3600)
-      .then(({ data, error }) => {
+    void signAttachments({ data: { paths: [attachmentPath] } })
+      .then(({ urls }) => {
         if (!active) return;
-        if (error || !data?.signedUrl) {
+        const signedUrl = urls.find((file) => file.path === attachmentPath)?.signedUrl;
+        if (!signedUrl) {
           setPreviewFailed(true);
           return;
         }
-        setPreviewUrl(data.signedUrl);
+        setPreviewUrl(signedUrl);
+      })
+      .catch(() => {
+        if (active) setPreviewFailed(true);
       });
 
     return () => { active = false; };
@@ -128,14 +131,19 @@ function AttachmentCard({ post }: { post: Post }) {
 
   if (!attachmentPath) return null;
   const open = async () => {
-    const { data, error } = await supabase.storage
-      .from("community-files")
-      .createSignedUrl(post.attachment_path!, 300, { download: post.attachment_name ?? true });
-    if (error || !data) {
+    const path = post.attachment_path;
+    if (!path) return;
+    try {
+      const { urls } = await signAttachments({ data: { paths: [path], download: post.attachment_name ?? true } });
+      const signedUrl = urls.find((file) => file.path === path)?.signedUrl;
+      if (!signedUrl) {
+        toast.error("Couldn't open the file.");
+        return;
+      }
+      window.open(signedUrl, "_blank", "noopener");
+    } catch {
       toast.error("Couldn't open the file.");
-      return;
     }
-    window.open(data.signedUrl, "_blank", "noopener");
   };
 
   if (isImage && !previewFailed) {

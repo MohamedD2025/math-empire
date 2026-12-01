@@ -8,7 +8,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
-import { teacherDeleteVideo } from "@/lib/videos.functions";
+import { signVideoFiles, teacherDeleteVideo } from "@/lib/videos.functions";
 
 export const Route = createFileRoute("/videos")({
   head: () => ({
@@ -141,6 +141,7 @@ function VideosPage() {
 
 function VideoList({ userId, token, onExpired }: { userId: string; token: string | null; onExpired: () => void }) {
   const qc = useQueryClient();
+  const signFiles = useServerFn(signVideoFiles);
   const delFn = useServerFn(teacherDeleteVideo);
   const fileRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
@@ -159,8 +160,8 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
       if (error) throw error;
       const rows = data ?? [];
       if (!rows.length) return [];
-      const { data: signed } = await supabase.storage.from("videos").createSignedUrls(rows.map((r) => r.video_path), 3600);
-      const m = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+      const { urls } = await signFiles({ data: { paths: rows.map((row) => row.video_path) } });
+      const m = new Map(urls.map((file) => [file.path, file.signedUrl]));
       return rows.map((r) => ({ ...r, url: m.get(r.video_path) ?? null }));
     },
   });

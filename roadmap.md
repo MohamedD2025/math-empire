@@ -1,4 +1,7 @@
 # Tasks
+- [x] Restrict direct video and community file reads while retaining short-lived links to files referenced by visible posts.
+- [ ] Confirm intended audience before restricting lesson contents and group chat; waiting for the user.
+- [ ] Enable leaked-password protection in Supabase; requires a dashboard setting.
 - [x] Save the teacher access code securely.
 - [x] Apply the supplied logo throughout the website and verify it displays correctly.
 - [x] Preserve original diagrams from uploaded images and PDF pages during question extraction; verified both formats.
