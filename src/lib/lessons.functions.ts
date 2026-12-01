@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { UNIT_LESSONS } from "./unit-lessons";
 import { bytesMatchExt, extOf, MIME_BY_EXT } from "./community-files";
@@ -73,6 +74,54 @@ export const teacherSaveLesson = createServerFn({ method: "POST" })
     if (error) throw new Error("تعذّر حفظ الدرس.");
     if (removed.length) await supabaseAdmin.storage.from("lesson-files").remove(removed);
     return { ok: true };
+  });
+
+/**
+ * Creates short-lived image/file URLs only for files already linked to this published lesson.
+ * The bucket is private, so signing happens with the server-only service-role client.
+ */
+export const signLessonFiles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        lesson: z.string().min(1).max(200),
+        paths: z.array(z.string().min(1).max(300)).max(30),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const requestedPaths = [...new Set(data.paths)];
+    if (!requestedPaths.length) return { urls: [] as { path: string; signedUrl: string }[] };
+
+    const { data: row, error } = await context.supabase
+      .from("lesson_contents")
+      .select("files")
+      .eq("lesson", data.lesson)
+      .maybeSingle();
+    if (error) throw new Error("تعذّر التحقق من ملفات الدرس.");
+
+    const savedPaths = new Set(
+      (Array.isArray(row?.files) ? row.files : []).flatMap((file) => {
+        if (!file || typeof file !== "object" || Array.isArray(file)) return [];
+        const path = (file as { path?: unknown }).path;
+        return typeof path === "string" ? [path] : [];
+      }),
+    );
+    const paths = requestedPaths.filter((path) => savedPaths.has(path));
+    if (!paths.length) return { urls: [] as { path: string; signedUrl: string }[] };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: files, error: signingError } = await supabaseAdmin.storage
+      .from("lesson-files")
+      .createSignedUrls(paths, 3600);
+    if (signingError) throw new Error("تعذّر تجهيز صور الدرس.");
+
+    return {
+      urls: (files ?? []).flatMap((file) =>
+        file.path && file.signedUrl ? [{ path: file.path, signedUrl: file.signedUrl }] : [],
+      ),
+    };
   });
 
 export const teacherDeleteLesson = createServerFn({ method: "POST" })
