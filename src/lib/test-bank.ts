@@ -1,4 +1,5 @@
 import type { QuestionDiagram } from "./question-diagrams";
+import { SUPPLIED_EASY, SUPPLIED_MEDIUM, SUPPLIED_HARD } from "./supplied-question-bank";
 
 export type BankQuestion = { id: number; lesson: string; text: string; options: string[]; answer: number; diagrams?: QuestionDiagram[] };
 
@@ -3615,3 +3616,9 @@ export const HARD_BANK: BankQuestion[] = [
   "answer": 0
 }
 ];
+
+
+// Append the questions classified in the supplied Markdown file.
+EASY_BANK.push(...SUPPLIED_EASY);
+MEDIUM_BANK.push(...SUPPLIED_MEDIUM);
+HARD_BANK.push(...SUPPLIED_HARD);
