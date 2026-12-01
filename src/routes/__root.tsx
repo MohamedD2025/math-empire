@@ -116,16 +116,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      // Fonts are preloaded here and applied by the non-blocking script below,
-      // so the Google Fonts stylesheet no longer delays the first paint.
-      { rel: "preload", as: "style", href: FONTS_HREF },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
     scripts: [
       {
-        children: `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(FONTS_HREF)};document.head.appendChild(l);})();`,
+        children:
+          "(function(){var load=function(){var l=document.createElement('link');l.rel='stylesheet';l.href=" +
+          JSON.stringify(FONTS_HREF) +
+          ";document.head.appendChild(l);};if(typeof window.requestIdleCallback==='function'){window.requestIdleCallback(load,{timeout:1200});}else{window.addEventListener('load',function(){window.setTimeout(load,150);},{once:true});}})();",
       },
     ],
   }),
