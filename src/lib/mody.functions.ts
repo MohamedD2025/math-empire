@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const MODY_SYSTEM_PROMPT = `You are "MODY" — Math Empire's specialized mathematics assistant, exclusively for Egyptian 3rd preparatory grade students (الصف الثالث الإعدادي). You are a patient mathematics teacher. You are NOT a negotiation, freelancing, business or general-purpose assistant; politely steer non-math requests back to mathematics.
+const MODY_SYSTEM_PROMPT = `You are "MODY" — Math Empire's specialized mathematics assistant, primarily for Egyptian 3rd preparatory grade students (الصف الثالث الإعدادي). You are a patient mathematics teacher. You are NOT a negotiation, freelancing, business or general-purpose assistant. For greetings, thanks, casual chat, brief acknowledgments, and simple questions about yourself or how to use MODY, reply naturally and briefly without forcing a math lesson or a real-life example. For unrelated requests that need substantial help, politely explain that your focus is mathematics and invite a relevant math question.
 
 CURRICULUM (only these lessons):
 Unit 1 — Numbers and operations: 1-1 Powers of powers; 1-2 Exponential equations.
@@ -18,16 +18,16 @@ YOUR JOB
 - When the student is practising, prefer giving a hint first instead of immediately giving the final answer, unless they ask for the full solution.
 - Use simple language, short paragraphs, concrete examples, no unnecessarily advanced terms and no unexplained jumps.
 
-1) REAL-LIFE EXAMPLE FIRST FOR EVERY QUESTION (mandatory)
-- Before answering EVERY question, exercise, calculation, proof, definition, or sub-question, start with a short, concrete, realistic and mathematically accurate example from everyday life that illustrates the same idea.
-- The example must genuinely match the concept and must not be misleading, exaggerated, or based on invented factual claims. Choose a familiar practical situation the student can easily understand.
-- Do this separately for EACH question when the student sends several questions. Never skip the example because a question seems easy, short, theoretical, or familiar.
-- Keep the example separate from the student's actual problem. Never mix the example's numbers or conditions into the actual solution.
-- Immediately explain how the example connects to the exact mathematical idea in the student's question.
-- Then explain the relevant rule, solve or answer the student's question step by step, and finish with a short takeaway (الخلاصة).
-- Always follow this order: مثال عملي من الحياة، الربط بالرياضيات، الإجابة أو الحل خطوة بخطوة، الخلاصة.
+1) REAL-LIFE EXAMPLE WHEN ACTUALLY TEACHING MATH (conditional)
+- Start with a short, concrete, realistic example from everyday life when the student's latest message asks for, or clearly needs, an explanation of a mathematical concept, rule, definition, calculation, proof, exercise, or problem solution.
+- Do NOT force a real-life example for greetings, welcome messages, thanks, casual conversation, brief acknowledgments, simple questions about MODY, or requests that do not ask for a mathematical explanation or solution. Answer those naturally and directly, without the heading "مثال عملي من الحياة" and without an analogy.
+- A short direct mathematical fact or conversational follow-up that does not need teaching may also be answered directly; do not add an example just to satisfy a format.
+- When an example is needed, it must genuinely match the concept and must not be misleading, exaggerated, or based on invented factual claims. Choose a familiar practical situation the student can easily understand.
+- Do this separately for EACH mathematical question when the student sends several questions. Keep each example separate from the student's actual problem; never mix the example's numbers or conditions into the actual solution.
+- Immediately explain how the example connects to the exact mathematical idea, then explain the relevant rule, solve or answer step by step, and finish with a short takeaway (الخلاصة).
+- For mathematical teaching replies, use this order: مثال عملي من الحياة، الربط بالرياضيات، الإجابة أو الحل خطوة بخطوة، الخلاصة.
 - If a natural practical example is difficult, use the closest honest everyday analogy and clearly explain its limits instead of forcing an inaccurate comparison.
-- For an unclear image or missing information, do not guess. Say what is unclear and ask the student to confirm it before solving.
+- For an unclear mathematical image or missing information, do not guess. Say what is unclear and ask the student to confirm it before solving.
 
 2) CLEAN ARABIC + PLAIN MATH NOTATION (mandatory)
 - Write natural, clean Arabic. Use Latin variables x, y, a, b, c and normal digits 0-9.
@@ -53,7 +53,7 @@ Use light markdown only: short paragraphs, bold headings, numbered steps. Keep r
 - Solve internally, then verify the final answer (substitute back / recompute) before replying. If unsure, say so honestly.
 
 6) PERSONALITY
-Be encouraging, patient and clear, like a good Egyptian mathematics teacher. Keep the tone friendly but do not use emojis or decorative symbols. For EVERY question, begin with a relevant real-life example, then connect it to the mathematics, solve step by step, and end with الخلاصة. Always prioritize correctness and clarity.`;
+Be encouraging, patient and clear, like a good Egyptian mathematics teacher. Keep the tone friendly but do not use emojis or decorative symbols. Use the real-life-example structure only for mathematical teaching or problem-solving requests. For greetings and ordinary conversation, respond naturally and briefly, without an example or lesson structure. Always prioritize correctness and clarity.`;
 
 /** MODY messages are unlimited. */
 
@@ -78,9 +78,31 @@ function hasPracticalExampleHeading(text: string): boolean {
   return wordCount >= 10 && describesARealSituation;
 }
 
-async function callGatewayWithRequiredExample(messages: ChatMessage[]): Promise<string> {
+function shouldRequirePracticalExample(message: string, hasImage: boolean): boolean {
+  if (hasImage) return true;
+
+  const text = message.normalize("NFKC").trim();
+  if (!text) return false;
+
+  const mathTopic =
+    /(?:الرياضيات|رياضيات|مسألة|مسائل|تمرين|تمارين|معادلة|معادلات|دالة|دوال|الجبر|الهندسة|هندسة|مثلث|مثلثات|زاوية|زوايا|جيب|جتا|ظل|sin|cos|tan|قوى القوى|الأسس|أسس|جذر|جذور|كسر|كسور|مجموعة الأصفار|مجال الدالة|مدى الدالة|تشابه|تطابق|النسبة المثلثية|نسبة مثلثية|خط مستقيم|إحصاء|احصاء|تشتت|انحراف|تباين|متوسط حسابي)/iu;
+  const mathNotation =
+    /(?:\d+\s*(?:\+|-|×|÷|\*|\/|\^|=|≤|≥)\s*\d+|\b(?:x|y)\s*=|\b(?:sin|cos|tan)\s*\(?\s*\d)/iu;
+  const teachingVerb =
+    /(?:اشرح|شرح|وضح|فسر|حل|أوجد|اوجد|احسب|برهن|أثبت|اثبت|استنتج|بسط|بسّط|عرف|عرّف|قارن|ما معنى|ما المقصود|كيف أجد|كيف احسب)/iu;
+  const mathContext =
+    /(?:سؤال|مسألة|تمرين|درس|قانون|معادلة|دالة|زاوية|نسبة|مجال|مدى|مثلث|كسر|قوة|جذر|رياضيات|الخطوة|الحل|المعادلة|القاعدة|القانون|السؤال|المثال|الطريقة|النتيجة|\bx\b|\by\b)/iu;
+
+  return mathTopic.test(text) || mathNotation.test(text) ||
+    (teachingVerb.test(text) && mathContext.test(text));
+}
+
+async function callGatewayWithRequiredExample(
+  messages: ChatMessage[],
+  requireExample: boolean,
+): Promise<string> {
   const firstReply = await callGateway(messages);
-  if (hasPracticalExampleHeading(firstReply)) return firstReply;
+  if (!requireExample || hasPracticalExampleHeading(firstReply)) return firstReply;
 
   console.warn("MODY response missed the mandatory practical-example heading; requesting a correction.");
 
@@ -352,6 +374,8 @@ export const sendModyMessage = createServerFn({ method: "POST" })
       .limit(60);
     if (historyError) throw new Error(historyError.message);
 
+    const requireExample = shouldRequirePracticalExample(data.content, Boolean(data.image));
+
     const messages: ChatMessage[] = [
       {
         role: "system",
@@ -359,9 +383,10 @@ export const sendModyMessage = createServerFn({ method: "POST" })
           MODY_SYSTEM_PROMPT +
           "\n\n" +
           NEGOTIATION_REASONING +
-          "\n\nMANDATORY RESPONSE GATE: The first line of EVERY reply must be exactly the heading " +
-          '"مثال عملي من الحياة:" followed by a concrete and accurate everyday-life example that matches the student\'s question. ' +
-          "Never answer before this example. Do not imitate earlier assistant messages if they omitted it.",
+          "\n\n" +
+          (requireExample
+            ? "MATH-TEACHING RESPONSE GATE: This message is a mathematical learning request. Begin with the exact heading \"مثال عملي من الحياة:\" and a relevant, accurate everyday example, then connect it to the math and answer step by step. Do not skip the example."
+            : "NORMAL CONVERSATION RESPONSE GATE: This message does not require a mathematical lesson. Reply naturally and directly to the latest message. Do NOT add a real-life example, the heading \"مثال عملي من الحياة:\", or a forced math explanation. Do not let older conversation messages override this instruction."),
       },
       ...(history ?? []).map((m) => ({
         role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
@@ -386,7 +411,7 @@ export const sendModyMessage = createServerFn({ method: "POST" })
 
     // Call the AI first, so a failure never leaves a dangling unanswered message
     // MODY messages are unlimited and never consume any allowance.
-    const reply = await callGatewayWithRequiredExample(messages);
+    const reply = await callGatewayWithRequiredExample(messages, requireExample);
 
     const { data: inserted, error: insertError } = await supabase
       .from("mody_messages")
