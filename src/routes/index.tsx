@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { VolumeX } from "lucide-react";
+import { Type, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
 import { InstallAppButton } from "@/components/InstallAppButton";
@@ -58,7 +58,16 @@ function HomePage() {
 
   return (
     <div className="hero-surface min-h-screen overflow-x-hidden">
-      <div className="mx-auto flex max-w-5xl justify-end px-5 pt-3">
+      <div dir="ltr" className="mx-auto flex max-w-5xl items-center justify-between px-5 pt-3">
+        <button
+          type="button"
+          aria-label="الخط العربي"
+          title="الخط العربي"
+          onClick={() => toast("مش بعرف أكتب غير نسخ على الكيبورد")}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/70 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+        >
+          <Type className="h-4 w-4" aria-hidden="true" />
+        </button>
         <button
           type="button"
           aria-label="الموسيقى مكتومة"
