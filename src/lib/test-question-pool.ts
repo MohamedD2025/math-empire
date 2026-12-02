@@ -1,5 +1,5 @@
 import type { BankQuestion } from "./test-bank";
-import type { QuestionDiagram } from "./question-diagrams";
+import { QuestionDiagramSchema } from "./question-diagrams";
 
 export type TeacherQuestionTestRow = {
   id: number | string;
