@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getTestQuestionCounts, getTestQuestions, startAttempt, submitAnswer } from "@/lib/points.functions";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK, type BankQuestion } from "@/lib/test-bank";
 import { maxStreak } from "@/lib/achievements";
+import { buildUnitTestPool } from "@/lib/test-question-pool";
 import { fmt, QuestionText, type TestQuestion } from "@/components/QuestionText";
 
 const QuestionDiagrams = lazy(() =>
