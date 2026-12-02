@@ -136,7 +136,6 @@ export interface FileRoutesByFullPath {
   '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
   '/top-students': typeof TopStudentsRoute
-  '/top-students': typeof TopStudentsRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -156,6 +155,7 @@ export interface FileRoutesByTo {
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
+  '/top-students': typeof TopStudentsRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -176,6 +176,7 @@ export interface FileRoutesById {
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
+  '/top-students': typeof TopStudentsRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -217,6 +218,7 @@ export interface FileRouteTypes {
     | '/teacher'
     | '/tips'
     | '/videos'
+    | '/top-students'
     | '/profile/$userId'
     | '/profile'
     | '/api/public/community-assistant'
@@ -236,6 +238,7 @@ export interface FileRouteTypes {
     | '/teacher'
     | '/tips'
     | '/videos'
+    | '/top-students'
     | '/profile/$userId'
     | '/profile/'
     | '/api/public/community-assistant'
