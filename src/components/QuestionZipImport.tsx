@@ -90,7 +90,7 @@ export function QuestionZipImport({ token }: { token: string }) {
     } finally { setBusy(false); }
   }
 
-  const unitCounts = [1, 2, 3].map((unit) => questions.filter((q) => q.unit === unit).length);
+  const unitCounts = [1, 2, 3, 4].map((unit) => questions.filter((q) => q.unit === unit).length);
   const levelCounts = ["easy", "medium", "hard"].map((level) => questions.filter((q) => q.level === level).length);
   const imageCount = questions.reduce((n, q) => n + q.diagrams.length, 0);
 
