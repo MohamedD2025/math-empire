@@ -36,10 +36,8 @@ const BANK_BY_LEVEL: Record<"easy" | "medium" | "hard", BankQuestion[]> = {
   hard: HARD_BANK,
 };
 /** Questions belong to a unit by their lesson number prefix (e.g. "2-3 ..." → unit 2). */
-const unitBank = (unit: number, l: "easy" | "medium" | "hard", extra: BankQuestion[] = []) => [
-  ...BANK_BY_LEVEL[l].filter((q) => q.lesson.startsWith(`${unit}-`)),
-  ...extra,
-];
+const unitBank = (unit: number, l: "easy" | "medium" | "hard", extra: BankQuestion[] = []) =>
+  buildUnitTestPool(unit, BANK_BY_LEVEL[l], extra);
 const TEST_SIZE = 10;
 
 type Level = "easy" | "medium" | "hard";
