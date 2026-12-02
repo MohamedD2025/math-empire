@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
+import { mapTeacherQuestionForTest } from "@/lib/test-question-pool";
 
 const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const;
 const POINTS = { easy: 3, medium: 4, hard: 7 } as const;
