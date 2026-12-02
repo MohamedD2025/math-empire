@@ -24,8 +24,8 @@ const moreTabs = [
   { to: "/leaderboard", label: "المتصدرين", icon: Trophy },
   { to: "/feedback", label: "ملاحظات", icon: Lightbulb },
   { to: "/teacher", label: "المدرس", icon: GraduationCap },
-  { to: "/about", label: "عن المنصة", icon: Info },
   { to: "/top-students", label: "ازاي تبقى من الأوائل", icon: Trophy },
+  { to: "/about", label: "عن المنصة", icon: Info },
 ] as const;
 
 const itemCls =
