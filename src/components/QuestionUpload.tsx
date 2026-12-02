@@ -252,6 +252,7 @@ export function QuestionUpload({ token }: { token: string }) {
       setMissingQuestionCount(0);
       setDuplicatesRemoved(0);
       qc.invalidateQueries({ queryKey: ["teacher_questions"] });
+      qc.invalidateQueries({ queryKey: ["teacher-test-question-counts"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر حفظ الأسئلة.");
     } finally {
