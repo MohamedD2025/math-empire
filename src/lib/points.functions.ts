@@ -54,20 +54,11 @@ export const getTestQuestions = createServerFn({ method: "GET" })
       .eq("level", data.level)
       .order("id", { ascending: true });
     if (error) throw new Error("تعذّر تحميل الأسئلة المضافة لهذه الوحدة والمستوى.");
-    return (rows ?? []).map((question) => {
-      const databaseId = Number(question.id);
-      if (!Number.isSafeInteger(databaseId) || databaseId === 0) {
-        throw new Error("يوجد سؤال مضاف بمعرّف غير صالح. راجع بنك أسئلة المدرس.");
-      }
-      return {
-        id: -Math.abs(databaseId),
-        lesson: question.lesson,
-        text: question.text,
-        options: question.options as string[],
-        answer: question.answer,
-        diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
-      };
-    });
+    return (rows ?? []).map((question) => mapTeacherQuestionForTest({
+      ...question,
+      options: question.options as string[],
+      diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+    }));
   });
 
 /** Registers a test attempt server-side; points can only be earned for questions in it. */
