@@ -114,7 +114,7 @@ export async function cropQuestionDiagrams(source: string, regions: DiagramRegio
     if (!ctx) throw new Error("تعذّر حفظ الشكل؛ لم يتم حفظ السؤال بدون رسمه.");
     ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
     // WebP keeps detailed diagrams smaller while preserving a readable image.
-    const webp = canvas.toDataURL("image/webp", 0.92);
-    return { image: webp.startsWith("data:image/webp,") ? canvas.toDataURL("image/png") : webp, alt: region.alt };
+    const compressedImage = canvas.toDataURL("image/webp", 0.92);
+    return { image: compressedImage, alt: region.alt };
   });
 }
