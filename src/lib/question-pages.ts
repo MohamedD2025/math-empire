@@ -85,21 +85,36 @@ function loadImage(source: string) {
   });
 }
 
+/** Adds a generous margin around a model-detected figure so labels and outer edges are not clipped. */
+export function expandDiagramRegion(region: DiagramRegion): DiagramRegion {
+  const marginX = Math.max(24, Math.ceil(region.width * 0.2));
+  const marginY = Math.max(24, Math.ceil(region.height * 0.2));
+  const left = Math.max(0, Math.floor(region.x - marginX));
+  const top = Math.max(0, Math.floor(region.y - marginY));
+  const right = Math.min(1000, Math.ceil(region.x + region.width + marginX));
+  const bottom = Math.min(1000, Math.ceil(region.y + region.height + marginY));
+  return { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top), alt: region.alt };
+}
+
 export async function cropQuestionDiagrams(source: string, regions: DiagramRegion[]): Promise<QuestionDiagram[]> {
   if (!regions.length) return [];
   const image = await loadImage(source);
   return regions.map((region) => {
-    // Small outer margin protects vertex labels, arrowheads and axis ticks.
-    const x = Math.max(0, Math.floor((region.x - 8) * image.width / 1000));
-    const y = Math.max(0, Math.floor((region.y - 8) * image.height / 1000));
-    const width = Math.min(image.width - x, Math.ceil((region.width + 16) * image.width / 1000));
-    const height = Math.min(image.height - y, Math.ceil((region.height + 16) * image.height / 1000));
+    const expanded = expandDiagramRegion(region);
+    const x = Math.max(0, Math.floor(expanded.x * image.width / 1000));
+    const y = Math.max(0, Math.floor(expanded.y * image.height / 1000));
+    const right = Math.min(image.width, Math.ceil((expanded.x + expanded.width) * image.width / 1000));
+    const bottom = Math.min(image.height, Math.ceil((expanded.y + expanded.height) * image.height / 1000));
+    const width = Math.max(1, right - x);
+    const height = Math.max(1, bottom - y);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("تعذّر حفظ الشكل؛ لم يتم حفظ السؤال بدون رسمه.");
     ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
-    return { image: canvas.toDataURL("image/png"), alt: region.alt };
+    // WebP keeps detailed diagrams smaller while preserving a readable image.
+    const webp = canvas.toDataURL("image/webp", 0.92);
+    return { image: webp.startsWith("data:image/webp,") ? canvas.toDataURL("image/png") : webp, alt: region.alt };
   });
 }
