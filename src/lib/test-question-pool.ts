@@ -22,7 +22,12 @@ export function mapTeacherQuestionForTest(question: TeacherQuestionTestRow): Ban
     text: question.text,
     options: question.options,
     answer: question.answer,
-    diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+    diagrams: Array.isArray(question.diagrams)
+      ? question.diagrams.flatMap((diagram) => {
+          const parsed = QuestionDiagramSchema.safeParse(diagram);
+          return parsed.success ? [parsed.data] : [];
+        })
+      : [],
   };
 }
 
