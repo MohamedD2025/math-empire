@@ -619,7 +619,8 @@ export function TestsView() {
     queryKey: ["teacher-test-question-counts", unit],
     queryFn: () => getQuestionCountsFn({ data: { unit: unit ?? 1 } }),
     enabled: unit !== null,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   const storeKey = userId ? `df_active_test_${userId}` : null;
 
