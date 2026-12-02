@@ -88,7 +88,7 @@ function parseQuestion(raw: string) {
     if (/[—–-]\s*الإجابة الصحيحة\s*$/.test(m[1]!)) answer = options.length;
     options.push(m[1]!.replace(/\s*[—–-]\s*الإجابة الصحيحة\s*$/, "").trim());
   }
-  if (![1, 2, 3].includes(unit) || !level || !lesson || !text || options.length !== 4 ||
+  if (![1, 2, 3, 4].includes(unit) || !level || !lesson || !text || options.length !== 4 ||
       new Set(options).size !== 4 || answer < 0) {
     throw new Error("تعذّر قراءة سؤال أو اختياراته من ملف ZIP.");
   }
