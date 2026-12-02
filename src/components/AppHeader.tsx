@@ -102,6 +102,7 @@ export function AppHeader() {
                   <Link to="/feedback" className={mItem}>إرسال ملاحظات</Link>
                   <Link to="/teacher" className={mItem}>المدرس</Link>
                   <Link to="/about" className={mItem}>عن المنصة</Link>
+                  <Link to="/top-students" className={mItem}>ازاي تبقى من الأوائل</Link>
                   <button onClick={() => { setMenuOpen(false); handleSignOut(); }} className={`${mItem} text-start`}>تسجيل الخروج</button>
                 </>
               ) : (
@@ -209,6 +210,12 @@ export function AppHeader() {
                 className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
               >
                 عن المنصة
+              </Link>
+              <Link
+                to="/top-students"
+                className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
+              >
+                ازاي تبقى من الأوائل
               </Link>
               <button
                 onClick={handleSignOut}

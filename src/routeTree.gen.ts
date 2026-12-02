@@ -23,6 +23,7 @@ import { Route as ModyRouteImport } from './routes/mody'
 import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as TipsRouteImport } from './routes/tips'
 import { Route as VideosRouteImport } from './routes/videos'
+import { Route as TopStudentsRouteImport } from './routes/top-students'
 import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as ApiPublicCommunityAssistantRouteImport } from './routes/api/public/community-assistant'
@@ -97,6 +98,11 @@ const VideosRoute = VideosRouteImport.update({
   path: '/videos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TopStudentsRoute = TopStudentsRouteImport.update({
+  id: '/top-students',
+  path: '/top-students',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileIndexRoute = ProfileIndexRouteImport.update({
   id: '/profile/',
   path: '/profile/',
@@ -129,6 +135,8 @@ export interface FileRoutesByFullPath {
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
   '/videos': typeof VideosRoute
+  '/top-students': typeof TopStudentsRoute
+  '/top-students': typeof TopStudentsRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -189,6 +197,7 @@ export interface FileRouteTypes {
     | '/teacher'
     | '/tips'
     | '/videos'
+    | '/top-students'
     | '/profile/$userId'
     | '/profile/'
     | '/api/public/community-assistant'
@@ -247,6 +256,7 @@ export interface RootRouteChildren {
   TeacherRoute: typeof TeacherRoute
   TipsRoute: typeof TipsRoute
   VideosRoute: typeof VideosRoute
+  TopStudentsRoute: typeof TopStudentsRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   ApiPublicCommunityAssistantRoute: typeof ApiPublicCommunityAssistantRoute
@@ -352,6 +362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VideosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/top-students': {
+      id: '/top-students'
+      path: '/top-students'
+      fullPath: '/top-students'
+      preLoaderRoute: typeof TopStudentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/': {
       id: '/profile/'
       path: '/profile'
@@ -391,6 +408,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeacherRoute: TeacherRoute,
   TipsRoute: TipsRoute,
   VideosRoute: VideosRoute,
+  TopStudentsRoute: TopStudentsRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   ApiPublicCommunityAssistantRoute: ApiPublicCommunityAssistantRoute,
