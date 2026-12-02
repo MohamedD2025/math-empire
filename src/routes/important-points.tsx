@@ -115,8 +115,15 @@ function ImportantPointsPage() {
       await saveContent({ data: { token, content: clean } });
       setContent(next);
       toast.success("تم حفظ التعديل ونشره لكل الطلاب");
-    } catch {
-      toast.error("تعذّر حفظ التعديل. تأكد من صلاحية إشراف المدرس.");
+    } catch (error) {
+      console.error("[ImportantPoints] Save failed:", error);
+      const message = error instanceof Error ? error.message : "";
+      if (/unauthorized|forbidden|401|403/i.test(message)) {
+        setToken(null);
+        toast.error("انتهت صلاحية إشراف المدرس. سجّل الدخول مرة أخرى.");
+      } else {
+        toast.error(message ? `تعذّر الحفظ: ${message}` : "تعذّر حفظ التعديل. حاول مرة أخرى.");
+      }
     } finally {
       setBusy(false);
     }
