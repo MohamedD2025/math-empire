@@ -7,7 +7,7 @@ export type TeacherQuestionTestRow = {
   text: string;
   options: string[];
   answer: number;
-  diagrams?: QuestionDiagram[] | null;
+  diagrams?: unknown;
 };
 
 /** Converts a persisted teacher question to the same ID and shape used by test attempts. */
