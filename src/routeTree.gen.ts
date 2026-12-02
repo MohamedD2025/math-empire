@@ -184,6 +184,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/leaderboard'
     | '/lessons'
+    | '/models'
     | '/mody'
     | '/teacher'
     | '/tips'
@@ -202,6 +203,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/leaderboard'
     | '/lessons'
+    | '/models'
     | '/mody'
     | '/teacher'
     | '/tips'
@@ -220,6 +222,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/leaderboard'
     | '/lessons'
+    | '/models'
     | '/mody'
     | '/teacher'
     | '/tips'
@@ -314,7 +317,14 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LessonsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mody': {
+    '/models': {
+    id: '/models'
+    path: '/models'
+    fullPath: '/models'
+    preLoaderRoute: typeof ModelsRouteImport
+    parentRoute: typeof rootRouteImport
+  }
+  '/mody': {
       id: '/mody'
       path: '/mody'
       fullPath: '/mody'
@@ -376,6 +386,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   LeaderboardRoute: LeaderboardRoute,
   LessonsRoute: LessonsRoute,
+  ModelsRoute: ModelsRoute,
   ModyRoute: ModyRoute,
   TeacherRoute: TeacherRoute,
   TipsRoute: TipsRoute,

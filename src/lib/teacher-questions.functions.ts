@@ -490,7 +490,7 @@ export const teacherListQuestions = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("teacher_questions")
-      .select("id, unit, level, lesson, text, diagrams")
+      .select("id, unit, level, lesson, text, options, diagrams")
       .order("id", { ascending: false });
     if (error) throw new Error(error.message);
     return rows ?? [];

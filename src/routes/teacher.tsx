@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { QuestionUpload } from "@/components/QuestionUpload";
+import { QuestionZipImport } from "@/components/QuestionZipImport";
 import { ManualQuestions } from "@/components/ManualQuestions";
 import { LessonManager } from "@/components/LessonManager";
 import { teacherLogin, teacherListStudents, teacherDeleteStudent, teacherDeleteAll } from "@/lib/teacher.functions";
@@ -173,6 +174,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
         </table>
       </div>
 
+      <QuestionZipImport token={token} />
       <QuestionUpload token={token} />
       <ManualQuestions token={token} />
       <LessonManager token={token} />
