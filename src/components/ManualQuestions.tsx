@@ -49,6 +49,7 @@ export function ManualQuestions({ token }: { token: string }) {
       toast.success(`تمت إضافة ${r.added} سؤال`);
       setItems([blank(lessons[0] ?? "")]);
       qc.invalidateQueries({ queryKey: ["teacher_questions"] });
+      qc.invalidateQueries({ queryKey: ["teacher-test-question-counts"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر حفظ الأسئلة.");
     } finally {
