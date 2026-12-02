@@ -8,7 +8,7 @@ import { parseQuestionZip, type ImportedZipQuestion } from "@/lib/question-zip-i
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
 import { UNIT_LESSONS } from "@/lib/unit-lessons";
 
-const UNITS = ["الوحدة الأولى", "الوحدة الثانية", "الوحدة الثالثة"];
+const UNITS = ["الوحدة الأولى", "الوحدة الثانية", "الوحدة الثالثة", "الوحدة الرابعة"];
 
 const normalize = (s: string) => s.normalize("NFKC").toLowerCase()
   .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
