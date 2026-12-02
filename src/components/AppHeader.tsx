@@ -93,6 +93,7 @@ export function AppHeader() {
                  <Link to="/community" className={mItem}>المجتمع</Link>
                   <Link to="/group-chat" className={mItem}>الدردشة الجماعية</Link>
                   <Link to="/videos" className={mItem}>الفيديوهات</Link>
+                  <Link to="/models" className={mItem}>النماذج الاسترشادية</Link>
                   <Link to="/mody" className={`${mItem} flex items-center gap-2`}><ModyIcon className="h-5 w-5" />MODY</Link>
                   <Link to="/profile" className={mItem}>بروفايلي</Link>
                   <Link to="/history" className={mItem}>السجل</Link>
@@ -152,6 +153,12 @@ export function AppHeader() {
                 className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
               >
                 الفيديوهات
+              </Link>
+              <Link
+                to="/models"
+                className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
+              >
+                النماذج الاسترشادية
               </Link>
               <Link
                 to="/mody"

@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   FileCheck, BookOpen, Users, MessagesSquare, Video, UserCircle,
-  History, Trophy, Lightbulb, GraduationCap, Info, LayoutGrid, X, Sparkles,
+  History, Trophy, Lightbulb, GraduationCap, Info, LayoutGrid, X, Sparkles, FileText,
 } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
 
@@ -16,6 +16,7 @@ const mainTabs = [
 const moreTabs = [
   { to: "/tips", label: "تريكات", icon: Sparkles },
   { to: "/videos", label: "الفيديوهات", icon: Video },
+  { to: "/models", label: "النماذج الاسترشادية", icon: FileText },
   { to: "/community", label: "المجتمع", icon: Users },
   { to: "/profile", label: "بروفايلي", icon: UserCircle },
   { to: "/history", label: "السجل", icon: History },

@@ -18,6 +18,7 @@ import { Route as GroupChatRouteImport } from './routes/group-chat'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LessonsRouteImport } from './routes/lessons'
+import { Route as ModelsRouteImport } from './routes/models'
 import { Route as ModyRouteImport } from './routes/mody'
 import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as TipsRouteImport } from './routes/tips'
@@ -71,6 +72,11 @@ const LessonsRoute = LessonsRouteImport.update({
   path: '/lessons',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ModelsRoute = ModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ModyRoute = ModyRouteImport.update({
   id: '/mody',
   path: '/mody',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/leaderboard': typeof LeaderboardRoute
   '/lessons': typeof LessonsRoute
+  '/models': typeof ModelsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/leaderboard': typeof LeaderboardRoute
   '/lessons': typeof LessonsRoute
+  '/models': typeof ModelsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/leaderboard': typeof LeaderboardRoute
   '/lessons': typeof LessonsRoute
+  '/models': typeof ModelsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
@@ -230,6 +239,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LessonsRoute: typeof LessonsRoute
+  ModelsRoute: typeof ModelsRoute
   ModyRoute: typeof ModyRoute
   TeacherRoute: typeof TeacherRoute
   TipsRoute: typeof TipsRoute
