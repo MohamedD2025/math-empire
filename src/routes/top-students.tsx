@@ -214,7 +214,7 @@ function TopStudentsPage() {
         setToken(null);
         toast.error("انتهت صلاحية إشراف المدرس. سجّل الدخول مرة أخرى.");
       } else {
-        toast.error(message ? \`تعذّر الحفظ: \${message}\` : "تعذّر حفظ التعديل. حاول مرة أخرى.");
+        toast.error(message ? `تعذّر الحفظ: ${message}` : "تعذّر حفظ التعديل. حاول مرة أخرى.");
       }
       return false;
     } finally {
