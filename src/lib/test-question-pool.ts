@@ -1,0 +1,35 @@
+import type { BankQuestion } from "./test-bank";
+import type { QuestionDiagram } from "./question-diagrams";
+
+export type TeacherQuestionTestRow = {
+  id: number | string;
+  lesson: string;
+  text: string;
+  options: string[];
+  answer: number;
+  diagrams?: QuestionDiagram[] | null;
+};
+
+/** Converts a persisted teacher question to the same ID and shape used by test attempts. */
+export function mapTeacherQuestionForTest(question: TeacherQuestionTestRow): BankQuestion {
+  const databaseId = Number(question.id);
+  if (!Number.isSafeInteger(databaseId) || databaseId === 0) {
+    throw new Error("يوجد سؤال مضاف بمعرّف غير صالح. راجع بنك أسئلة المدرس.");
+  }
+  return {
+    id: -Math.abs(databaseId),
+    lesson: question.lesson,
+    text: question.text,
+    options: question.options,
+    answer: question.answer,
+    diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+  };
+}
+
+/** Builds the exact unit pool used by the level picker and the test itself. */
+export function buildUnitTestPool(unit: number, builtIn: BankQuestion[], teacherQuestions: BankQuestion[] = []) {
+  return [
+    ...builtIn.filter((question) => question.lesson.startsWith(`${unit}-`)),
+    ...teacherQuestions,
+  ];
+}
