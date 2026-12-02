@@ -1,11 +1,11 @@
 import { lazy, Suspense, useRef, useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
-import { startAttempt, submitAnswer } from "@/lib/points.functions";
+import { getTestQuestionCounts, getTestQuestions, startAttempt, submitAnswer } from "@/lib/points.functions";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK, type BankQuestion } from "@/lib/test-bank";
 import { maxStreak } from "@/lib/achievements";
 import { fmt, QuestionText, type TestQuestion } from "@/components/QuestionText";
@@ -35,10 +35,9 @@ const BANK_BY_LEVEL: Record<"easy" | "medium" | "hard", BankQuestion[]> = {
   hard: HARD_BANK,
 };
 /** Questions belong to a unit by their lesson number prefix (e.g. "2-3 ..." → unit 2). */
-let EXTRA: (BankQuestion & { unit: number; level: string })[] = [];
-const unitBank = (unit: number, l: "easy" | "medium" | "hard") => [
+const unitBank = (unit: number, l: "easy" | "medium" | "hard", extra: BankQuestion[] = []) => [
   ...BANK_BY_LEVEL[l].filter((q) => q.lesson.startsWith(`${unit}-`)),
-  ...EXTRA.filter((q) => q.unit === unit && q.level === l),
+  ...extra,
 ];
 const TEST_SIZE = 10;
 
@@ -59,6 +58,9 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function buildTest(bank: BankQuestion[]): TestQuestion[] {
+  if (bank.length < TEST_SIZE) {
+    throw new Error(`لا يمكن بدء الاختبار: المتاح ${bank.length} أسئلة فقط، والمطلوب ${TEST_SIZE}.`);
+  }
   return shuffle(bank)
     .slice(0, TEST_SIZE)
     .map((q) => {
@@ -606,23 +608,20 @@ export function TestsView() {
   const pendingAwardsRef = useRef<Promise<void>[]>([]);
   const startAttemptFn = useServerFn(startAttempt);
   const submitAnswerFn = useServerFn(submitAnswer);
+  const getQuestionCountsFn = useServerFn(getTestQuestionCounts);
+  const getTestQuestionsFn = useServerFn(getTestQuestions);
   const [userId, setUserId] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
-  const [, setExtraTick] = useState(0);
-
-  useEffect(() => {
-    // Let the first screen paint before loading additional teacher-created questions.
-    const timer = window.setTimeout(() => {
-      void supabase
-        .from("teacher_questions")
-        .select("id, unit, level, lesson, text, options, answer, diagrams")
-        .then(({ data }) => {
-          EXTRA = (data ?? []) as typeof EXTRA;
-          setExtraTick((t) => t + 1);
-        });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const {
+    data: teacherQuestionCounts,
+    isLoading: questionCountsLoading,
+    error: questionCountsError,
+  } = useQuery({
+    queryKey: ["teacher-test-question-counts", unit],
+    queryFn: () => getQuestionCountsFn({ data: { unit: unit ?? 1 } }),
+    enabled: unit !== null,
+    staleTime: 30_000,
+  });
   const storeKey = userId ? `df_active_test_${userId}` : null;
 
   useEffect(() => {
@@ -638,7 +637,10 @@ export function TestsView() {
               s &&
               s.level &&
               Array.isArray(s.questions) &&
-              s.questions.length &&
+              s.questions.length === TEST_SIZE &&
+              Number.isInteger(s.index ?? 0) &&
+              (s.index ?? 0) >= 0 &&
+              (s.index ?? 0) < TEST_SIZE &&
               typeof s.attemptId === "string"
             ) {
               setUnit(s.unit ?? 1);
@@ -687,12 +689,22 @@ export function TestsView() {
   }
 
   async function start(l: Level) {
-    if (starting) return;
+    if (starting || unit === null || questionCountsLoading || questionCountsError) return;
     setStarting(true);
-    const qs = buildTest(unitBank(unit ?? 1, l));
     try {
-      // Do not show the first question until the server has created the attempt.
-      // Otherwise a fast answer can be submitted before attemptId exists and earn no points.
+      // Read only this unit/level from the trusted server, including its saved diagrams.
+      const teacherQuestions = await getTestQuestionsFn({ data: { unit, level: l } });
+      const pool = unitBank(unit, l, teacherQuestions);
+      if (pool.length < TEST_SIZE) {
+        toast.error(`المتاح ${pool.length} أسئلة فقط في هذا المستوى. لازم يتوفر 10 أسئلة قبل بدء الاختبار.`);
+        return;
+      }
+      const qs = buildTest(pool);
+      if (qs.length !== TEST_SIZE) {
+        throw new Error("تعذّر تجهيز 10 أسئلة كاملة. حاول مرة أخرى.");
+      }
+
+      // Do not show the first question until the server has created the exact 10-question attempt.
       const r = await startAttemptFn({ data: { level: l, questionIds: qs.map((q) => q.id) } });
       pendingAwardsRef.current = [];
       setBadJoke(null);
@@ -704,8 +716,9 @@ export function TestsView() {
       setChoice(null);
       setSubmitted(false);
       setQuestions(qs);
-    } catch {
-      toast.error("تعذّر بدء الاختبار. حاول مرة أخرى.");
+    } catch (error) {
+      console.error("[TestsView] Could not start 10-question test:", error);
+      toast.error(error instanceof Error ? error.message : "تعذّر بدء الاختبار. حاول مرة أخرى.");
     } finally {
       setStarting(false);
     }
@@ -838,29 +851,44 @@ export function TestsView() {
             تغيير الوحدة
           </button>
         </div>
+        {questionCountsLoading && (
+          <p className="mb-3 text-sm text-muted-foreground">جاري تحميل أعداد الأسئلة المضافة...</p>
+        )}
+        {questionCountsError && (
+          <p role="alert" className="mb-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            تعذّر تحميل بنك أسئلة المدرس. حدّث الصفحة وحاول مرة أخرى؛ لن يبدأ اختبار بعدد غير مكتمل.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
-          {LEVELS.map((l) =>
-            unitBank(unit, l.id).length === 0 ? (
-              <div key={l.id} className="panel p-6 text-start opacity-50">
-                <p className="text-xl font-semibold text-primary">{l.label}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
-                <p className="mt-3 text-xs text-muted-foreground">لا توجد أسئلة متاحة بعد</p>
-              </div>
-            ) : (
+          {LEVELS.map((l) => {
+            const available = unitBank(unit, l.id).length + (teacherQuestionCounts?.[l.id] ?? 0);
+            const enoughQuestions = available >= TEST_SIZE;
+            const cardDisabled = starting || questionCountsLoading || !!questionCountsError;
+            return enoughQuestions ? (
               <button
                 key={l.id}
-                disabled={starting}
+                disabled={cardDisabled}
                 onClick={() => void start(l.id)}
                 className="panel p-6 text-start transition-colors hover:border-primary disabled:opacity-50"
               >
                 <p className="text-xl font-semibold text-primary">{l.label}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  {`${TEST_SIZE} أسئلة اختيار من متعدد`}
+                  {questionCountsLoading ? "جاري تحميل الأسئلة..." : `سيتم اختيار 10 أسئلة من أصل ${available}`}
                 </p>
               </button>
-            ),
-          )}
+            ) : (
+              <div key={l.id} className="panel p-6 text-start opacity-70">
+                <p className="text-xl font-semibold text-primary">{l.label}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{l.title}</p>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {available === 0
+                    ? "لا توجد أسئلة متاحة بعد"
+                    : `متاح ${available} فقط — يلزم 10 أسئلة لبدء الاختبار`}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
     );

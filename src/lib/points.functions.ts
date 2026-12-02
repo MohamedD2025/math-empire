@@ -7,23 +7,85 @@ const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const
 const POINTS = { easy: 3, medium: 4, hard: 7 } as const;
 async function bankFor(level: keyof typeof BANKS) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("teacher_questions")
     .select("id, lesson, text, options, answer")
     .eq("level", level);
-  return [...BANKS[level], ...((data ?? []) as (typeof BANKS)[typeof level][number][])];
+  if (error) throw new Error("تعذّر تحميل أسئلة المدرس للتحقق من الاختبار.");
+  // Built-in questions use positive IDs; teacher-created questions use a separate negative ID space.
+  const teacherQuestions = (data ?? []).map((question) => ({
+    ...question,
+    id: -Math.abs(Number(question.id)),
+  })) as (typeof BANKS)[typeof level][number][];
+  return [...BANKS[level], ...teacherQuestions];
 }
 const Level = z.enum(["easy", "medium", "hard"]);
+const Unit = z.number().int().min(1).max(4);
+
+export const getTestQuestionCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ unit: Unit }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    async function countFor(level: keyof typeof BANKS) {
+      const { count, error } = await supabaseAdmin
+        .from("teacher_questions")
+        .select("id", { count: "exact", head: true })
+        .eq("unit", data.unit)
+        .eq("level", level);
+      if (error) throw new Error("تعذّر تحميل أعداد الأسئلة المضافة.");
+      return count ?? 0;
+    }
+    const [easy, medium, hard] = await Promise.all([
+      countFor("easy"),
+      countFor("medium"),
+      countFor("hard"),
+    ]);
+    return { easy, medium, hard };
+  });
+
+export const getTestQuestions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ unit: Unit, level: Level }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("teacher_questions")
+      .select("id, lesson, text, options, answer, diagrams")
+      .eq("unit", data.unit)
+      .eq("level", data.level)
+      .order("id", { ascending: true });
+    if (error) throw new Error("تعذّر تحميل الأسئلة المضافة لهذه الوحدة والمستوى.");
+    return (rows ?? []).map((question) => {
+      const databaseId = Number(question.id);
+      if (!Number.isSafeInteger(databaseId) || databaseId === 0) {
+        throw new Error("يوجد سؤال مضاف بمعرّف غير صالح. راجع بنك أسئلة المدرس.");
+      }
+      return {
+        id: -Math.abs(databaseId),
+        lesson: question.lesson,
+        text: question.text,
+        options: question.options as string[],
+        answer: question.answer,
+        diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+      };
+    });
+  });
 
 /** Registers a test attempt server-side; points can only be earned for questions in it. */
 export const startAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ level: Level, questionIds: z.array(z.number().int()).min(1).max(10) }).parse(d),
+    z.object({ level: Level, questionIds: z.array(z.number().int()).length(10) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const bank = await bankFor(data.level);
-    const ids = [...new Set(data.questionIds)].filter((id) => bank.some((q) => q.id === id));
+    const uniqueIds = new Set(data.questionIds);
+    const availableIds = new Set(bank.map((question) => question.id));
+    if (uniqueIds.size !== 10 || data.questionIds.some((id) => !availableIds.has(id))) {
+      throw new Error("لا يمكن بدء الاختبار إلا بـ10 أسئلة مختلفة ومتاحة.");
+    }
+    const ids = [...data.questionIds];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin
       .from("test_attempts")
