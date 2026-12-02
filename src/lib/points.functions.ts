@@ -14,10 +14,7 @@ async function bankFor(level: keyof typeof BANKS) {
     .eq("level", level);
   if (error) throw new Error("تعذّر تحميل أسئلة المدرس للتحقق من الاختبار.");
   // Built-in questions use positive IDs; teacher-created questions use a separate negative ID space.
-  const teacherQuestions = (data ?? []).map((question) => ({
-    ...question,
-    id: -Math.abs(Number(question.id)),
-  })) as (typeof BANKS)[typeof level][number][];
+  const teacherQuestions = (data ?? []).map((question) => mapTeacherQuestionForTest(question));
   return [...BANKS[level], ...teacherQuestions];
 }
 const Level = z.enum(["easy", "medium", "hard"]);
