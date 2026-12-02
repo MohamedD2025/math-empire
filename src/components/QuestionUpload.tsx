@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -73,6 +73,8 @@ export function QuestionUpload({ token }: { token: string }) {
   const listFn = useServerFn(teacherListQuestions);
   const delFn = useServerFn(teacherDeleteQuestion);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const dragDepthRef = useRef(0);
+  const [dragActive, setDragActive] = useState(false);
   const [unit, setUnit] = useState(1);
   const [level, setLevel] = useState<Level>("easy");
   const [file, setFile] = useState<File | null>(null);
@@ -83,6 +85,46 @@ export function QuestionUpload({ token }: { token: string }) {
   const [missingQuestionCount, setMissingQuestionCount] = useState(0);
   const [duplicatesRemoved, setDuplicatesRemoved] = useState(0);
   const { data: saved } = useQuery({ queryKey: ["teacher_questions"], queryFn: () => listFn({ data: { token } }), retry: false });
+
+  // Both picker and drop target feed the same selected-file state and existing extraction flow.
+  function selectFile(nextFile: File | null) {
+    setFile(nextFile);
+    setFound(null);
+    setDetectedQuestionCount(0);
+    setMissingQuestionCount(0);
+    setDuplicatesRemoved(0);
+  }
+
+  function handleDragEnter(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.dataTransfer.types.includes("Files")) return;
+    dragDepthRef.current += 1;
+    setDragActive(true);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer.types.includes("Files")) event.dataTransfer.dropEffect = "copy";
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDragActive(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setDragActive(false);
+    const droppedFile = event.dataTransfer.files?.[0];
+    if (droppedFile) selectFile(droppedFile);
+    else toast.error("اسحب صورة أو ملف PDF إلى هنا.");
+  }
 
   async function extract() {
     if (!file) return;
@@ -243,22 +285,34 @@ export function QuestionUpload({ token }: { token: string }) {
       </div>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden"
         onChange={(e) => {
-          setFile(e.target.files?.[0] ?? null);
-          setFound(null);
-          setDetectedQuestionCount(0);
-          setMissingQuestionCount(0);
-          setDuplicatesRemoved(0);
+          selectFile(e.target.files?.[0] ?? null);
           e.target.value = "";
         }} />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}
-          className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
-          <FileUp className="h-4 w-4" /> اختيار صورة أو ملف
-        </button>
-        {file && <span className="min-w-0 truncate text-sm text-muted-foreground"><bdi>{file.name}</bdi></span>}
-        <button type="button" onClick={extract} disabled={!file || busy} className={`${btn} flex items-center gap-2`}>
-          {busy && !found ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {busy && !found && pageNumber ? `استخراج الصفحة ${pageNumber}…` : "استخراج الأسئلة"}
-        </button>
+      <div
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`mt-3 rounded-xl border-2 border-dashed p-4 transition-colors ${dragActive ? "border-primary bg-primary/10" : "border-border bg-muted/20"}`}
+        aria-label="منطقة سحب وإفلات ملفات الأسئلة"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <FileUp className="h-5 w-5 text-primary" />
+          <span className="text-sm font-medium">
+            {dragActive ? "أفلت الملف هنا" : "اسحب صورة الأسئلة أو ملف PDF وأفلته هنا"}
+          </span>
+          <span className="text-xs text-muted-foreground">JPG / PNG / WEBP / PDF — حتى 10 ميجابايت</span>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}
+            className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
+            <FileUp className="h-4 w-4" /> اختيار صورة أو ملف
+          </button>
+          {file && <span className="min-w-0 truncate text-sm text-muted-foreground"><bdi>{file.name}</bdi></span>}
+          <button type="button" onClick={extract} disabled={!file || busy} className={`${btn} flex items-center gap-2`}>
+            {busy && !found ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {busy && !found && pageNumber ? `استخراج الصفحة ${pageNumber}…` : "استخراج الأسئلة"}
+          </button>
+        </div>
       </div>
 
       {found !== null && missingQuestionCount > 0 && (
