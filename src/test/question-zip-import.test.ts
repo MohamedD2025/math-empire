@@ -58,6 +58,30 @@ function zipStored(files: Array<{ name: string; text: string }>) {
 }
 
 describe("classified question ZIP importer", () => {
+  it("accepts classified questions from unit four", async () => {
+    const question = [
+      "الوحدة: 4",
+      "المستوى: medium",
+      "الدرس: 4-1 مقاييس التشتت",
+      "نص السؤال: ما المدى؟",
+      "الاختيارات:",
+      "أ. 2",
+      "ب. 3 — الإجابة الصحيحة",
+      "ج. 4",
+      "د. 5",
+      "الصور:",
+      "diagram.png — رسم بياني",
+    ].join("\n");
+    const zip = zipStored([
+      { name: "questions/q1/question.txt", text: question },
+      { name: "questions/q1/diagram.png", text: "png-bytes" },
+    ]);
+    const parsed = await parseQuestionZip(zip);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]?.unit).toBe(4);
+    expect(parsed[0]?.diagrams).toHaveLength(1);
+  });
+
   it("preserves lesson, difficulty, answer, choices, and image", async () => {
     const question = [
       "الوحدة: 1",
