@@ -83,6 +83,7 @@ export function QuestionZipImport({ token }: { token: string }) {
       toast.success(`تمت إضافة ${added} سؤالًا وصورهم${skipped ? `، وتخطّي ${skipped} مكرر` : ""}`);
       setQuestions([]); setFileName("");
       qc.invalidateQueries({ queryKey: ["teacher_questions"] });
+      qc.invalidateQueries({ queryKey: ["teacher-test-question-counts"] });
     } catch (e) {
       toast.error(`تم حفظ ${added} سؤالًا حتى الآن. أعد الاستيراد لاستكمال الباقي دون تكرار.`);
       console.error("ZIP question import failed", e);
