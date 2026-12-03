@@ -2,23 +2,40 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
-import { mapTeacherQuestionForTest } from "@/lib/test-question-pool";
+import { mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
 
 const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const;
 const POINTS = { easy: 3, medium: 4, hard: 7 } as const;
-async function bankFor(level: keyof typeof BANKS) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("teacher_questions")
-    .select("id, lesson, text, options, answer")
-    .eq("level", level);
-  if (error) throw new Error("تعذّر تحميل أسئلة المدرس للتحقق من الاختبار.");
-  // Built-in questions use positive IDs; teacher-created questions use a separate negative ID space.
-  const teacherQuestions = (data ?? []).map((question) =>
-    mapTeacherQuestionForTest({ ...question, options: question.options as string[] }),
-  );
-  return [...BANKS[level], ...teacherQuestions];
+/**
+ * Resolve only the ids in an active attempt. Built-in questions are already in
+ * memory; teacher questions are fetched by their exact database ids, never by
+ * loading every question for the difficulty on each submitted answer.
+ */
+async function questionsForIds(level: keyof typeof BANKS, ids: number[]) {
+  const builtInQuestions = BANKS[level].filter((question) => ids.includes(question.id));
+  const teacherIds = [...new Set(ids.filter((id) => id < 0).map((id) => Math.abs(id)))];
+  let teacherQuestions: ReturnType<typeof mapTeacherQuestionForTest>[] = [];
+
+  if (teacherIds.length > 0) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("teacher_questions")
+      .select("id, lesson, text, options, answer, diagrams")
+      .eq("level", level)
+      .in("id", teacherIds);
+    if (error) throw new Error("تعذّر تحميل أسئلة المدرس للتحقق من الاختبار.");
+    teacherQuestions = (data ?? []).map((question) =>
+      mapTeacherQuestionForTest({
+        ...question,
+        options: question.options as string[],
+        diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+      }),
+    );
+  }
+
+  return selectAttemptQuestions(ids, builtInQuestions, teacherQuestions);
 }
+
 const Level = z.enum(["easy", "medium", "hard"]);
 const Unit = z.number().int().min(1).max(4);
 
@@ -70,10 +87,12 @@ export const startAttempt = createServerFn({ method: "POST" })
     z.object({ level: Level, questionIds: z.array(z.number().int()).length(10) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const bank = await bankFor(data.level);
     const uniqueIds = new Set(data.questionIds);
-    const availableIds = new Set(bank.map((question) => question.id));
-    if (uniqueIds.size !== 10 || data.questionIds.some((id) => !availableIds.has(id))) {
+    if (uniqueIds.size !== 10) {
+      throw new Error("لا يمكن بدء الاختبار إلا بـ10 أسئلة مختلفة ومتاحة.");
+    }
+    const resolvedQuestions = await questionsForIds(data.level, data.questionIds);
+    if (resolvedQuestions.length !== 10) {
       throw new Error("لا يمكن بدء الاختبار إلا بـ10 أسئلة مختلفة ومتاحة.");
     }
     const ids = [...data.questionIds];
@@ -124,7 +143,7 @@ export const submitAnswer = createServerFn({ method: "POST" })
       },
       { onConflict: "attempt_id,question_id", ignoreDuplicates: true },
     );
-    const q = (await bankFor(level)).find((b) => b.id === data.questionId);
+    const q = (await questionsForIds(level, [data.questionId]))[0];
     if (!q || q.options[q.answer] !== data.selected)
       return { correct: false, awarded: 0, total: null as number | null };
     const claims = context.claims as { email?: string; user_metadata?: { username?: string } };

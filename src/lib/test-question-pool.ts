@@ -38,3 +38,17 @@ export function buildUnitTestPool(unit: number, builtIn: BankQuestion[], teacher
     ...teacherQuestions,
   ];
 }
+
+
+/** Returns only the requested questions, preserving the attempt's order. */
+export function selectAttemptQuestions(
+  ids: number[],
+  builtInQuestions: BankQuestion[],
+  teacherQuestions: BankQuestion[],
+): BankQuestion[] {
+  const byId = new Map([...builtInQuestions, ...teacherQuestions].map((question) => [question.id, question]));
+  return ids.flatMap((id) => {
+    const question = byId.get(id);
+    return question ? [question] : [];
+  });
+}

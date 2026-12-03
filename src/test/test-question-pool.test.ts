@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUnitTestPool, mapTeacherQuestionForTest } from "@/lib/test-question-pool";
+import { buildUnitTestPool, mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
 
 describe("teacher questions in test pools", () => {
   it("keeps the saved diagram when mapping a database question for a test", () => {
@@ -34,5 +34,27 @@ describe("teacher questions in test pools", () => {
     const pool = buildUnitTestPool(3, builtIn, [imported]);
     expect(pool.map((item) => item.id)).toEqual([2, -81]);
     expect(pool[1]?.diagrams?.[0]?.alt).toBe("شكل هندسي");
+  });
+});
+
+
+describe("requested test questions", () => {
+  const builtIn = [
+    { id: 1, lesson: "1-1", text: "Built-in one", options: ["A", "B"], answer: 0 },
+    { id: 2, lesson: "1-2", text: "Built-in two", options: ["A", "B"], answer: 1 },
+  ];
+  const teacher = [
+    { id: -81, lesson: "1-1", text: "Teacher one", options: ["A", "B"], answer: 1 },
+    { id: -82, lesson: "1-2", text: "Teacher two", options: ["A", "B"], answer: 0 },
+  ];
+
+  it("returns only the requested questions in the exact attempt order", () => {
+    const selected = selectAttemptQuestions([-82, 2, -81], builtIn, teacher);
+    expect(selected.map((question) => question.id)).toEqual([-82, 2, -81]);
+  });
+
+  it("omits unavailable ids so the server can reject an incomplete attempt", () => {
+    const selected = selectAttemptQuestions([1, -999], builtIn, teacher);
+    expect(selected.map((question) => question.id)).toEqual([1]);
   });
 });
