@@ -103,86 +103,153 @@ function useUploadState() {
   );
 }
 
-type CurriculumCategory = "الجبر" | "الهندسة" | "الإحصاء" | "مراجعة";
+type CurriculumCategory = "الجبر" | "الهندسة" | "حساب المثلثات" | "الإحصاء";
 
 type CurriculumVideo = {
   id: string;
   title: string;
   category: CurriculumCategory;
-  teacher: string;
+  unit: string;
+  lesson: string;
   description: string;
 };
 
 const CURRICULUM_VIDEOS: CurriculumVideo[] = [
   {
-    id: "UaJ2ICDliAc",
-    title: "قوى القوى — الدرس الأول جبر",
+    id: "6_CU-QecWtM",
+    title: "قوى القوى",
     category: "الجبر",
-    teacher: "أ. محمود رجب",
-    description: "شرح قوانين الأسس وتطبيقات وتمارين على الدرس الأول.",
+    unit: "الوحدة الأولى",
+    lesson: "الدرس الأول",
+    description: "شرح قوى القوى وأفكار الدرس الأساسية للصف الثالث الإعدادي 2027.",
   },
   {
-    id: "DiDHsPupKNs",
-    title: "المعادلات الأسية — الدرس الثاني",
+    id: "9DjsUJutmLA",
+    title: "المعادلات الأسية",
     category: "الجبر",
-    teacher: "عمرو سامي",
-    description: "حل المعادلات الأسية بالقواعد الأساسية مع تدريبات متدرجة.",
+    unit: "الوحدة الأولى",
+    lesson: "الدرس الثاني",
+    description: "شرح طرق حل المعادلات الأسية باستخدام خواص الأسس.",
   },
   {
-    id: "pWE4MU1TlD0",
+    id: "7yRlJg0Jwu8",
     title: "الدالة التربيعية",
     category: "الجبر",
-    teacher: "يوسف أحمد",
-    description: "شرح مفهوم الدالة التربيعية وأهم الأفكار والأمثلة.",
+    unit: "الوحدة الثانية",
+    lesson: "الدرس الأول",
+    description: "شرح الدالة التربيعية ورسم منحناها ورأس الدالة.",
   },
   {
-    id: "K4T1EKUjCSw",
+    id: "QHEDHEbjfVc",
     title: "مجموعة الأصفار الحقيقية لدوال كثيرات الحدود",
     category: "الجبر",
-    teacher: "مستر محمد رضا",
-    description: "شرح أصفار الدوال الخطية والتربيعية والتكعيبية مع حل تمارين.",
+    unit: "الوحدة الثانية",
+    lesson: "الدرس الثاني",
+    description: "شرح مجموعة الأصفار الحقيقية لدوال كثيرات الحدود.",
   },
   {
-    id: "MKPfv9SMEmk",
-    title: "ميل المستقيم والتوازي والتعامد",
+    id: "Sw2GBq0ehXY",
+    title: "دوال الكسور الجبرية النسبية",
+    category: "الجبر",
+    unit: "الوحدة الثانية",
+    lesson: "الدرس الثالث",
+    description: "شرح دوال الكسور الجبرية النسبية وأهم أفكارها.",
+  },
+  {
+    id: "eSrhrgOgtQI",
+    title: "المجال المشترك وتساوي دوال الكسور الجبرية النسبية",
+    category: "الجبر",
+    unit: "الوحدة الثانية",
+    lesson: "الدرس الرابع",
+    description: "شرح المجال المشترك وتساوي دوال الكسور الجبرية النسبية.",
+  },
+  {
+    id: "tXNEviU8O6k",
+    title: "العمليات على الكسور الجبرية النسبية: الجمع والطرح",
+    category: "الجبر",
+    unit: "الوحدة الثانية",
+    lesson: "الدرس الخامس",
+    description: "شرح جمع وطرح الكسور الجبرية النسبية.",
+  },
+  {
+    id: "-TRvbv701sg",
+    title: "العمليات على الكسور الجبرية النسبية: الضرب والقسمة",
+    category: "الجبر",
+    unit: "الوحدة الثانية",
+    lesson: "الدرس السادس",
+    description: "شرح ضرب وقسمة الكسور الجبرية النسبية.",
+  },
+  {
+    id: "3p5pzPheGSw",
+    title: "تشابه المضلعات",
     category: "الهندسة",
-    teacher: "مستر محمد هاني",
-    description: "حساب الميل من نقطتين ومن زاوية، والعلاقات بين ميول المستقيمات.",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس الأول",
+    description: "شروط تشابه المضلعات وتحديد الأضلاع والزوايا المتناظرة.",
   },
   {
-    id: "3Uo9ZqIjl2E",
+    id: "P_2MwwGGi3M",
+    title: "تشابه المثلثات: الحالة الأولى",
+    category: "الهندسة",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس الثاني — الجزء الأول",
+    description: "شرح الحالة الأولى من تشابه المثلثات.",
+  },
+  {
+    id: "wYqZ4HGdmMU",
+    title: "تشابه المثلثات: الحالة الثانية",
+    category: "الهندسة",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس الثاني — الجزء الثاني",
+    description: "استكمال شرح تشابه المثلثات والحالة الثانية.",
+  },
+  {
+    id: "JoY2Qi9Owk0",
+    title: "النسب المثلثية للزاوية الحادة",
+    category: "حساب المثلثات",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس الرابع",
+    description: "شرح النسب المثلثية الأساسية للزاوية الحادة.",
+  },
+  {
+    id: "y1rFGe4RirA",
+    title: "النسب المثلثية لبعض الزوايا الخاصة",
+    category: "حساب المثلثات",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس الخامس",
+    description: "شرح النسب المثلثية للزوايا الخاصة والتطبيق عليها.",
+  },
+  {
+    id: "q_OT_EEACc8",
+    title: "العلاقة بين ميلي المستقيمين المتوازيين والمتعامدين",
+    category: "الهندسة",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس السادس",
+    description: "العلاقة بين ميول المستقيمات المتوازية والمتعامدة مع أمثلة.",
+  },
+  {
+    id: "SgNbOqVZdFA",
     title: "معادلة الخط المستقيم",
     category: "الهندسة",
-    teacher: "مستر مازن عبدالموجود",
-    description: "شرح القوانين وطرق إيجاد معادلة المستقيم مع أمثلة وتدريبات.",
+    unit: "الوحدة الثالثة",
+    lesson: "الدرس السابع",
+    description: "صور معادلة المستقيم وكيفية إيجادها من الميل أو من نقطتين.",
   },
   {
-    id: "BxC06oVQMGw",
-    title: "مقاييس التشتت — إحصاء",
+    id: "rp0si6Q2Ba0",
+    title: "شرح الوحدة الرابعة إحصاء بالكامل",
     category: "الإحصاء",
-    teacher: "م. محمد خالد البقري",
-    description: "شرح مقاييس التشتت وأهم الأفكار والتدريبات.",
-  },
-  {
-    id: "F_GlWwIkpZc",
-    title: "مراجعة منهج الجبر بالكامل",
-    category: "مراجعة",
-    teacher: "مستر مصطفى الجون",
-    description: "مراجعة شاملة للقوانين والأفكار والمسائل المهمة في الجبر.",
-  },
-  {
-    id: "5Y1nGWv97HQ",
-    title: "حل النموذج الاسترشادي الأول",
-    category: "مراجعة",
-    teacher: "م. محمد خالد البقري",
-    description: "حل نموذج استرشادي شامل وتدريب على أفكار الجبر والهندسة.",
+    unit: "الوحدة الرابعة",
+    lesson: "شرح الوحدة كاملة",
+    description: "شرح كامل لوحدة الإحصاء للصف الثالث الإعدادي الترم الأول 2027.",
   },
 ];
+
 
 function CurriculumVideoLibrary() {
   const [category, setCategory] = useState<"الكل" | CurriculumCategory>("الكل");
   const [activeId, setActiveId] = useState(CURRICULUM_VIDEOS[0]!.id);
-  const categories: ("الكل" | CurriculumCategory)[] = ["الكل", "الجبر", "الهندسة", "الإحصاء", "مراجعة"];
+  const categories: ("الكل" | CurriculumCategory)[] = ["الكل", "الجبر", "الهندسة", "حساب المثلثات", "الإحصاء"];
   const filtered = category === "الكل"
     ? CURRICULUM_VIDEOS
     : CURRICULUM_VIDEOS.filter((video) => video.category === category);
@@ -192,8 +259,8 @@ function CurriculumVideoLibrary() {
     <section className="panel mt-5 overflow-hidden">
       <div className="space-y-3 border-b border-border p-4">
         <div>
-          <h2 className="text-lg font-semibold">شرح منهج الرياضيات — تالتة إعدادي</h2>
-          <p className="mt-1 text-xs text-muted-foreground">فيديوهات مختارة للترم الأول 2026/2027 · الجبر والهندسة والإحصاء والمراجعات</p>
+          <h2 className="text-lg font-semibold">شرح منهج الرياضيات — مستر محمد إبراهيم</h2>
+          <p className="mt-1 text-xs text-muted-foreground">منهج الصف الثالث الإعدادي 2026/2027 · الترم الأول · من قناة مستر محمد إبراهيم الرسمية</p>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1" aria-label="تصنيف فيديوهات المنهج">
           {categories.map((item) => (
@@ -231,7 +298,7 @@ function CurriculumVideoLibrary() {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">{activeVideo.category}</span>
-              <span>{activeVideo.teacher}</span>
+              <span>{activeVideo.unit} · {activeVideo.lesson}</span>
             </div>
             <h3 className="font-semibold">{activeVideo.title}</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">{activeVideo.description}</p>
@@ -264,14 +331,14 @@ function CurriculumVideoLibrary() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium leading-relaxed">{video.title}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{video.category} · {video.teacher}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{video.unit} · {video.lesson}</span>
               </span>
             </button>
           ))}
         </div>
       </div>
       <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
-        الفيديوهات من قنوات يوتيوب التعليمية، وتشغيلها يتم من داخل الموقع. لو فيديو لم يعمل داخل المعاينة، استخدم رابط «فتح الفيديو على يوتيوب».
+        كل الشروحات في القائمة من قناة مستر محمد إبراهيم. لم أجد فيديو منشورًا مستقلًا للدرس الثالث من الوحدة الثالثة حتى تاريخ 3 ديسمبر 2026. تشغيل الفيديو يتم داخل الموقع، ويمكن فتحه على يوتيوب عند الحاجة.
       </p>
     </section>
   );
