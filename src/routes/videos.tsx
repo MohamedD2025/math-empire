@@ -103,6 +103,180 @@ function useUploadState() {
   );
 }
 
+type CurriculumCategory = "الجبر" | "الهندسة" | "الإحصاء" | "مراجعة";
+
+type CurriculumVideo = {
+  id: string;
+  title: string;
+  category: CurriculumCategory;
+  teacher: string;
+  description: string;
+};
+
+const CURRICULUM_VIDEOS: CurriculumVideo[] = [
+  {
+    id: "UaJ2ICDliAc",
+    title: "قوى القوى — الدرس الأول جبر",
+    category: "الجبر",
+    teacher: "أ. محمود رجب",
+    description: "شرح قوانين الأسس وتطبيقات وتمارين على الدرس الأول.",
+  },
+  {
+    id: "DiDHsPupKNs",
+    title: "المعادلات الأسية — الدرس الثاني",
+    category: "الجبر",
+    teacher: "عمرو سامي",
+    description: "حل المعادلات الأسية بالقواعد الأساسية مع تدريبات متدرجة.",
+  },
+  {
+    id: "pWE4MU1TlD0",
+    title: "الدالة التربيعية",
+    category: "الجبر",
+    teacher: "يوسف أحمد",
+    description: "شرح مفهوم الدالة التربيعية وأهم الأفكار والأمثلة.",
+  },
+  {
+    id: "K4T1EKUjCSw",
+    title: "مجموعة الأصفار الحقيقية لدوال كثيرات الحدود",
+    category: "الجبر",
+    teacher: "مستر محمد رضا",
+    description: "شرح أصفار الدوال الخطية والتربيعية والتكعيبية مع حل تمارين.",
+  },
+  {
+    id: "MKPfv9SMEmk",
+    title: "ميل المستقيم والتوازي والتعامد",
+    category: "الهندسة",
+    teacher: "مستر محمد هاني",
+    description: "حساب الميل من نقطتين ومن زاوية، والعلاقات بين ميول المستقيمات.",
+  },
+  {
+    id: "3Uo9ZqIjl2E",
+    title: "معادلة الخط المستقيم",
+    category: "الهندسة",
+    teacher: "مستر مازن عبدالموجود",
+    description: "شرح القوانين وطرق إيجاد معادلة المستقيم مع أمثلة وتدريبات.",
+  },
+  {
+    id: "BxC06oVQMGw",
+    title: "مقاييس التشتت — إحصاء",
+    category: "الإحصاء",
+    teacher: "م. محمد خالد البقري",
+    description: "شرح مقاييس التشتت وأهم الأفكار والتدريبات.",
+  },
+  {
+    id: "F_GlWwIkpZc",
+    title: "مراجعة منهج الجبر بالكامل",
+    category: "مراجعة",
+    teacher: "مستر مصطفى الجون",
+    description: "مراجعة شاملة للقوانين والأفكار والمسائل المهمة في الجبر.",
+  },
+  {
+    id: "5Y1nGWv97HQ",
+    title: "حل النموذج الاسترشادي الأول",
+    category: "مراجعة",
+    teacher: "م. محمد خالد البقري",
+    description: "حل نموذج استرشادي شامل وتدريب على أفكار الجبر والهندسة.",
+  },
+];
+
+function CurriculumVideoLibrary() {
+  const [category, setCategory] = useState<"الكل" | CurriculumCategory>("الكل");
+  const [activeId, setActiveId] = useState(CURRICULUM_VIDEOS[0]!.id);
+  const categories: ("الكل" | CurriculumCategory)[] = ["الكل", "الجبر", "الهندسة", "الإحصاء", "مراجعة"];
+  const filtered = category === "الكل"
+    ? CURRICULUM_VIDEOS
+    : CURRICULUM_VIDEOS.filter((video) => video.category === category);
+  const activeVideo = filtered.find((video) => video.id === activeId) ?? filtered[0]!;
+
+  return (
+    <section className="panel mt-5 overflow-hidden">
+      <div className="space-y-3 border-b border-border p-4">
+        <div>
+          <h2 className="text-lg font-semibold">شرح منهج الرياضيات — تالتة إعدادي</h2>
+          <p className="mt-1 text-xs text-muted-foreground">فيديوهات مختارة للترم الأول 2026/2027 · الجبر والهندسة والإحصاء والمراجعات</p>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1" aria-label="تصنيف فيديوهات المنهج">
+          {categories.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setCategory(item)}
+              aria-pressed={category === item}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                category === item
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.9fr)]" dir="rtl">
+        <div className="min-w-0 space-y-3">
+          <div className="aspect-video overflow-hidden rounded-xl bg-black">
+            <iframe
+              key={activeVideo.id}
+              src={`https://www.youtube-nocookie.com/embed/${activeVideo.id}?rel=0`}
+              title={activeVideo.title}
+              loading="lazy"
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">{activeVideo.category}</span>
+              <span>{activeVideo.teacher}</span>
+            </div>
+            <h3 className="font-semibold">{activeVideo.title}</h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">{activeVideo.description}</p>
+            <a
+              href={`https://www.youtube.com/watch?v=${activeVideo.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex pt-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              فتح الفيديو على يوتيوب
+            </a>
+          </div>
+        </div>
+
+        <div className="max-h-[540px] space-y-2 overflow-y-auto overscroll-contain pe-0.5">
+          {filtered.map((video, index) => (
+            <button
+              key={video.id}
+              type="button"
+              onClick={() => setActiveId(video.id)}
+              aria-pressed={activeVideo.id === video.id}
+              className={`flex w-full items-start gap-3 rounded-xl border p-3 text-start transition-colors ${
+                activeVideo.id === video.id
+                  ? "border-primary bg-primary/10"
+                  : "border-border bg-background/50 hover:border-primary/50"
+              }`}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-xs font-semibold tabular-nums">
+                {index + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium leading-relaxed">{video.title}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{video.category} · {video.teacher}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
+        الفيديوهات من قنوات يوتيوب التعليمية، وتشغيلها يتم من داخل الموقع. لو فيديو لم يعمل داخل المعاينة، استخدم رابط «فتح الفيديو على يوتيوب».
+      </p>
+    </section>
+  );
+}
+
 function VideosPage() {
   const { session, loading } = useSession();
   const [token, setToken] = useState<string | null>(null);
@@ -124,16 +298,22 @@ function VideosPage() {
           )}
         </div>
         {!token && showLogin && <TeacherLogin onOk={(t) => { setToken(t); setShowLogin(false); }} />}
-        {loading ? (
-          <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-        ) : session ? (
-          <VideoList userId={session.user.id} token={token} onExpired={() => setToken(null)} />
-        ) : (
-          <div className="panel p-6 text-center">
-            <p className="text-muted-foreground">سجّل الدخول لمشاهدة ورفع الفيديوهات.</p>
-            <Link to="/auth" className={`${btn} mt-4 inline-block`}>تسجيل الدخول</Link>
-          </div>
-        )}
+        <CurriculumVideoLibrary />
+        <div className="mt-6">
+          {loading ? (
+            <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+          ) : session ? (
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold">فيديوهات الطلاب المرفوعة</h2>
+              <VideoList userId={session.user.id} token={token} onExpired={() => setToken(null)} />
+            </section>
+          ) : (
+            <div className="panel p-6 text-center">
+              <p className="text-muted-foreground">تقدر تشاهد دروس المنهج بدون تسجيل دخول. سجّل الدخول لرفع فيديوهاتك ومشاهدتها مع زملائك.</p>
+              <Link to="/auth" className={`${btn} mt-4 inline-block`}>تسجيل الدخول لرفع فيديو</Link>
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );
