@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { PdfInlineViewer } from "@/components/PdfInlineViewer";
 import { useServerFn } from "@tanstack/react-start";
 import { FileText, Loader2, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -123,7 +124,7 @@ function ModelsPage() {
               <FileText className="h-5 w-5 shrink-0 text-primary" />
               <span className="truncate text-sm font-medium">النموذج الاسترشادي المنشور</span>
             </div>
-            <iframe key={model.url} src={model.url} title={model.name} className="h-[78vh] min-h-[520px] w-full bg-white" />
+            <PdfInlineViewer key={model.url} url={model.url} title={model.name} />
           </section>
         ) : (
           <section className="mt-6 flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-5 py-12 text-center">
