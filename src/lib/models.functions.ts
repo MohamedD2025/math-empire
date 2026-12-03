@@ -49,3 +49,28 @@ export const teacherDeleteGuidanceModel = createServerFn({ method: "POST" })
     if (error) throw new Error("تعذّر حذف النموذج.");
     return { ok: true };
   });
+
+
+export const teacherDeleteAllGuidanceModels = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: bucket, error: bucketError } = await supabaseAdmin.storage.getBucket(BUCKET);
+    if (bucketError || !bucket) return { ok: true, count: 0 };
+
+    const names: string[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data: files, error } = await supabaseAdmin.storage.from(BUCKET).list("", { limit: 1000, offset });
+      if (error) throw new Error("تعذّر قراءة ملفات النماذج.");
+      names.push(...(files ?? []).filter((file) => Boolean(file.id)).map((file) => file.name));
+      if (!files || files.length < 1000) break;
+    }
+
+    for (let i = 0; i < names.length; i += 100) {
+      const { error } = await supabaseAdmin.storage.from(BUCKET).remove(names.slice(i, i + 100));
+      if (error) throw new Error("تعذّر حذف كل ملفات النماذج.");
+    }
+    return { ok: true, count: names.length };
+  });

@@ -15,7 +15,7 @@ import { Bot } from "lucide-react";
 import { getHelpfulCounts } from "@/lib/community-helpful.functions";
 import { getCommunityVoters } from "@/lib/community-voters.functions";
 import { Avatar, AuthorChip, useIdentities, type Identity } from "@/lib/profiles";
-import { teacherDeleteCommunityItem } from "@/lib/community-moderation.functions";
+import { teacherDeleteCommunityItem, teacherDeleteAllCommunityContent } from "@/lib/community-moderation.functions";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 import { ShieldCheck } from "lucide-react";
 
@@ -227,8 +227,10 @@ function CommunityPage() {
   const fetchHelpfulCounts = useServerFn(getHelpfulCounts);
   const fetchVoters = useServerFn(getCommunityVoters);
   const teacherDeleteFn = useServerFn(teacherDeleteCommunityItem);
+  const teacherDeleteAllFn = useServerFn(teacherDeleteAllCommunityContent);
   const [teacherToken, setTeacherToken] = useState<string | null>(null);
   const [showTeacherLogin, setShowTeacherLogin] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
   async function teacherDelete(kind: "post" | "reply", id: string) {
     if (!teacherToken) return;
     if (!window.confirm(kind === "post" ? "حذف هذا المنشور نهائيًا؟" : "حذف هذا الرد نهائيًا؟")) return;
@@ -238,6 +240,24 @@ function CommunityPage() {
     } catch {
       toast.error("انتهت جلسة المدرس أو تعذّر الحذف.");
       setTeacherToken(null);
+    }
+  }
+
+  async function teacherDeleteAll() {
+    if (!teacherToken || !window.confirm("سيتم حذف كل منشورات المجتمع والردود والاستطلاعات والمرفقات المرتبطة بها نهائيًا. هل تريد المتابعة؟")) return;
+    setDeletingAll(true);
+    try {
+      const result = await teacherDeleteAllFn({ data: { token: teacherToken } });
+      setComposing(false);
+      setEditing(null);
+      setOpenId(null);
+      await refreshRef.current?.();
+      toast.success(result.count ? "تم حذف محتوى المجتمع بالكامل (" + result.count + " منشور)" : "المجتمع لا يحتوي على منشورات");
+    } catch {
+      toast.error("انتهت جلسة المدرس أو تعذّر حذف محتوى المجتمع.");
+      setTeacherToken(null);
+    } finally {
+      setDeletingAll(false);
     }
   }
   const refreshRef = useRef<(() => void) | null>(null);
@@ -461,6 +481,11 @@ function CommunityPage() {
             )}
             {!teacherToken && showTeacherLogin && (
               <div className="mt-2"><TeacherLogin onOk={(t) => { setTeacherToken(t); setShowTeacherLogin(false); }} /></div>
+            )}
+            {teacherToken && (
+              <button disabled={deletingAll} onClick={() => void teacherDeleteAll()} className="mt-2 inline-flex items-center gap-2 rounded-md border border-destructive/50 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
+                {deletingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} حذف المحتوى بالكامل
+              </button>
             )}
           </div>
           <button

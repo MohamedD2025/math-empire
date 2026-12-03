@@ -161,3 +161,44 @@ export const teacherDeleteGroupMessage = createServerFn({ method: "POST" })
     if (row?.attachment_path) await supabaseAdmin.storage.from(BUCKET).remove([row.attachment_path]);
     return { ok: true };
   });
+
+
+export const teacherDeleteAllGroupMessages = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    verifyTeacherToken(data.token);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const paths = new Set<string>();
+    let count = 0;
+    for (let offset = 0; ; offset += 1000) {
+      const { data: rows, error } = await supabaseAdmin
+        .from("group_chat_messages")
+        .select("id, attachment_path")
+        .order("id", { ascending: true })
+        .range(offset, offset + 999);
+      if (error) throw error;
+      count += rows.length;
+      rows.forEach((row) => { if (row.attachment_path) paths.add(row.attachment_path); });
+      if (rows.length < 1000) break;
+    }
+
+    const { error: reactionsError } = await supabaseAdmin
+      .from("group_chat_reactions")
+      .delete()
+      .not("message_id", "is", null);
+    if (reactionsError) throw reactionsError;
+
+    const { error: deleteError } = await supabaseAdmin
+      .from("group_chat_messages")
+      .delete()
+      .not("id", "is", null);
+    if (deleteError) throw deleteError;
+
+    const allPaths = [...paths];
+    for (let i = 0; i < allPaths.length; i += 100) {
+      const { error } = await supabaseAdmin.storage.from(BUCKET).remove(allPaths.slice(i, i + 100));
+      if (error) throw new Error("تم حذف الرسائل، لكن تعذّر حذف بعض المرفقات.");
+    }
+    return { ok: true, count };
+  });

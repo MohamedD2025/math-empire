@@ -8,7 +8,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
-import { signVideoFiles, teacherDeleteVideo } from "@/lib/videos.functions";
+import { signVideoFiles, teacherDeleteVideo, teacherDeleteAllVideos } from "@/lib/videos.functions";
 
 export const Route = createFileRoute("/videos")({
   head: () => ({
@@ -143,9 +143,11 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
   const qc = useQueryClient();
   const signFiles = useServerFn(signVideoFiles);
   const delFn = useServerFn(teacherDeleteVideo);
+  const delAllFn = useServerFn(teacherDeleteAllVideos);
   const fileRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
   const up = useUploadState();
 
   function startUpload(f: File) {
@@ -204,6 +206,21 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
     }
   }
 
+  async function deleteAll() {
+    if (!token || !window.confirm("سيتم حذف كل الفيديوهات المرفوعة من جميع المستخدمين نهائيًا. هل تريد المتابعة؟")) return;
+    setDeletingAll(true);
+    try {
+      const result = await delAllFn({ data: { token } });
+      await qc.invalidateQueries({ queryKey: ["videos"] });
+      toast.success(result.count ? "تم حذف كل الفيديوهات (" + result.count + ")" : "لا توجد فيديوهات لحذفها");
+    } catch {
+      onExpired();
+      toast.error("تعذّر حذف محتوى الفيديوهات بالكامل");
+    } finally {
+      setDeletingAll(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="panel space-y-3 p-4">
@@ -225,9 +242,14 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
             <p className="text-xs text-muted-foreground">{up.progress < 100 ? `بيترفع... ${up.progress}%` : "خلص الرفع، اضغط \"رفع فيديو\" للنشر ✅"}</p>
           </div>
         )}
-        <button onClick={() => void upload()} disabled={busy || !up.path} className={`${btn} flex items-center gap-2`}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {busy ? "جارٍ النشر..." : "رفع فيديو"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => void upload()} disabled={busy || deletingAll || !up.path} className={`${btn} flex items-center gap-2`}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {busy ? "جارٍ النشر..." : "رفع فيديو"}
+          </button>
+          {token && <button onClick={() => void deleteAll()} disabled={busy || deletingAll} className="inline-flex items-center gap-2 rounded-md border border-destructive/50 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
+            {deletingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} حذف المحتوى بالكامل
+          </button>}
+        </div>
       </div>
       {isLoading ? (
         <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>

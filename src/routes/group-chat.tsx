@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Avatar, useIdentities, type Identity } from "@/lib/profiles";
 import { detectDir } from "@/lib/text-direction";
 import { ALLOWED_EXT, MAX_FILE, MIME_BY_EXT, extOf, isPreviewableImage, validateLocalFile } from "@/lib/community-files";
-import { sendGroupChatMessage, signGroupChatAttachments, teacherDeleteGroupMessage, teacherListGroupChat } from "@/lib/group-chat.functions";
+import { sendGroupChatMessage, signGroupChatAttachments, teacherDeleteGroupMessage, teacherDeleteAllGroupMessages, teacherListGroupChat } from "@/lib/group-chat.functions";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 
 export const Route = createFileRoute("/group-chat")({
@@ -199,7 +199,9 @@ function StudentChat({ userId }: { userId: string }) {
 function TeacherChat({ token, onExpired }: { token: string; onExpired: () => void }) {
   const listFn = useServerFn(teacherListGroupChat);
   const delFn = useServerFn(teacherDeleteGroupMessage);
+  const delAllFn = useServerFn(teacherDeleteAllGroupMessages);
   const qc = useQueryClient();
+  const [deletingAll, setDeletingAll] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ["group_chat_teacher"],
     queryFn: () => listFn({ data: { token } }),
@@ -215,9 +217,26 @@ function TeacherChat({ token, onExpired }: { token: string; onExpired: () => voi
       void qc.invalidateQueries({ queryKey: ["group_chat_teacher"] });
     } catch { toast.error("تعذّر حذف الرسالة."); }
   }
+
+  async function deleteAll() {
+    if (!window.confirm("سيتم حذف جميع رسائل الدردشة الجماعية ومرفقاتها نهائيًا. هل تريد المتابعة؟")) return;
+    setDeletingAll(true);
+    try {
+      const result = await delAllFn({ data: { token } });
+      await qc.invalidateQueries({ queryKey: ["group_chat_teacher"] });
+      await qc.invalidateQueries({ queryKey: ["group_chat"] });
+      toast.success(result.count ? "تم حذف كل الرسائل (" + result.count + ")" : "لا توجد رسائل لحذفها");
+    } catch { toast.error("تعذّر حذف كل الرسائل."); }
+    finally { setDeletingAll(false); }
+  }
   return (
     <>
-      <p className="mb-2 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">وضع المدرس: يمكنك حذف أي رسالة عند الحاجة.</p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">وضع المدرس: يمكنك حذف أي رسالة عند الحاجة.</p>
+        <button onClick={() => void deleteAll()} disabled={deletingAll || isLoading} className="inline-flex items-center gap-2 rounded-md border border-destructive/50 px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
+          {deletingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} حذف كل الرسائل
+        </button>
+      </div>
       <MessageList msgs={(data?.messages ?? []) as Msg[]} loading={isLoading} identities={identities} canDelete={() => true} onDelete={del} reactions={(data?.reactions ?? []) as Reaction[]} />
     </>
   );

@@ -42,3 +42,36 @@ export const teacherDeleteVideo = createServerFn({ method: "POST" })
     if (row?.video_path) await supabaseAdmin.storage.from("videos").remove([row.video_path]);
     return { ok: true };
   });
+
+
+export const teacherDeleteAllVideos = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const paths = new Set<string>();
+    let count = 0;
+    for (let offset = 0; ; offset += 1000) {
+      const { data: rows, error } = await supabaseAdmin
+        .from("videos")
+        .select("id, video_path")
+        .order("id", { ascending: true })
+        .range(offset, offset + 999);
+      if (error) throw error;
+      count += rows.length;
+      rows.forEach((row) => { if (row.video_path) paths.add(row.video_path); });
+      if (rows.length < 1000) break;
+    }
+
+    const { error: deleteError } = await supabaseAdmin.from("videos").delete().not("id", "is", null);
+    if (deleteError) throw deleteError;
+
+    const allPaths = [...paths];
+    for (let i = 0; i < allPaths.length; i += 100) {
+      const { error } = await supabaseAdmin.storage.from("videos").remove(allPaths.slice(i, i + 100));
+      if (error) throw new Error("تم حذف سجلات الفيديوهات، لكن تعذّر حذف بعض الملفات المرفقة.");
+    }
+    return { ok: true, count };
+  });

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 import { supabase } from "@/integrations/supabase/client";
-import { getGuidanceModel, prepareGuidanceModelUpload, teacherDeleteGuidanceModel } from "@/lib/models.functions";
+import { getGuidanceModel, prepareGuidanceModelUpload, teacherDeleteGuidanceModel, teacherDeleteAllGuidanceModels } from "@/lib/models.functions";
 
 export const Route = createFileRoute("/models")({
   head: () => ({ meta: [
@@ -28,6 +28,7 @@ function ModelsPage() {
   const getModel = useServerFn(getGuidanceModel);
   const prepare = useServerFn(prepareGuidanceModelUpload);
   const remove = useServerFn(teacherDeleteGuidanceModel);
+  const removeAll = useServerFn(teacherDeleteAllGuidanceModels);
   const { data: model, isLoading, isError } = useQuery({
     queryKey: ["guidance-model"], queryFn: () => getModel(), staleTime: 30_000,
   });
@@ -63,6 +64,18 @@ function ModelsPage() {
     } catch { setToken(null); toast.error("تعذّر حذف النموذج"); }
   }
 
+  async function deleteAllModels() {
+    if (!token || !window.confirm("سيتم حذف كل الملفات المنشورة في صفحة النماذج الاسترشادية نهائيًا. هل تريد المتابعة؟")) return;
+    setBusy(true);
+    try {
+      const result = await removeAll({ data: { token } });
+      await qc.invalidateQueries({ queryKey: ["guidance-model"] });
+      await qc.refetchQueries({ queryKey: ["guidance-model"] });
+      toast.success(result.count ? "تم حذف المحتوى بالكامل (" + result.count + " ملف)" : "لا يوجد محتوى لحذفه");
+    } catch { setToken(null); toast.error("تعذّر حذف محتوى النماذج"); }
+    finally { setBusy(false); }
+  }
+
   return (
     <div className="hero-surface min-h-screen">
       <AppHeader />
@@ -94,6 +107,9 @@ function ModelsPage() {
             {model && <button disabled={busy} onClick={() => void deleteModel()} className="inline-flex items-center gap-2 rounded-lg border border-destructive/40 px-4 py-2.5 text-sm text-destructive">
               <Trash2 className="h-4 w-4" /> حذف النموذج
             </button>}
+            <button disabled={busy} onClick={() => void deleteAllModels()} className="inline-flex items-center gap-2 rounded-lg border border-destructive/40 px-4 py-2.5 text-sm text-destructive disabled:opacity-50">
+              <Trash2 className="h-4 w-4" /> حذف المحتوى بالكامل
+            </button>
             <p className="w-full text-xs text-muted-foreground">الرفع للمدرس فقط، والملف المنشور متاح للجميع. الحد الأقصى 50 ميجا.</p>
           </section>
         )}
