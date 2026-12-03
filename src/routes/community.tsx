@@ -933,7 +933,7 @@ function LocalPreview({ upload, onRemove, onRetry }: { upload: UploadState; onRe
   const isPdf = ext === "pdf";
   return (
     <div className="max-w-md overflow-hidden rounded-md border border-border bg-secondary/30">
-      {isImg && <img src={upload.url} alt={upload.file.name} className="max-h-64 w-full object-contain bg-background/40" />}
+      {isImg && <img src={upload.url} alt={upload.file.name} loading="lazy" decoding="async" className="max-h-64 w-full object-contain bg-background/40" />}
       {isPdf && <iframe src={upload.url} title={upload.file.name} className="h-56 w-full bg-background/40" />}
       <div className="flex items-center gap-3 p-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-primary/15 text-xs font-bold uppercase text-primary">
