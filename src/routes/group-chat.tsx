@@ -399,7 +399,7 @@ function Attachment({ m }: { m: Msg }) {
   if (isPreviewableImage(m.attachment_path!)) {
     return (
       <a href={m.attachment_url} target="_blank" rel="noopener noreferrer" className="mt-2 block">
-        <img src={m.attachment_url} alt={name} loading="lazy" className="max-h-64 max-w-full rounded-md border border-border object-contain" />
+        <img src={m.attachment_url} alt={name} loading="lazy" decoding="async" className="max-h-64 max-w-full rounded-md border border-border object-contain" />
       </a>
     );
   }
