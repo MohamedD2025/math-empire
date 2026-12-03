@@ -109,6 +109,7 @@ export const submitAnswer = createServerFn({ method: "POST" })
     if (
       !attempt ||
       attempt.user_id !== context.userId ||
+      attempt.question_ids.length !== 10 ||
       !attempt.question_ids.includes(data.questionId)
     ) {
       return { correct: false, awarded: 0, total: null as number | null };
