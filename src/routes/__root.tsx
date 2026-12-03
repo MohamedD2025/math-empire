@@ -17,9 +17,6 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
-const FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600&display=swap";
-
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -114,20 +111,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "preload", as: "image", href: "/icon-192-82.webp" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
-    scripts: [
-      {
-        children:
-          "(function(){var load=function(){var l=document.createElement('link');l.rel='stylesheet';l.href=" +
-          JSON.stringify(FONTS_HREF) +
-          ";document.head.appendChild(l);};if(typeof window.requestIdleCallback==='function'){window.requestIdleCallback(load,{timeout:1200});}else{window.addEventListener('load',function(){window.setTimeout(load,150);},{once:true});}})();",
-      },
-    ],
+    scripts: [],
   }),
   shellComponent: RootShell,
   component: RootComponent,

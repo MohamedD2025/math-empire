@@ -54,10 +54,13 @@ export function AppHeader() {
         <Link to="/" className="flex min-w-0 flex-col items-start gap-1">
           <span className="flex min-w-0 items-center gap-2">
             <img
-              src="/icon-192.png"
+              src="/icon-192-82.webp"
               alt="Math Empire logo"
-              width={72}
-              height={72}
+              width={192}
+              height={192}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
               className="h-10 w-auto"
             />
             <span

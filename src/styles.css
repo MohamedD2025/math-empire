@@ -97,8 +97,8 @@
   --sidebar-ring: oklch(0.8 0.13 88);
   --gradient-hero: linear-gradient(160deg, oklch(0.23 0.05 258) 0%, oklch(0.17 0.04 258) 100%);
   --shadow-panel: 0 20px 50px -20px oklch(0.1 0.03 258 / 0.8);
-  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 .dark {
@@ -269,3 +269,13 @@
   }
 }
 
+
+
+/* Reduce continuous GPU paint work on smaller phone screens. */
+@media (max-width: 640px) {
+  .gold-credit,
+  .brand-diamond,
+  .brand-diamond::after {
+    animation: none;
+  }
+}
