@@ -393,7 +393,7 @@ function ModyPage() {
         <div className="mt-3 rounded-xl border border-border/70 bg-card/60 p-3 shadow-sm backdrop-blur">
           {image ? (
             <div className="relative mb-2 inline-block">
-              <img src={image} alt="الصورة المرفقة" className="max-h-32 rounded-lg border border-border" />
+              <img src={image} alt="الصورة المرفقة" loading="lazy" decoding="async" className="max-h-32 rounded-lg border border-border" />
               <button
                 type="button"
                 onClick={() => setImage(null)}
