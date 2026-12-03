@@ -49,7 +49,7 @@ export function InstallPrompt() {
   return (
     <div dir="rtl" className="fixed inset-x-3 top-3 z-[60] mx-auto max-w-md rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-lg">
       <div className="flex items-center gap-3">
-        <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
+        <img src="/icon-192-82.webp" alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl" />
         <div className="flex-1 text-sm">
           <div className="font-semibold">ثبّت تطبيق Math Empire</div>
           <div className="text-muted-foreground text-xs">يفتح بسرعة من الشاشة الرئيسية</div>

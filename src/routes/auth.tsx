@@ -42,10 +42,12 @@ export function AuthScreen() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <img
-            src="/icon-192.png"
+            src="/icon-192-82.webp"
             alt="Math Empire logo"
-            width={72}
-            height={72}
+            width={192}
+            height={192}
+            fetchPriority="high"
+            decoding="async"
             className="mx-auto mb-4 h-20 w-auto"
           />
           <h1 className="text-3xl font-semibold">Math Empire</h1>

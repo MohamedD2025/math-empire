@@ -57,7 +57,7 @@ export function InstallAppButton() {
   return (
     <div dir="rtl" className="mb-6 rounded-2xl border border-border bg-card p-4 text-card-foreground">
       <div className="flex items-center gap-3">
-        <img src="/icon-192.png" alt="" className="h-12 w-12 rounded-xl" />
+        <img src="/icon-192-82.webp" alt="" loading="lazy" decoding="async" className="h-12 w-12 rounded-xl" />
         <div className="flex-1">
           <div className="font-bold">تطبيق Math Empire</div>
           <div className="text-xs text-muted-foreground">ثبّته على موبايلك وافتحه بضغطة</div>
