@@ -1,11 +1,12 @@
 import type { DiagramRegion, QuestionDiagram } from "./question-diagrams";
 
-const readURL = (file: File) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result));
-  reader.onerror = () => reject(new Error("تعذّر قراءة الصورة."));
-  reader.readAsDataURL(file);
-});
+const readURL = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("تعذّر قراءة الصورة."));
+    reader.readAsDataURL(file);
+  });
 
 /** Browser-only, lazy PDF loading; page images retain the original artwork. */
 export async function* questionPages(file: File): AsyncGenerator<string> {
@@ -30,7 +31,9 @@ export async function* questionPages(file: File): AsyncGenerator<string> {
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(3, 2400 / Math.max(base.width, base.height)) });
+      const viewport = page.getViewport({
+        scale: Math.min(3, 2400 / Math.max(base.width, base.height)),
+      });
       const canvas = document.createElement("canvas");
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
@@ -50,7 +53,11 @@ export async function* questionPages(file: File): AsyncGenerator<string> {
  * Used only when the full-page pass reports that it missed visible questions.
  * The overlap protects questions and diagrams close to a band boundary.
  */
-export async function splitQuestionPage(source: string, bandCount = 3, overlapRatio = 0.12): Promise<string[]> {
+export async function splitQuestionPage(
+  source: string,
+  bandCount = 3,
+  overlapRatio = 0.12,
+): Promise<string[]> {
   const image = await loadImage(source);
   const count = Math.max(2, Math.min(4, Math.floor(bandCount)));
   const overlap = Math.max(0, Math.min(0.2, overlapRatio));
@@ -58,7 +65,10 @@ export async function splitQuestionPage(source: string, bandCount = 3, overlapRa
   const result: string[] = [];
 
   for (let index = 0; index < count; index += 1) {
-    const start = Math.max(0, Math.floor(index * bandHeight - (index > 0 ? bandHeight * overlap : 0)));
+    const start = Math.max(
+      0,
+      Math.floor(index * bandHeight - (index > 0 ? bandHeight * overlap : 0)),
+    );
     const end = Math.min(
       image.height,
       Math.ceil((index + 1) * bandHeight + (index < count - 1 ? bandHeight * overlap : 0)),
@@ -93,18 +103,33 @@ export function expandDiagramRegion(region: DiagramRegion): DiagramRegion {
   const top = Math.max(0, Math.floor(region.y - marginY));
   const right = Math.min(1000, Math.ceil(region.x + region.width + marginX));
   const bottom = Math.min(1000, Math.ceil(region.y + region.height + marginY));
-  return { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top), alt: region.alt };
+  return {
+    x: left,
+    y: top,
+    width: Math.max(1, right - left),
+    height: Math.max(1, bottom - top),
+    alt: region.alt,
+  };
 }
 
-export async function cropQuestionDiagrams(source: string, regions: DiagramRegion[]): Promise<QuestionDiagram[]> {
+export async function cropQuestionDiagrams(
+  source: string,
+  regions: DiagramRegion[],
+): Promise<QuestionDiagram[]> {
   if (!regions.length) return [];
   const image = await loadImage(source);
   return regions.map((region) => {
     const expanded = expandDiagramRegion(region);
-    const x = Math.max(0, Math.floor(expanded.x * image.width / 1000));
-    const y = Math.max(0, Math.floor(expanded.y * image.height / 1000));
-    const right = Math.min(image.width, Math.ceil((expanded.x + expanded.width) * image.width / 1000));
-    const bottom = Math.min(image.height, Math.ceil((expanded.y + expanded.height) * image.height / 1000));
+    const x = Math.max(0, Math.floor((expanded.x * image.width) / 1000));
+    const y = Math.max(0, Math.floor((expanded.y * image.height) / 1000));
+    const right = Math.min(
+      image.width,
+      Math.ceil(((expanded.x + expanded.width) * image.width) / 1000),
+    );
+    const bottom = Math.min(
+      image.height,
+      Math.ceil(((expanded.y + expanded.height) * image.height) / 1000),
+    );
     const width = Math.max(1, right - x);
     const height = Math.max(1, bottom - y);
     const canvas = document.createElement("canvas");

@@ -11,5 +11,6 @@ export function safeEqual(a: string, b: string) {
 export function verifyToken(token: string, secret: string | undefined) {
   const [exp, sig] = token.split(".");
   if (!secret || !exp || !sig || !/^\d+$/.test(exp)) throw new Error("Unauthorized");
-  if (!safeEqual(sig, sign(`teacher:${exp}`, secret)) || Number(exp) < Date.now()) throw new Error("Unauthorized");
+  if (!safeEqual(sig, sign(`teacher:${exp}`, secret)) || Number(exp) < Date.now())
+    throw new Error("Unauthorized");
 }

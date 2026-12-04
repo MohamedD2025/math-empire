@@ -11,11 +11,7 @@ import { detectDir } from "@/lib/text-direction";
 import { CopyButton } from "@/components/CopyButton";
 import { VoiceTextarea } from "@/components/VoiceTextarea";
 import { useSession } from "@/hooks/useSession";
-import {
-  getModyChat,
-  sendModyMessage,
-  startModyChat,
-} from "@/lib/mody.functions";
+import { getModyChat, sendModyMessage, startModyChat } from "@/lib/mody.functions";
 
 export const Route = createFileRoute("/mody")({
   head: () => ({
@@ -29,8 +25,7 @@ export const Route = createFileRoute("/mody")({
       { property: "og:title", content: "MODY | مساعدك الذكي في الرياضيات" },
       {
         property: "og:description",
-        content:
-          "اكتب مسألتك لـ MODY واحصل على طريقة الحل والشرح والأخطاء الشائعة.",
+        content: "اكتب مسألتك لـ MODY واحصل على طريقة الحل والشرح والأخطاء الشائعة.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -104,7 +99,11 @@ function ModyPage() {
     try {
       const url = URL.createObjectURL(file);
       const img = new Image();
-      await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = url; });
+      await new Promise((ok, bad) => {
+        img.onload = ok;
+        img.onerror = bad;
+        img.src = url;
+      });
       const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * scale);
@@ -259,7 +258,6 @@ function ModyPage() {
           </div>
         </div>
 
-
         {/* Chat area */}
         <div className="mt-3 flex-1 overflow-y-auto rounded-xl border border-border/60 bg-card/30 p-4 sm:p-6">
           {chatQuery.isLoading ? (
@@ -274,7 +272,8 @@ function ModyPage() {
                 مساعدك الذكي في الرياضيات
               </p>
               <p dir="rtl" className="mt-3 max-w-md text-center text-sm text-muted-foreground">
-                اسأل <bdi dir="ltr">MODY</bdi> عن أي مسألة رياضيات من منهج الصف الثالث الإعدادي، وهيشرح لك طريقة الحل خطوة بخطوة.
+                اسأل <bdi dir="ltr">MODY</bdi> عن أي مسألة رياضيات من منهج الصف الثالث الإعدادي،
+                وهيشرح لك طريقة الحل خطوة بخطوة.
               </p>
 
               <div className="mt-6 flex w-full max-w-2xl flex-wrap justify-center gap-2">
@@ -288,9 +287,24 @@ function ModyPage() {
                   >
                     {starter.math ? (
                       starter.text === "إذا كان" ? (
-                        <>إذا كان <bdi dir="ltr" className="font-mono">{starter.math}</bdi>، أوجد <bdi dir="ltr" className="font-mono">x</bdi>.</>
+                        <>
+                          إذا كان{" "}
+                          <bdi dir="ltr" className="font-mono">
+                            {starter.math}
+                          </bdi>
+                          ، أوجد{" "}
+                          <bdi dir="ltr" className="font-mono">
+                            x
+                          </bdi>
+                          .
+                        </>
                       ) : (
-                        <>{starter.text} <bdi dir="ltr" className="font-mono">{starter.math}</bdi></>
+                        <>
+                          {starter.text}{" "}
+                          <bdi dir="ltr" className="font-mono">
+                            {starter.math}
+                          </bdi>
+                        </>
                       )
                     ) : (
                       starter.text
@@ -307,9 +321,18 @@ function ModyPage() {
                     key={message.id}
                     className="flex animate-in fade-in slide-in-from-bottom-2 justify-end gap-2 duration-300"
                   >
-                    <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-primary/30 bg-primary/15 px-4 py-2.5 text-sm leading-relaxed text-foreground shadow-sm" dir={detectDir(message.content)}>
+                    <div
+                      className="max-w-[85%] rounded-2xl rounded-br-sm border border-primary/30 bg-primary/15 px-4 py-2.5 text-sm leading-relaxed text-foreground shadow-sm"
+                      dir={detectDir(message.content)}
+                    >
                       {message.content.split("\n").map((line, i) => (
-                        <p key={i} dir={line.trim() ? detectDir(line) : undefined} className="text-start">{line || "\u00A0"}</p>
+                        <p
+                          key={i}
+                          dir={line.trim() ? detectDir(line) : undefined}
+                          className="text-start"
+                        >
+                          {line || "\u00A0"}
+                        </p>
                       ))}
                     </div>
                     <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-muted-foreground">
@@ -393,7 +416,13 @@ function ModyPage() {
         <div className="mt-3 rounded-xl border border-border/70 bg-card/60 p-3 shadow-sm backdrop-blur">
           {image ? (
             <div className="relative mb-2 inline-block">
-              <img src={image} alt="الصورة المرفقة" loading="lazy" decoding="async" className="max-h-32 rounded-lg border border-border" />
+              <img
+                src={image}
+                alt="الصورة المرفقة"
+                loading="lazy"
+                decoding="async"
+                className="max-h-32 rounded-lg border border-border"
+              />
               <button
                 type="button"
                 onClick={() => setImage(null)}
@@ -410,7 +439,10 @@ function ModyPage() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="hidden"
-              onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; }}
+              onChange={(e) => {
+                void pickImage(e.target.files?.[0]);
+                e.target.value = "";
+              }}
             />
             <button
               type="button"

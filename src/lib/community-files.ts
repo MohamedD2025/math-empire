@@ -1,5 +1,16 @@
 // Shared (browser + server) rules for Community attachments.
-export const ALLOWED_EXT = ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "png", "jpg", "jpeg"] as const;
+export const ALLOWED_EXT = [
+  "pdf",
+  "doc",
+  "docx",
+  "ppt",
+  "pptx",
+  "xls",
+  "xlsx",
+  "png",
+  "jpg",
+  "jpeg",
+] as const;
 export const MAX_FILE = 10 * 1024 * 1024;
 
 export const MIME_BY_EXT: Record<string, string> = {
@@ -23,11 +34,20 @@ const SIG = {
   ole: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], // doc/ppt/xls
 };
 const SIG_BY_EXT: Record<string, number[]> = {
-  pdf: SIG.pdf, png: SIG.png, jpg: SIG.jpg, jpeg: SIG.jpg,
-  docx: SIG.zip, pptx: SIG.zip, xlsx: SIG.zip, doc: SIG.ole, ppt: SIG.ole, xls: SIG.ole,
+  pdf: SIG.pdf,
+  png: SIG.png,
+  jpg: SIG.jpg,
+  jpeg: SIG.jpg,
+  docx: SIG.zip,
+  pptx: SIG.zip,
+  xlsx: SIG.zip,
+  doc: SIG.ole,
+  ppt: SIG.ole,
+  xls: SIG.ole,
 };
 
-export const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
+export const extOf = (name: string) =>
+  name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
 
 export const isPreviewableImage = (name: string) => ["png", "jpg", "jpeg"].includes(extOf(name));
 
@@ -39,12 +59,14 @@ export function bytesMatchExt(head: Uint8Array, ext: string) {
 
 export async function validateLocalFile(file: File): Promise<string | null> {
   const ext = extOf(file.name);
-  if (!(ALLOWED_EXT as readonly string[]).includes(ext)) return "نوع الملف غير مدعوم · Unsupported file type.";
+  if (!(ALLOWED_EXT as readonly string[]).includes(ext))
+    return "نوع الملف غير مدعوم · Unsupported file type.";
   if (file.size === 0) return "الملف فارغ · The file is empty.";
   if (file.size > MAX_FILE) return "الملف أكبر من 10 ميجابايت · File is larger than 10 MB.";
   if (file.type && /(javascript|html|svg|x-msdownload|x-sh|executable)/i.test(file.type))
     return "نوع الملف غير آمن · Unsafe file type.";
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  if (!bytesMatchExt(head, ext)) return "محتوى الملف لا يطابق نوعه أو الملف تالف · File content doesn't match its type.";
+  if (!bytesMatchExt(head, ext))
+    return "محتوى الملف لا يطابق نوعه أو الملف تالف · File content doesn't match its type.";
   return null;
 }

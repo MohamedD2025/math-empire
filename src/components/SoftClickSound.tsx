@@ -22,7 +22,10 @@ function playSoftClick() {
     envelope.connect(context.destination);
 
     // A pair of gentle sine tones gives clicks a soft, musical character.
-    for (const [frequency, volume] of [[740, 1], [1110, 0.2]] as const) {
+    for (const [frequency, volume] of [
+      [740, 1],
+      [1110, 0.2],
+    ] as const) {
       const oscillator = context.createOscillator();
       const voiceGain = context.createGain();
 

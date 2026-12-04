@@ -9,7 +9,12 @@ import { QuestionUpload } from "@/components/QuestionUpload";
 import { QuestionZipImport } from "@/components/QuestionZipImport";
 import { ManualQuestions } from "@/components/ManualQuestions";
 import { LessonManager } from "@/components/LessonManager";
-import { teacherLogin, teacherListStudents, teacherDeleteStudent, teacherDeleteAll } from "@/lib/teacher.functions";
+import {
+  teacherLogin,
+  teacherListStudents,
+  teacherDeleteStudent,
+  teacherDeleteAll,
+} from "@/lib/teacher.functions";
 
 export const Route = createFileRoute("/teacher")({
   head: () => ({
@@ -26,8 +31,10 @@ export const Route = createFileRoute("/teacher")({
   component: TeacherPage,
 });
 
-const btn = "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
-const dangerBtn = "rounded-md border border-destructive px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50";
+const btn =
+  "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
+const dangerBtn =
+  "rounded-md border border-destructive px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50";
 
 function TeacherPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -35,7 +42,11 @@ function TeacherPage() {
     <div className="hero-surface min-h-screen">
       <AppHeader />
       <main dir="rtl" className="mx-auto max-w-5xl px-5 py-10 text-start">
-        {token ? <Dashboard token={token} onExpired={() => setToken(null)} /> : <Login onOk={setToken} />}
+        {token ? (
+          <Dashboard token={token} onExpired={() => setToken(null)} />
+        ) : (
+          <Login onOk={setToken} />
+        )}
       </main>
     </div>
   );
@@ -64,7 +75,9 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
   return (
     <form onSubmit={submit} className="panel mx-auto max-w-md p-6">
       <h1 className="font-display text-2xl font-semibold">المدرس</h1>
-      <label htmlFor="tcode" className="mt-4 block text-sm text-muted-foreground">أدخل كود المدرس</label>
+      <label htmlFor="tcode" className="mt-4 block text-sm text-muted-foreground">
+        أدخل كود المدرس
+      </label>
       <div className="relative mt-2">
         <input
           id="tcode"
@@ -85,7 +98,9 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-destructive">كود المدرس غير صحيح.</p>}
-      <button type="submit" disabled={busy || !code} className={`${btn} mt-4`}>دخول</button>
+      <button type="submit" disabled={busy || !code} className={`${btn} mt-4`}>
+        دخول
+      </button>
     </form>
   );
 }
@@ -97,7 +112,11 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   const delAllFn = useServerFn(teacherDeleteAll);
   const [busy, setBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
-  const { data: rows, isLoading, error } = useQuery({
+  const {
+    data: rows,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["teacher_students"],
     queryFn: () => listFn({ data: { token } }),
     retry: false,
@@ -112,7 +131,8 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   };
 
   async function del(id: string) {
-    if (!window.confirm("هل أنت متأكد من حذف هذا المستخدم؟ سيتم حذف حسابه وبياناته نهائيًا.")) return;
+    if (!window.confirm("هل أنت متأكد من حذف هذا المستخدم؟ سيتم حذف حسابه وبياناته نهائيًا."))
+      return;
     setBusy(true);
     try {
       await delFn({ data: { token, userId: id } });
@@ -150,22 +170,40 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
               <th className="w-16 px-3 py-3 text-start font-medium">المركز</th>
               <th className="px-3 py-3 text-start font-medium">اسم المستخدم</th>
               <th className="w-16 px-3 py-3 text-start font-medium">النقاط</th>
-              <th className="w-28 px-3 py-3 text-start font-medium"><span className="sr-only">حذف</span></th>
+              <th className="w-28 px-3 py-3 text-start font-medium">
+                <span className="sr-only">حذف</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">جارٍ التحميل…</td></tr>
+              <tr>
+                <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
+                  جارٍ التحميل…
+                </td>
+              </tr>
             ) : !rows?.length ? (
-              <tr><td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">لا يوجد طلاب مسجلون.</td></tr>
+              <tr>
+                <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
+                  لا يوجد طلاب مسجلون.
+                </td>
+              </tr>
             ) : (
               rows.map((r) => (
                 <tr key={r.user_id} className="border-b border-border/60 last:border-0">
-                  <td className="px-3 py-3 font-semibold text-primary"><bdi dir="ltr">{r.rank}</bdi></td>
-                  <td className="truncate px-3 py-3"><bdi>{r.username}</bdi></td>
-                  <td className="px-3 py-3 font-semibold"><bdi dir="ltr">{r.points}</bdi></td>
+                  <td className="px-3 py-3 font-semibold text-primary">
+                    <bdi dir="ltr">{r.rank}</bdi>
+                  </td>
+                  <td className="truncate px-3 py-3">
+                    <bdi>{r.username}</bdi>
+                  </td>
+                  <td className="px-3 py-3 font-semibold">
+                    <bdi dir="ltr">{r.points}</bdi>
+                  </td>
                   <td className="px-3 py-3">
-                    <button disabled={busy} onClick={() => del(r.user_id)} className={dangerBtn}>حذف المستخدم</button>
+                    <button disabled={busy} onClick={() => del(r.user_id)} className={dangerBtn}>
+                      حذف المستخدم
+                    </button>
                   </td>
                 </tr>
               ))
@@ -181,7 +219,9 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
 
       <div className="panel mt-8 p-5">
         <h2 className="font-semibold text-destructive">حذف جميع المستخدمين</h2>
-        <p className="mt-2 text-sm text-muted-foreground">اكتب «حذف الجميع» للتأكيد. سيتم حذف جميع حسابات الطلاب وبياناتهم نهائيًا.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          اكتب «حذف الجميع» للتأكيد. سيتم حذف جميع حسابات الطلاب وبياناتهم نهائيًا.
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <input
             value={confirmText}

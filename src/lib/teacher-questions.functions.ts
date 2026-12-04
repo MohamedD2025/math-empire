@@ -123,7 +123,9 @@ async function callGeminiForQuestionPage(
     let response: Response;
     try {
       response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(currentModel) + ":generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(currentModel) +
+          ":generateContent",
         {
           method: "POST",
           headers: {
@@ -131,13 +133,12 @@ async function callGeminiForQuestionPage(
             "x-goog-api-key": apiKey,
           },
           body: JSON.stringify({
-            contents: [{
-              role: "user",
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: match[1], data: match[2] } },
-              ],
-            }],
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: prompt }, { inline_data: { mime_type: match[1], data: match[2] } }],
+              },
+            ],
             generationConfig: {
               responseMimeType: "application/json",
               responseJsonSchema: schema,
@@ -168,15 +169,19 @@ async function callGeminiForQuestionPage(
 
       lastStatus = response.status;
       lastProviderMessage = providerMessage;
-      console.error("Gemini question extraction API error", JSON.stringify({
-        model: currentModel,
-        status: response.status,
-        body: responseText.slice(0, 1200),
-      }));
+      console.error(
+        "Gemini question extraction API error",
+        JSON.stringify({
+          model: currentModel,
+          status: response.status,
+          body: responseText.slice(0, 1200),
+        }),
+      );
 
       if (
         modelIndex < models.length - 1 &&
-        (response.status === 429 || response.status === 404 ||
+        (response.status === 429 ||
+          response.status === 404 ||
           [500, 502, 503, 504].includes(response.status))
       ) {
         console.warn("Question extraction switching Gemini model", models[modelIndex + 1]);
@@ -192,7 +197,9 @@ async function callGeminiForQuestionPage(
         );
       }
       if (response.status === 404) {
-        throw new Error("نموذج Gemini المحدد غير متاح. راجع GEMINI_MODEL أو AI_CHAT_MODEL في إعدادات Vercel.");
+        throw new Error(
+          "نموذج Gemini المحدد غير متاح. راجع GEMINI_MODEL أو AI_CHAT_MODEL في إعدادات Vercel.",
+        );
       }
       if ([500, 502, 503, 504].includes(response.status)) {
         throw new Error("خدمة Gemini مشغولة مؤقتًا على النماذج المتاحة. حاول مرة أخرى بعد قليل.");
@@ -211,20 +218,22 @@ async function callGeminiForQuestionPage(
       throw new Error("أعاد Gemini استجابة غير مفهومة. حاول مرة أخرى.");
     }
 
-    const root = payload && typeof payload === "object"
-      ? payload as Record<string, unknown>
-      : {};
+    const root = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
     const candidates = Array.isArray(root["candidates"]) ? root["candidates"] : [];
-    const firstCandidate = candidates[0] && typeof candidates[0] === "object"
-      ? candidates[0] as Record<string, unknown>
-      : {};
+    const firstCandidate =
+      candidates[0] && typeof candidates[0] === "object"
+        ? (candidates[0] as Record<string, unknown>)
+        : {};
     if (firstCandidate["finishReason"] === "MAX_TOKENS") {
-      throw new Error("انتهت مساحة الرد قبل اكتمال الأسئلة. قلّل عدد صفحات الملف أو ارفع كل صفحة بصورة منفصلة.");
+      throw new Error(
+        "انتهت مساحة الرد قبل اكتمال الأسئلة. قلّل عدد صفحات الملف أو ارفع كل صفحة بصورة منفصلة.",
+      );
     }
 
-    const candidateContent = firstCandidate["content"] && typeof firstCandidate["content"] === "object"
-      ? firstCandidate["content"] as Record<string, unknown>
-      : {};
+    const candidateContent =
+      firstCandidate["content"] && typeof firstCandidate["content"] === "object"
+        ? (firstCandidate["content"] as Record<string, unknown>)
+        : {};
     const parts = Array.isArray(candidateContent["parts"]) ? candidateContent["parts"] : [];
     const textParts = parts.flatMap((part) => {
       if (!part || typeof part !== "object") return [];
@@ -234,10 +243,12 @@ async function callGeminiForQuestionPage(
 
     const output = textParts.join("\n").trim();
     if (!output) {
-      const blockReason = root["promptFeedback"] && typeof root["promptFeedback"] === "object"
-        ? (root["promptFeedback"] as Record<string, unknown>)["blockReason"]
-        : null;
-      if (blockReason) throw new Error("تعذّر تحليل الصورة بسبب قيود قراءة المحتوى. جرّب صورة أوضح.");
+      const blockReason =
+        root["promptFeedback"] && typeof root["promptFeedback"] === "object"
+          ? (root["promptFeedback"] as Record<string, unknown>)["blockReason"]
+          : null;
+      if (blockReason)
+        throw new Error("تعذّر تحليل الصورة بسبب قيود قراءة المحتوى. جرّب صورة أوضح.");
       throw new Error("لم يُرجع Gemini نص الأسئلة. حاول مرة أخرى.");
     }
     console.info("Question extraction completed with Gemini", currentModel);
@@ -299,10 +310,7 @@ function deduplicateModelQuestions<T extends { text: string; options: string[] }
   const questions: T[] = [];
   for (const item of items) {
     const textKey = normalizeQuestionForDuplicateCheck(item.text);
-    const optionsKey = item.options
-      .map(normalizeQuestionForDuplicateCheck)
-      .sort()
-      .join("|");
+    const optionsKey = item.options.map(normalizeQuestionForDuplicateCheck).sort().join("|");
     const key = textKey + "::" + optionsKey;
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -311,17 +319,19 @@ function deduplicateModelQuestions<T extends { text: string; options: string[] }
   return { questions, duplicatesRemoved: items.length - questions.length };
 }
 
-
 /** Reads an uploaded image/PDF page and extracts every multiple-choice question with Gemini. */
 export const teacherExtractQuestions = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         token: z.string().min(10).max(200),
         unit: Unit,
         level: Level,
         fileName: z.string().max(255),
-        file: z.string().max(15_000_000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
+        file: z
+          .string()
+          .max(15_000_000)
+          .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
       })
       .parse(d),
   )
@@ -385,7 +395,12 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     ].join("\n");
 
     const firstRaw = await callGeminiForQuestionPage(
-      apiKey, model, data.file, commonInstructions, QUESTION_OUTPUT_SCHEMA, 14_000,
+      apiKey,
+      model,
+      data.file,
+      commonInstructions,
+      QUESTION_OUTPUT_SCHEMA,
+      14_000,
     );
     const first = parseGeminiPageOutput(firstRaw);
 
@@ -406,17 +421,26 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
         text: question.text,
         options: question.options,
       }));
-      const supplementPrompt = commonInstructions +
-        "\n\nمراجعة استكمال إلزامية: العدد الكلي الذي رصده فحص الصفحة هو " + targetCount +
+      const supplementPrompt =
+        commonInstructions +
+        "\n\nمراجعة استكمال إلزامية: العدد الكلي الذي رصده فحص الصفحة هو " +
+        targetCount +
         " سؤالًا مختلفًا.\nتم استخراج الأسئلة التالية بالفعل، فلا تكرر أيًا منها:\n" +
         JSON.stringify(alreadyFound) +
         "\nأعد فحص الصورة كاملة وابحث عن الأسئلة التي لم تظهر في القائمة السابقة فقط. أعد الأسئلة الناقصة في questions فقط." +
-        "\nيجب أن يظل detected_question_count هو العدد الكلي في الصفحة (" + targetCount + ")، وليس عدد الأسئلة الناقصة." +
+        "\nيجب أن يظل detected_question_count هو العدد الكلي في الصفحة (" +
+        targetCount +
+        ")، وليس عدد الأسئلة الناقصة." +
         "\nإذا وجدت سؤالًا واضحًا لم يرد في القائمة، أضفه كاملًا. لا تكرر سؤالًا موجودًا لمجرد اختلاف بسيط في المسافات أو علامات الترقيم." +
         "\nلا تعتبر السؤال مفقودًا لمجرد وجود رسم؛ استخرج نصه وحدد الرسم في diagram_regions.";
 
       const supplementRaw = await callGeminiForQuestionPage(
-        apiKey, model, data.file, supplementPrompt, QUESTION_OUTPUT_SCHEMA, 14_000,
+        apiKey,
+        model,
+        data.file,
+        supplementPrompt,
+        QUESTION_OUTPUT_SCHEMA,
+        14_000,
       );
       const supplement = parseGeminiPageOutput(supplementRaw);
       mergedQuestions = [...mergedQuestions, ...supplement.questions];
@@ -430,19 +454,29 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     const deduplicated = deduplicateModelQuestions(mergedQuestions);
     let fullPageFallbacks = 0;
     const finalQuestions = deduplicated.questions.map((question) => ({
-      lesson: lessons.find((lesson) =>
-        lesson === question.lesson.trim() || question.lesson.startsWith(lesson.split(" ")[0] ?? lesson)
-      ) ?? lessons[0] ?? "",
+      lesson:
+        lessons.find(
+          (lesson) =>
+            lesson === question.lesson.trim() ||
+            question.lesson.startsWith(lesson.split(" ")[0] ?? lesson),
+        ) ??
+        lessons[0] ??
+        "",
       text: clean(question.text),
       options: question.options.map((option) => clean(option).replace(/^`(.*)`$/, "$1")),
       answer: question.answer,
       diagram_regions: (() => {
-        const regions = question.diagram_regions.map((region) => DiagramRegionSchema.safeParse(region));
-        if ((question.has_diagram && !regions.length) || regions.some((region) => !region.success)) {
+        const regions = question.diagram_regions.map((region) =>
+          DiagramRegionSchema.safeParse(region),
+        );
+        if (
+          (question.has_diagram && !regions.length) ||
+          regions.some((region) => !region.success)
+        ) {
           fullPageFallbacks += 1;
           return [{ x: 0, y: 0, width: 1000, height: 1000, alt: "الرسم الأصلي في صفحة السؤال" }];
         }
-        return regions.flatMap((region) => region.success ? [region.data] : []);
+        return regions.flatMap((region) => (region.success ? [region.data] : []));
       })(),
     }));
 
@@ -461,8 +495,15 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
 
 /** Saves reviewed questions into the chosen unit and level. */
 export const teacherSaveQuestions = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
-    z.object({ token: z.string().min(10).max(200), unit: Unit, level: Level, questions: z.array(Question).min(1).max(100) }).parse(d),
+  .validator((d) =>
+    z
+      .object({
+        token: z.string().min(10).max(200),
+        unit: Unit,
+        level: Level,
+        questions: z.array(Question).min(1).max(100),
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
@@ -473,7 +514,7 @@ export const teacherSaveQuestions = createServerFn({ method: "POST" })
     const rows = data.questions.map((q) => ({
       unit: data.unit,
       level: data.level,
-      lesson: lessons.includes(q.lesson) ? q.lesson : lessons[0] ?? "",
+      lesson: lessons.includes(q.lesson) ? q.lesson : (lessons[0] ?? ""),
       text: q.text,
       options: q.options,
       answer: q.answer,
@@ -485,7 +526,7 @@ export const teacherSaveQuestions = createServerFn({ method: "POST" })
   });
 
 export const teacherListQuestions = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -499,7 +540,7 @@ export const teacherListQuestions = createServerFn({ method: "POST" })
   });
 
 export const teacherDeleteQuestion = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200), id: z.number().int() }).parse(d))
+  .validator((d) => z.object({ token: z.string().min(10).max(200), id: z.number().int() }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);

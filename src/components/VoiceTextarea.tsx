@@ -4,6 +4,17 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { transcribeAudio } from "@/lib/transcription.functions";
 
+type SpeechRecognitionAlternativeLike = { transcript: string };
+type SpeechRecognitionResultLike = {
+  readonly 0: SpeechRecognitionAlternativeLike;
+  readonly isFinal: boolean;
+};
+type SpeechRecognitionEventLike = {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+};
+type SpeechRecognitionErrorEventLike = { error: string };
+
 type SpeechRecognitionLike = {
   lang: string;
   continuous: boolean;
@@ -12,22 +23,28 @@ type SpeechRecognitionLike = {
   start: () => void;
   stop: () => void;
   abort: () => void;
-  onresult: ((event: any) => void) | null;
-  onerror: ((event: any) => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
+};
+
+type BrowserWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitAudioContext?: typeof AudioContext;
 };
 
 function getRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
   if (typeof window === "undefined") return null;
-  const w = window as any;
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+  const browserWindow = window as BrowserWindow;
+  return browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition ?? null;
 }
 
 function canRecord() {
   if (typeof window === "undefined") return false;
-  const w = window as any;
-  const hasMic = typeof navigator?.mediaDevices?.getUserMedia === "function";
-  return hasMic && Boolean(w.AudioContext ?? w.webkitAudioContext);
+  const browserWindow = window as BrowserWindow;
+  const hasMic = typeof navigator.mediaDevices?.getUserMedia === "function";
+  return hasMic && Boolean(window.AudioContext ?? browserWindow.webkitAudioContext);
 }
 
 function joinText(existing: string, addition: string) {
@@ -245,8 +262,10 @@ export function VoiceTextarea({
     }
 
     try {
-      const Ctx = (window as any).AudioContext ?? (window as any).webkitAudioContext;
-      const ctx: AudioContext = new Ctx();
+      const browserWindow = window as BrowserWindow;
+      const AudioContextCtor = window.AudioContext ?? browserWindow.webkitAudioContext;
+      if (!AudioContextCtor) throw new Error("Audio recording is not supported in this browser.");
+      const ctx = new AudioContextCtor();
       const source = ctx.createMediaStreamSource(stream);
       const node = ctx.createScriptProcessor(4096, 1, 1);
       pcmRef.current = [];
@@ -323,7 +342,9 @@ export function VoiceTextarea({
     try {
       rec = new Ctor();
     } catch {
-      toast.error("Voice input could not be started in this browser. Please type your answer instead.");
+      toast.error(
+        "Voice input could not be started in this browser. Please type your answer instead.",
+      );
       return;
     }
 
@@ -336,10 +357,11 @@ export function VoiceTextarea({
     finalRef.current = "";
     setInterim("");
 
-    rec.onresult = (event: any) => {
+    rec.onresult = (event: SpeechRecognitionEventLike) => {
       let interimText = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
+        if (!result) continue;
         const transcript = result[0]?.transcript ?? "";
         if (result.isFinal) {
           finalRef.current = joinText(finalRef.current, transcript);
@@ -351,8 +373,8 @@ export function VoiceTextarea({
       onChange(joinText(baseRef.current, cleanTranscript(finalRef.current)));
     };
 
-    rec.onerror = (event: any) => {
-      const code = event?.error;
+    rec.onerror = (event: SpeechRecognitionErrorEventLike) => {
+      const code = event.error;
       if (code === "not-allowed" || code === "service-not-allowed") {
         toast.error(
           "Microphone access was blocked. Allow microphone permission in your browser settings to use voice input.",
@@ -480,8 +502,8 @@ export function VoiceTextarea({
 
       {!supported && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Voice input is not supported in this browser. Please type your answer, or use Chrome, Edge,
-          or Safari.
+          Voice input is not supported in this browser. Please type your answer, or use Chrome,
+          Edge, or Safari.
         </p>
       )}
     </div>

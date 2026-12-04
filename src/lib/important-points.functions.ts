@@ -32,10 +32,14 @@ export const getImportantPointsContent = createServerFn({ method: "GET" }).handl
 });
 
 export const teacherSaveImportantPoints = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
-    token: z.string().min(10).max(200),
-    content: contentSchema,
-  }).parse(d))
+  .validator((d) =>
+    z
+      .object({
+        token: z.string().min(10).max(200),
+        content: contentSchema,
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -43,17 +47,21 @@ export const teacherSaveImportantPoints = createServerFn({ method: "POST" })
     const { data: bucket, error: bucketError } = await supabaseAdmin.storage.getBucket(BUCKET);
     if (!bucket) {
       const { error } = await supabaseAdmin.storage.createBucket(BUCKET, {
-        public: true, fileSizeLimit: 1024 * 1024, allowedMimeTypes: ["application/json"],
+        public: true,
+        fileSizeLimit: 1024 * 1024,
+        allowedMimeTypes: ["application/json"],
       });
       if (error) throw new Error("تعذّر تجهيز مساحة حفظ المحتوى.");
     } else if (bucketError) {
       throw new Error("تعذّر الوصول إلى مساحة حفظ المحتوى.");
     }
-    const { error } = await supabaseAdmin.storage.from(BUCKET).upload(
-      FILE_PATH,
-      new Blob([JSON.stringify(data.content)], { type: "application/json" }),
-      { contentType: "application/json", cacheControl: "60", upsert: true },
-    );
+    const { error } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .upload(FILE_PATH, new Blob([JSON.stringify(data.content)], { type: "application/json" }), {
+        contentType: "application/json",
+        cacheControl: "60",
+        upsert: true,
+      });
     if (error) throw new Error("تعذّر حفظ التعديلات.");
     return { ok: true };
   });

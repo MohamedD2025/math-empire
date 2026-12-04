@@ -19,7 +19,9 @@ export function TipOfTheDay() {
           <span className="font-display text-xs font-semibold uppercase tracking-widest text-primary">
             معلومة رياضية اليوم
           </span>
-          <p className="text-sm leading-relaxed text-foreground" dir="rtl">{TIPS[index]}</p>
+          <p className="text-sm leading-relaxed text-foreground" dir="rtl">
+            {TIPS[index]}
+          </p>
         </div>
       </div>
     </section>

@@ -74,7 +74,8 @@ function drawLaurel(g: CanvasRenderingContext2D, cx: number, cy: number, rx: num
   const stem = "rgba(212,175,55,0.85)";
   const leaf = "rgba(232,199,102,0.95)";
   const berry = "rgba(255,224,150,0.95)";
-  const leafLen = 40, leafWid = 15;
+  const leafLen = 40,
+    leafWid = 15;
 
   function leafAt(x: number, y: number, rot: number) {
     g.save();
@@ -93,7 +94,8 @@ function drawLaurel(g: CanvasRenderingContext2D, cx: number, cy: number, rx: num
       const th = ((62 - 124 * (i / 64)) * Math.PI) / 180;
       const x = cx + side * rx * Math.cos(th);
       const y = cy + ry * Math.sin(th);
-      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
     }
     g.strokeStyle = stem;
     g.lineWidth = 8;
@@ -137,7 +139,8 @@ function drawEasy(g: CanvasRenderingContext2D, W: number, H: number) {
 
   const rnd = rng(11);
   for (let i = 0; i < 90; i++) {
-    const x = rnd() * W, y = rnd() * H;
+    const x = rnd() * W,
+      y = rnd() * H;
     g.beginPath();
     g.arc(x, y, rnd() * 2.4 + 0.6, 0, Math.PI * 2);
     g.fillStyle = `rgba(200,225,255,${0.15 + rnd() * 0.5})`;
@@ -167,7 +170,8 @@ function drawMedium(g: CanvasRenderingContext2D, W: number, H: number) {
     g.beginPath();
     for (let x = 0; x <= W; x += 12) {
       const yy = y + Math.sin((x / W) * Math.PI * 14 + y / 90) * 9;
-      if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+      if (x === 0) g.moveTo(x, yy);
+      else g.lineTo(x, yy);
     }
     g.stroke();
   }
@@ -194,7 +198,12 @@ function drawMedium(g: CanvasRenderingContext2D, W: number, H: number) {
   g.fillRect(0, 0, W, H);
 
   // corner flourishes
-  for (const [cx, cy, sx, sy] of [[90, 90, 1, 1], [W - 90, 90, -1, 1], [90, H - 90, 1, -1], [W - 90, H - 90, -1, -1]] as const) {
+  for (const [cx, cy, sx, sy] of [
+    [90, 90, 1, 1],
+    [W - 90, 90, -1, 1],
+    [90, H - 90, 1, -1],
+    [W - 90, H - 90, -1, -1],
+  ] as const) {
     g.save();
     g.translate(cx, cy);
     g.scale(sx, sy);
@@ -215,14 +224,29 @@ function drawMedium(g: CanvasRenderingContext2D, W: number, H: number) {
   }
 }
 
-function flame(g: CanvasRenderingContext2D, x: number, baseY: number, w: number, h: number, top: string, bottom: string) {
+function flame(
+  g: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  w: number,
+  h: number,
+  top: string,
+  bottom: string,
+) {
   const grd = g.createLinearGradient(0, baseY - h, 0, baseY);
   grd.addColorStop(0, top);
   grd.addColorStop(1, bottom);
   g.fillStyle = grd;
   g.beginPath();
   g.moveTo(x - w / 2, baseY);
-  g.bezierCurveTo(x - w / 2, baseY - h * 0.45, x - w * 0.16, baseY - h * 0.72, x - w * 0.04, baseY - h);
+  g.bezierCurveTo(
+    x - w / 2,
+    baseY - h * 0.45,
+    x - w * 0.16,
+    baseY - h * 0.72,
+    x - w * 0.04,
+    baseY - h,
+  );
   g.bezierCurveTo(x + w * 0.14, baseY - h * 0.68, x + w / 2, baseY - h * 0.4, x + w / 2, baseY);
   g.closePath();
   g.fill();
@@ -266,7 +290,15 @@ function drawHard(g: CanvasRenderingContext2D, W: number, H: number) {
     g.save();
     g.translate(x, -10);
     g.rotate(Math.PI);
-    flame(g, 0, 0, 70 + rnd() * 90, 90 + rnd() * 190 * sideBoost(x), "rgba(190,80,255,0.55)", "rgba(90,10,120,0.6)");
+    flame(
+      g,
+      0,
+      0,
+      70 + rnd() * 90,
+      90 + rnd() * 190 * sideBoost(x),
+      "rgba(190,80,255,0.55)",
+      "rgba(90,10,120,0.6)",
+    );
     g.restore();
   }
 
@@ -294,7 +326,10 @@ function drawHard(g: CanvasRenderingContext2D, W: number, H: number) {
   g.fillRect(0, 0, W, H);
 }
 
-const BACKDROPS: Record<CertTheme, ((g: CanvasRenderingContext2D, W: number, H: number) => void) | null> = {
+const BACKDROPS: Record<
+  CertTheme,
+  ((g: CanvasRenderingContext2D, W: number, H: number) => void) | null
+> = {
   classic: null,
   easy: drawEasy,
   medium: drawMedium,
@@ -311,7 +346,12 @@ export type CertificateContent = {
 };
 
 /** Paints the whole certificate (background, frame, logo and Arabic text). */
-export function renderCertificate(g: CanvasRenderingContext2D, W: number, H: number, opts: CertificateContent) {
+export function renderCertificate(
+  g: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  opts: CertificateContent,
+) {
   const theme: CertTheme = opts.theme ?? "classic";
   const pal = PALETTES[theme];
   const custom = opts.custom;

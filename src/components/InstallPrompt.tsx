@@ -47,14 +47,26 @@ export function InstallPrompt() {
   };
 
   return (
-    <div dir="rtl" className="fixed inset-x-3 top-3 z-[60] mx-auto max-w-md rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-lg">
+    <div
+      dir="rtl"
+      className="fixed inset-x-3 top-3 z-[60] mx-auto max-w-md rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-lg"
+    >
       <div className="flex items-center gap-3">
-        <img src="/icon-192-82.webp" alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl" />
+        <img
+          src="/icon-192-82.webp"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="h-10 w-10 rounded-xl"
+        />
         <div className="flex-1 text-sm">
           <div className="font-semibold">ثبّت تطبيق Math Empire</div>
           <div className="text-muted-foreground text-xs">يفتح بسرعة من الشاشة الرئيسية</div>
         </div>
-        <button onClick={install} className="flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">
+        <button
+          onClick={install}
+          className="flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+        >
           <Download className="h-4 w-4" /> تثبيت
         </button>
         <button onClick={dismiss} aria-label="إغلاق" className="p-1 text-muted-foreground">
@@ -65,8 +77,8 @@ export function InstallPrompt() {
         <div className="mt-3 rounded-xl bg-muted p-3 text-xs leading-6">
           {mode === "inapp" ? (
             <>
-              أنت فاتح الموقع من داخل تطبيق (واتساب/فيسبوك). اضغط على النقاط الثلاث واختار
-              «فتح في المتصفح» (Chrome أو Safari)، أو انسخ الرابط: <b dir="ltr">{OFFICIAL_URL}</b>
+              أنت فاتح الموقع من داخل تطبيق (واتساب/فيسبوك). اضغط على النقاط الثلاث واختار «فتح في
+              المتصفح» (Chrome أو Safari)، أو انسخ الرابط: <b dir="ltr">{OFFICIAL_URL}</b>
               <button
                 className="mt-2 block rounded-lg bg-primary px-3 py-1 text-primary-foreground"
                 onClick={() => navigator.clipboard?.writeText(OFFICIAL_URL)}

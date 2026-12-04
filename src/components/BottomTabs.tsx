@@ -1,8 +1,22 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  FileCheck, BookOpen, Users, MessagesSquare, Video, UserCircle,
-  History, Trophy, Lightbulb, GraduationCap, Info, LayoutGrid, X, Sparkles, FileText, BookMarked,
+  FileCheck,
+  BookOpen,
+  Users,
+  MessagesSquare,
+  Video,
+  UserCircle,
+  History,
+  Trophy,
+  Lightbulb,
+  GraduationCap,
+  Info,
+  LayoutGrid,
+  X,
+  Sparkles,
+  FileText,
+  BookMarked,
 } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
 
@@ -36,17 +50,24 @@ export function BottomTabs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const moreActive = moreTabs.some((t) => pathname.startsWith(t.to));
 
-  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
   useEffect(() => {
     const prev = document.body.style.paddingBottom;
     document.body.style.paddingBottom = "calc(5rem + env(safe-area-inset-bottom))";
-    return () => { document.body.style.paddingBottom = prev; };
+    return () => {
+      document.body.style.paddingBottom = prev;
+    };
   }, []);
 
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
+        <div
+          className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
+          onClick={() => setOpen(false)}
+        />
       )}
       {open && (
         <div
@@ -81,7 +102,7 @@ export function BottomTabs() {
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className={itemCls + ((open || moreActive) ? " bg-primary/15 text-primary" : "")}
+            className={itemCls + (open || moreActive ? " bg-primary/15 text-primary" : "")}
           >
             {open ? <X className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}
             <span className="whitespace-nowrap leading-none">المزيد</span>

@@ -9,7 +9,11 @@ export type ImportedZipQuestion = {
 };
 
 type ZipEntry = {
-  name: string; method: number; compressedSize: number; uncompressedSize: number; localOffset: number;
+  name: string;
+  method: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  localOffset: number;
 };
 const decoder = new TextDecoder("utf-8");
 
@@ -18,7 +22,10 @@ function entriesFromZip(buffer: ArrayBuffer): ZipEntry[] {
   const floor = Math.max(0, view.byteLength - 65_557);
   let end = -1;
   for (let i = view.byteLength - 22; i >= floor; i -= 1) {
-    if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
   }
   if (end < 0) throw new Error("ملف ZIP غير صالح أو غير مكتمل.");
   const count = view.getUint16(end + 10, true);
@@ -38,7 +45,8 @@ function entriesFromZip(buffer: ArrayBuffer): ZipEntry[] {
     if (!name.endsWith("/")) {
       if (uncompressedSize > 3_000_000) throw new Error("ملف داخل ZIP أكبر من الحد المسموح.");
       totalUncompressed += uncompressedSize;
-      if (totalUncompressed > 20 * 1024 * 1024) throw new Error("الحجم الإجمالي للملفات داخل ZIP أكبر من الحد المسموح.");
+      if (totalUncompressed > 20 * 1024 * 1024)
+        throw new Error("الحجم الإجمالي للملفات داخل ZIP أكبر من الحد المسموح.");
       result.push({ name, method, compressedSize, uncompressedSize, localOffset });
     }
     cursor += 46 + nameLength + extraLength + commentLength;
@@ -55,7 +63,9 @@ async function readZipEntry(buffer: ArrayBuffer, entry: ZipEntry): Promise<Uint8
   let output: Uint8Array;
   if (entry.method === 0) output = compressed.slice();
   else if (entry.method === 8 && typeof DecompressionStream !== "undefined") {
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const stream = new Blob([compressed])
+      .stream()
+      .pipeThrough(new DecompressionStream("deflate-raw"));
     output = new Uint8Array(await new Response(stream).arrayBuffer());
   } else throw new Error("طريقة ضغط أحد ملفات ZIP غير مدعومة.");
   if (output.length !== entry.uncompressedSize) throw new Error("حجم ملف داخل ZIP غير مطابق.");
@@ -64,13 +74,21 @@ async function readZipEntry(buffer: ArrayBuffer, entry: ZipEntry): Promise<Uint8
 
 function imageDataUrl(bytes: Uint8Array, name: string) {
   const ext = name.toLowerCase().split(".").pop();
-  const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "";
+  const mime =
+    ext === "jpg" || ext === "jpeg"
+      ? "image/jpeg"
+      : ext === "webp"
+        ? "image/webp"
+        : ext === "png"
+          ? "image/png"
+          : "";
   if (!mime) throw new Error("صيغة صورة غير مدعومة: " + name);
   if (Math.ceil(bytes.length / 3) * 4 > 2_999_000) {
     throw new Error("إحدى صور الأسئلة أكبر من الحد المسموح.");
   }
   let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return `data:${mime};base64,${btoa(binary)}`;
 }
 
@@ -82,14 +100,24 @@ function parseQuestion(raw: string) {
   const block = /^الاختيارات:\s*([\s\S]*?)\r?\n\s*الصور:/m.exec(raw)?.[1] ?? "";
   const options: string[] = [];
   let answer = -1;
-  for (const line of block.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
+  for (const line of block
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)) {
     const m = /^[أبجد]\s*[.、)]\s*(.+)$/.exec(line);
     if (!m) continue;
     if (/[—–-]\s*الإجابة الصحيحة\s*$/.test(m[1]!)) answer = options.length;
     options.push(m[1]!.replace(/\s*[—–-]\s*الإجابة الصحيحة\s*$/, "").trim());
   }
-  if (![1, 2, 3, 4].includes(unit) || !level || !lesson || !text || options.length !== 4 ||
-      new Set(options).size !== 4 || answer < 0) {
+  if (
+    ![1, 2, 3, 4].includes(unit) ||
+    !level ||
+    !lesson ||
+    !text ||
+    options.length !== 4 ||
+    new Set(options).size !== 4 ||
+    answer < 0
+  ) {
     throw new Error("تعذّر قراءة سؤال أو اختياراته من ملف ZIP.");
   }
   const captions = new Map<string, string>();
@@ -98,7 +126,15 @@ function parseQuestion(raw: string) {
     const m = /^\s*([^\s]+\.(?:png|jpe?g|webp))\s+[—–-]\s+(.+?)\s*$/.exec(line);
     if (m) captions.set(m[1]!, m[2]!);
   }
-  return { unit, level: level as ImportedZipQuestion["level"], lesson, text, options, answer, captions };
+  return {
+    unit,
+    level: level as ImportedZipQuestion["level"],
+    lesson,
+    text,
+    options,
+    answer,
+    captions,
+  };
 }
 
 export async function parseQuestionZip(file: File): Promise<ImportedZipQuestion[]> {

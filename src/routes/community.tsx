@@ -2,10 +2,32 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowBigUp, BarChart3, Download, FileText, Flag, ImageIcon, Loader2, MessageSquare, Paperclip, Pencil, Plus, RotateCw, ThumbsUp, Trash2, X } from "lucide-react";
+import {
+  ArrowBigUp,
+  BarChart3,
+  Download,
+  FileText,
+  Flag,
+  ImageIcon,
+  Loader2,
+  MessageSquare,
+  Paperclip,
+  Pencil,
+  Plus,
+  RotateCw,
+  ThumbsUp,
+  Trash2,
+  X,
+} from "lucide-react";
 import { MathText } from "@/components/MathText";
 import { detectDir } from "@/lib/text-direction";
-import { ALLOWED_EXT, MIME_BY_EXT, extOf, isPreviewableImage, validateLocalFile } from "@/lib/community-files";
+import {
+  ALLOWED_EXT,
+  MIME_BY_EXT,
+  extOf,
+  isPreviewableImage,
+  validateLocalFile,
+} from "@/lib/community-files";
 import { getCommunityAttachmentUrls, verifyCommunityUpload } from "@/lib/community-files.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { useSession } from "@/hooks/useSession";
@@ -14,8 +36,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bot } from "lucide-react";
 import { getHelpfulCounts } from "@/lib/community-helpful.functions";
 import { getCommunityVoters } from "@/lib/community-voters.functions";
-import { Avatar, AuthorChip, useIdentities, type Identity } from "@/lib/profiles";
-import { teacherDeleteCommunityItem, teacherDeleteAllCommunityContent } from "@/lib/community-moderation.functions";
+import { Avatar, AuthorChip } from "@/lib/profiles";
+import { useIdentities, type Identity } from "@/lib/identity";
+import {
+  teacherDeleteCommunityItem,
+  teacherDeleteAllCommunityContent,
+} from "@/lib/community-moderation.functions";
 import { TeacherLogin } from "@/components/TeacherCodeForm";
 import { ShieldCheck } from "lucide-react";
 
@@ -30,7 +56,8 @@ export const Route = createFileRoute("/community")({
       { property: "og:title", content: "Math Students Community | Math Empire" },
       {
         property: "og:description",
-        content: "A members-only space for math students to ask questions, share explanations and vote on helpful posts.",
+        content:
+          "A members-only space for math students to ask questions, share explanations and vote on helpful posts.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -74,8 +101,23 @@ type Reply = {
   created_at: string;
   updated_at: string;
 };
-type Poll = { id: string; post_id: string; question: string; community_poll_options: { id: string; label: string; position: number }[] };
+type Poll = {
+  id: string;
+  post_id: string;
+  question: string;
+  community_poll_options: { id: string; label: string; position: number }[];
+};
 type Helpful = { id: string; user_id: string; post_id: string | null; reply_id: string | null };
+
+const EMPTY_POSTS: Post[] = [];
+const EMPTY_REPLIES: Reply[] = [];
+const EMPTY_HELPFUL: Helpful[] = [];
+const EMPTY_HELPFUL_COUNTS = new Map<string, number>();
+const EMPTY_VOTE_COUNTS = new Map<string, number>();
+const EMPTY_MY_VOTES = new Set<string>();
+const EMPTY_POLLS = new Map<string, Poll>();
+const EMPTY_MY_POLL_VOTES = new Map<string, string>();
+const EMPTY_POLL_COUNTS = new Map<string, number>();
 
 const catLabel = (v: string) => {
   const c = CATEGORIES.find((x) => x.value === v);
@@ -83,7 +125,9 @@ const catLabel = (v: string) => {
 };
 const fmt = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 const parseTags = (s: string) =>
   Array.from(
@@ -97,7 +141,11 @@ const parseTags = (s: string) =>
   ).slice(0, 8);
 
 const fmtSize = (n: number | null) =>
-  n == null ? "" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+  n == null
+    ? ""
+    : n < 1024 * 1024
+      ? `${Math.max(1, Math.round(n / 1024))} KB`
+      : `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 function AttachmentCard({ post }: { post: Post }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -110,7 +158,10 @@ function AttachmentCard({ post }: { post: Post }) {
     let active = true;
     setPreviewUrl(null);
     setPreviewFailed(false);
-    if (!attachmentPath || !isImage) return () => { active = false; };
+    if (!attachmentPath || !isImage)
+      return () => {
+        active = false;
+      };
 
     void signAttachments({ data: { paths: [attachmentPath] } })
       .then(({ urls }) => {
@@ -126,15 +177,19 @@ function AttachmentCard({ post }: { post: Post }) {
         if (active) setPreviewFailed(true);
       });
 
-    return () => { active = false; };
-  }, [attachmentPath, isImage]);
+    return () => {
+      active = false;
+    };
+  }, [attachmentPath, isImage, signAttachments]);
 
   if (!attachmentPath) return null;
   const open = async () => {
     const path = post.attachment_path;
     if (!path) return;
     try {
-      const { urls } = await signAttachments({ data: { paths: [path], download: post.attachment_name ?? true } });
+      const { urls } = await signAttachments({
+        data: { paths: [path], download: post.attachment_name ?? true },
+      });
       const signedUrl = urls.find((file) => file.path === path)?.signedUrl;
       if (!signedUrl) {
         toast.error("Couldn't open the file.");
@@ -150,7 +205,12 @@ function AttachmentCard({ post }: { post: Post }) {
     return (
       <figure className="mt-3 w-full max-w-2xl overflow-hidden rounded-md border border-border bg-secondary/30">
         {previewUrl ? (
-          <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="block bg-background/40">
+          <a
+            href={previewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block bg-background/40"
+          >
             <img
               src={previewUrl}
               alt={post.attachment_name ?? "صورة مرفقة بالمنشور"}
@@ -166,8 +226,12 @@ function AttachmentCard({ post }: { post: Post }) {
         )}
         <figcaption className="flex min-w-0 items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
           <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
-          <span dir="auto" className="min-w-0 flex-1 truncate">{post.attachment_name}</span>
-          {post.attachment_size != null && <span className="shrink-0">{fmtSize(post.attachment_size)}</span>}
+          <span dir="auto" className="min-w-0 flex-1 truncate">
+            {post.attachment_name}
+          </span>
+          {post.attachment_size != null && (
+            <span className="shrink-0">{fmtSize(post.attachment_size)}</span>
+          )}
         </figcaption>
       </figure>
     );
@@ -183,9 +247,12 @@ function AttachmentCard({ post }: { post: Post }) {
         <FileText className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span dir="auto" className="block truncate text-sm font-medium text-foreground">{post.attachment_name}</span>
+        <span dir="auto" className="block truncate text-sm font-medium text-foreground">
+          {post.attachment_name}
+        </span>
         <span className="block text-xs uppercase text-muted-foreground">
-          {post.attachment_type}{post.attachment_size != null && ` · ${fmtSize(post.attachment_size)}`}
+          {post.attachment_type}
+          {post.attachment_size != null && ` · ${fmtSize(post.attachment_size)}`}
         </span>
       </span>
       <Download className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -233,7 +300,8 @@ function CommunityPage() {
   const [deletingAll, setDeletingAll] = useState(false);
   async function teacherDelete(kind: "post" | "reply", id: string) {
     if (!teacherToken) return;
-    if (!window.confirm(kind === "post" ? "حذف هذا المنشور نهائيًا؟" : "حذف هذا الرد نهائيًا؟")) return;
+    if (!window.confirm(kind === "post" ? "حذف هذا المنشور نهائيًا؟" : "حذف هذا الرد نهائيًا؟"))
+      return;
     try {
       await teacherDeleteFn({ data: { token: teacherToken, kind, id } });
       refreshRef.current?.();
@@ -244,7 +312,13 @@ function CommunityPage() {
   }
 
   async function teacherDeleteAll() {
-    if (!teacherToken || !window.confirm("سيتم حذف كل منشورات المجتمع والردود والاستطلاعات والمرفقات المرتبطة بها نهائيًا. هل تريد المتابعة؟")) return;
+    if (
+      !teacherToken ||
+      !window.confirm(
+        "سيتم حذف كل منشورات المجتمع والردود والاستطلاعات والمرفقات المرتبطة بها نهائيًا. هل تريد المتابعة؟",
+      )
+    )
+      return;
     setDeletingAll(true);
     try {
       const result = await teacherDeleteAllFn({ data: { token: teacherToken } });
@@ -252,7 +326,11 @@ function CommunityPage() {
       setEditing(null);
       setOpenId(null);
       await refreshRef.current?.();
-      toast.success(result.count ? "تم حذف محتوى المجتمع بالكامل (" + result.count + " منشور)" : "المجتمع لا يحتوي على منشورات");
+      toast.success(
+        result.count
+          ? "تم حذف محتوى المجتمع بالكامل (" + result.count + " منشور)"
+          : "المجتمع لا يحتوي على منشورات",
+      );
     } catch {
       toast.error("انتهت جلسة المدرس أو تعذّر حذف محتوى المجتمع.");
       setTeacherToken(null);
@@ -271,7 +349,11 @@ function CommunityPage() {
     enabled: Boolean(session),
     queryFn: async () => {
       const [p, r, h, c, v, vc] = await Promise.all([
-        supabase.from("community_posts").select("*").order("created_at", { ascending: false }).limit(500),
+        supabase
+          .from("community_posts")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(500),
         supabase.from("community_replies").select("*").order("created_at", { ascending: true }),
         supabase.from("community_helpful").select("id,user_id,post_id,reply_id"),
         fetchHelpfulCounts().catch(() => ({ data: null, error: "failed" })),
@@ -279,13 +361,19 @@ function CommunityPage() {
         supabase.rpc("community_vote_counts"),
       ]);
       const [pl, pv, pc] = await Promise.all([
-        supabase.from("community_polls").select("id,post_id,question,community_poll_options(id,label,position)"),
+        supabase
+          .from("community_polls")
+          .select("id,post_id,question,community_poll_options(id,label,position)"),
         supabase.from("community_poll_votes").select("poll_id,option_id"),
         supabase.rpc("community_poll_counts"),
       ]);
       const polls = new Map<string, Poll>(((pl.data ?? []) as Poll[]).map((x) => [x.post_id, x]));
-      const myPollVotes = new Map<string, string>((pv.data ?? []).map((x) => [x.poll_id, x.option_id]));
-      const pollCounts = new Map<string, number>((pc.data ?? []).map((x) => [x.option_id, Number(x.vote_count)]));
+      const myPollVotes = new Map<string, string>(
+        (pv.data ?? []).map((x) => [x.poll_id, x.option_id]),
+      );
+      const pollCounts = new Map<string, number>(
+        (pc.data ?? []).map((x) => [x.option_id, Number(x.vote_count)]),
+      );
       if (v.error) throw v.error;
       const voteCounts = new Map<string, number>();
       (vc.data ?? []).forEach((row) => voteCounts.set(row.post_id, Number(row.vote_count)));
@@ -295,12 +383,26 @@ function CommunityPage() {
       if (h.error) throw h.error;
       const helpfulCounts = new Map<string, number>();
       if (!c.error && c.data) {
-        for (const row of c.data as { post_id: string | null; reply_id: string | null; helpful_count: number }[]) {
+        for (const row of c.data as {
+          post_id: string | null;
+          reply_id: string | null;
+          helpful_count: number;
+        }[]) {
           const key = row.post_id ?? row.reply_id;
           if (key) helpfulCounts.set(key, Number(row.helpful_count));
         }
       }
-      return { posts: p.data as Post[], replies: r.data as Reply[], helpful: h.data as Helpful[], helpfulCounts, voteCounts, myVotes, polls, myPollVotes, pollCounts };
+      return {
+        posts: p.data as Post[],
+        replies: r.data as Reply[],
+        helpful: h.data as Helpful[],
+        helpfulCounts,
+        voteCounts,
+        myVotes,
+        polls,
+        myPollVotes,
+        pollCounts,
+      };
     },
   });
 
@@ -316,7 +418,9 @@ function CommunityPage() {
       if (!a.includes(u)) a.push(u);
       m.set(k, a);
     };
-    const post = new Map<string, string[]>(), help = new Map<string, string[]>(), poll = new Map<string, string[]>();
+    const post = new Map<string, string[]>(),
+      help = new Map<string, string[]>(),
+      poll = new Map<string, string[]>();
     votersQ.data?.postVotes.forEach((x) => add(post, x.post_id, x.user_id));
     votersQ.data?.helpful.forEach((x) => add(help, x.post_id ?? x.reply_id, x.user_id));
     votersQ.data?.pollVotes.forEach((x) => add(poll, x.option_id, x.user_id));
@@ -355,23 +459,30 @@ function CommunityPage() {
   // The assistant reply arrives as a new reply row, delivered by the realtime subscription above.
   const refreshForAssistant = () => {};
 
-  const posts = data.data?.posts ?? [];
-  const replies = data.data?.replies ?? [];
-  const helpful = data.data?.helpful ?? [];
-  const helpfulCounts = data.data?.helpfulCounts ?? new Map<string, number>();
-  const voteCounts = data.data?.voteCounts ?? new Map<string, number>();
-  const myVotes = data.data?.myVotes ?? new Set<string>();
-  const polls = data.data?.polls ?? new Map<string, Poll>();
-  const myPollVotes = data.data?.myPollVotes ?? new Map<string, string>();
-  const pollCounts = data.data?.pollCounts ?? new Map<string, number>();
+  const posts = data.data?.posts ?? EMPTY_POSTS;
+  const replies = data.data?.replies ?? EMPTY_REPLIES;
+  const helpful = data.data?.helpful ?? EMPTY_HELPFUL;
+  const helpfulCounts = data.data?.helpfulCounts ?? EMPTY_HELPFUL_COUNTS;
+  const voteCounts = data.data?.voteCounts ?? EMPTY_VOTE_COUNTS;
+  const myVotes = data.data?.myVotes ?? EMPTY_MY_VOTES;
+  const polls = data.data?.polls ?? EMPTY_POLLS;
+  const myPollVotes = data.data?.myPollVotes ?? EMPTY_MY_POLL_VOTES;
+  const pollCounts = data.data?.pollCounts ?? EMPTY_POLL_COUNTS;
 
   const allTags = useMemo(() => {
     const m = new Map<string, number>();
     posts.forEach((p) => p.tags.forEach((t) => m.set(t, (m.get(t) ?? 0) + 1)));
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([t]) => t);
+    return [...m.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([t]) => t);
   }, [posts]);
 
-  const { data: identities } = useIdentities([...posts.map((x) => x.user_id), ...replies.filter((x) => !x.is_ai).map((x) => x.user_id), ...[...voters.post.values(), ...voters.help.values(), ...voters.poll.values()].flat()]);
+  const { data: identities } = useIdentities([
+    ...posts.map((x) => x.user_id),
+    ...replies.filter((x) => !x.is_ai).map((x) => x.user_id),
+    ...[...voters.post.values(), ...voters.help.values(), ...voters.poll.values()].flat(),
+  ]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = posts.filter((p) => {
@@ -421,12 +532,21 @@ function CommunityPage() {
       const votes = new Set(old.myVotes);
       const counts = new Map(old.voteCounts);
       const n = counts.get(postId) ?? 0;
-      if (voted) { votes.delete(postId); counts.set(postId, Math.max(0, n - 1)); }
-      else { votes.add(postId); counts.set(postId, n + 1); }
+      if (voted) {
+        votes.delete(postId);
+        counts.set(postId, Math.max(0, n - 1));
+      } else {
+        votes.add(postId);
+        counts.set(postId, n + 1);
+      }
       return { ...old, myVotes: votes, voteCounts: counts };
     });
     const { error } = voted
-      ? await supabase.from("community_votes").delete().eq("post_id", postId).eq("user_id", user!.id)
+      ? await supabase
+          .from("community_votes")
+          .delete()
+          .eq("post_id", postId)
+          .eq("user_id", user!.id)
       : await supabase.from("community_votes").insert({ post_id: postId, user_id: user!.id });
     if (error && error.code !== "23505") toast.error("Couldn't update your vote.");
     refresh();
@@ -436,7 +556,10 @@ function CommunityPage() {
     if (myPollVotes.get(pollId) === optionId) return;
     const { error } = await supabase
       .from("community_poll_votes")
-      .upsert({ poll_id: pollId, option_id: optionId, user_id: user!.id }, { onConflict: "poll_id,user_id" });
+      .upsert(
+        { poll_id: pollId, option_id: optionId, user_id: user!.id },
+        { onConflict: "poll_id,user_id" },
+      );
     if (error) toast.error("Couldn't save your answer.");
     refresh();
   }
@@ -466,25 +589,49 @@ function CommunityPage() {
         <div className="flex flex-wrap items-end justify-between gap-4" dir="rtl">
           <div>
             <h1 className="text-3xl font-semibold">المجتمع</h1>
-            <p className="mt-1 text-lg font-medium text-primary" dir="rtl">مجتمع طلاب الرياضيات</p>
+            <p className="mt-1 text-lg font-medium text-primary" dir="rtl">
+              مجتمع طلاب الرياضيات
+            </p>
             <p className="mt-1 text-sm text-muted-foreground">
               اسأل عن الرياضيات، شارك الشروحات والحلول وملفات المذاكرة.
             </p>
             {teacherToken ? (
-              <button onClick={() => setTeacherToken(null)} className="mt-2 flex items-center gap-1 rounded-md border border-primary/40 px-3 py-1.5 text-xs text-primary">
+              <button
+                onClick={() => setTeacherToken(null)}
+                className="mt-2 flex items-center gap-1 rounded-md border border-primary/40 px-3 py-1.5 text-xs text-primary"
+              >
                 <ShieldCheck className="h-4 w-4" /> خروج من وضع المدرس
               </button>
             ) : (
-              <button onClick={() => setShowTeacherLogin((v) => !v)} className="mt-2 flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+              <button
+                onClick={() => setShowTeacherLogin((v) => !v)}
+                className="mt-2 flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+              >
                 <ShieldCheck className="h-4 w-4" /> إشراف المدرس
               </button>
             )}
             {!teacherToken && showTeacherLogin && (
-              <div className="mt-2"><TeacherLogin onOk={(t) => { setTeacherToken(t); setShowTeacherLogin(false); }} /></div>
+              <div className="mt-2">
+                <TeacherLogin
+                  onOk={(t) => {
+                    setTeacherToken(t);
+                    setShowTeacherLogin(false);
+                  }}
+                />
+              </div>
             )}
             {teacherToken && (
-              <button disabled={deletingAll} onClick={() => void teacherDeleteAll()} className="mt-2 inline-flex items-center gap-2 rounded-md border border-destructive/50 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
-                {deletingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} حذف المحتوى بالكامل
+              <button
+                disabled={deletingAll}
+                onClick={() => void teacherDeleteAll()}
+                className="mt-2 inline-flex items-center gap-2 rounded-md border border-destructive/50 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+              >
+                {deletingAll ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}{" "}
+                حذف المحتوى بالكامل
               </button>
             )}
           </div>
@@ -530,7 +677,9 @@ function CommunityPage() {
               }
               if (newId && pollDraft) {
                 const pr = await supabase.rpc("create_community_poll", {
-                  _post_id: newId, _question: pollDraft.question, _options: pollDraft.options,
+                  _post_id: newId,
+                  _question: pollDraft.question,
+                  _options: pollDraft.options,
                 });
                 if (pr.error) toast.error("Post published, but the poll couldn't be created.");
               }
@@ -592,11 +741,15 @@ function CommunityPage() {
 
         {data.isLoading && <p className="mt-8 text-sm text-muted-foreground">Loading…</p>}
         {data.isError && (
-          <p className="mt-8 text-sm text-destructive">Couldn't load the community. Please refresh.</p>
+          <p className="mt-8 text-sm text-destructive">
+            Couldn't load the community. Please refresh.
+          </p>
         )}
         {!data.isLoading && filtered.length === 0 && (
           <div className="panel mt-6 p-8 text-center text-sm text-muted-foreground">
-            {posts.length === 0 ? "لا توجد منشورات حتى الآن. ابدأ أول نقاش." : "No posts match your filters."}
+            {posts.length === 0
+              ? "لا توجد منشورات حتى الآن. ابدأ أول نقاش."
+              : "No posts match your filters."}
           </div>
         )}
 
@@ -610,8 +763,14 @@ function CommunityPage() {
             return (
               <article key={p.id} className="panel p-5">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">{catLabel(p.category)}</span>
-                  <AuthorChip userId={p.user_id} fallback={p.author_name} identity={identities?.get(p.user_id)} />
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
+                    {catLabel(p.category)}
+                  </span>
+                  <AuthorChip
+                    userId={p.user_id}
+                    fallback={p.author_name}
+                    identity={identities?.get(p.user_id)}
+                  />
                   <span>·</span>
                   <span>{fmt(p.created_at)}</span>
                   {p.updated_at !== p.created_at && <span>(edited)</span>}
@@ -677,7 +836,10 @@ function CommunityPage() {
                         className={btnGhost}
                         onClick={async () => {
                           if (!window.confirm("Delete this post?")) return;
-                          const { error } = await supabase.from("community_posts").delete().eq("id", p.id);
+                          const { error } = await supabase
+                            .from("community_posts")
+                            .delete()
+                            .eq("id", p.id);
                           if (error) toast.error("Couldn't delete.");
                           refresh();
                         }}
@@ -691,41 +853,68 @@ function CommunityPage() {
                     </button>
                   )}
                   {teacherToken && (
-                    <button className={`${btnGhost} text-destructive`} onClick={() => void teacherDelete("post", p.id)}>
+                    <button
+                      className={`${btnGhost} text-destructive`}
+                      onClick={() => void teacherDelete("post", p.id)}
+                    >
                       <Trash2 className="h-3.5 w-3.5" /> حذف (المدرس)
                     </button>
                   )}
                 </div>
-                <VoterList label="المصوّتون · Voted" ids={voters.post.get(p.id) ?? []} identities={identities} />
+                <VoterList
+                  label="المصوّتون · Voted"
+                  ids={voters.post.get(p.id) ?? []}
+                  identities={identities}
+                />
                 {(voters.help.get(p.id)?.length ?? 0) > 0 && (
-                  <VoterList label="وجدوه مفيدًا · Helpful" ids={voters.help.get(p.id) ?? []} identities={identities} />
+                  <VoterList
+                    label="وجدوه مفيدًا · Helpful"
+                    ids={voters.help.get(p.id) ?? []}
+                    identities={identities}
+                  />
                 )}
 
                 {isOpen && (
                   <div className="mt-4 space-y-3 border-t border-border pt-4">
-                    {postReplies.map((r) => (
-                      <ReplyItem
-                        key={r.id}
-                        reply={r}
-                        own={r.user_id === user.id}
-                        helpful={helpfulProps({ reply_id: r.id })}
-                        onHelpful={() => toggleHelpful({ reply_id: r.id })}
-                        onReport={() => report({ reply_id: r.id })}
-                        onChanged={refresh}
-                        identity={identities?.get(r.user_id)}
-                        onTeacherDelete={teacherToken ? () => void teacherDelete("reply", r.id) : undefined}
-                      />
-                    )).flatMap((el, i) => {
-                      const ids = voters.help.get(postReplies[i]!.id) ?? [];
-                      return ids.length
-                        ? [el, <div key={`h-${postReplies[i]!.id}`} className="-mt-2 ps-3"><VoterList label="وجدوه مفيدًا · Helpful" ids={ids} identities={identities} /></div>]
-                        : [el];
-                    })}
+                    {postReplies
+                      .map((r) => (
+                        <ReplyItem
+                          key={r.id}
+                          reply={r}
+                          own={r.user_id === user.id}
+                          helpful={helpfulProps({ reply_id: r.id })}
+                          onHelpful={() => toggleHelpful({ reply_id: r.id })}
+                          onReport={() => report({ reply_id: r.id })}
+                          onChanged={refresh}
+                          identity={identities?.get(r.user_id)}
+                          onTeacherDelete={
+                            teacherToken ? () => void teacherDelete("reply", r.id) : undefined
+                          }
+                        />
+                      ))
+                      .flatMap((el, i) => {
+                        const ids = voters.help.get(postReplies[i]!.id) ?? [];
+                        return ids.length
+                          ? [
+                              el,
+                              <div key={`h-${postReplies[i]!.id}`} className="-mt-2 ps-3">
+                                <VoterList
+                                  label="وجدوه مفيدًا · Helpful"
+                                  ids={ids}
+                                  identities={identities}
+                                />
+                              </div>,
+                            ]
+                          : [el];
+                      })}
                     <ReplyForm
                       onSubmit={async (body) => {
-                        const { error } = await supabase
-                          .from("community_replies")
-                          .insert({ post_id: p.id, user_id: user.id, author_name: authorName, body });
+                        const { error } = await supabase.from("community_replies").insert({
+                          post_id: p.id,
+                          user_id: user.id,
+                          author_name: authorName,
+                          body,
+                        });
                         if (error) {
                           toast.error("Couldn't post reply.");
                           return false;
@@ -746,7 +935,12 @@ function CommunityPage() {
   );
 }
 
-type Attachment = { attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_size: number | null };
+type Attachment = {
+  attachment_path: string | null;
+  attachment_name: string | null;
+  attachment_type: string | null;
+  attachment_size: number | null;
+};
 type PollDraft = { question: string; options: string[] };
 type UploadState = {
   file: File;
@@ -764,7 +958,10 @@ function PostForm({
   initial: Post | null;
   userId: string;
   onCancel: () => void;
-  onSave: (v: { title: string; body: string; category: string; tags: string[] } & Partial<Attachment>, poll: PollDraft | null) => Promise<boolean>;
+  onSave: (
+    v: { title: string; body: string; category: string; tags: string[] } & Partial<Attachment>,
+    poll: PollDraft | null,
+  ) => Promise<boolean>;
 }) {
   const verify = useServerFn(verifyCommunityUpload);
   const [upload, setUpload] = useState<UploadState | null>(null);
@@ -777,22 +974,39 @@ function PostForm({
   const [pollOn, setPollOn] = useState(false);
   const [poll, setPoll] = useState<PollDraft>({ question: "", options: ["", ""] });
 
-  useEffect(() => () => { if (upload) URL.revokeObjectURL(upload.url); }, [upload]);
+  useEffect(
+    () => () => {
+      if (upload) URL.revokeObjectURL(upload.url);
+    },
+    [upload],
+  );
 
   async function startUpload(file: File) {
     const url = URL.createObjectURL(file);
     setUpload({ file, url, status: "uploading", path: null });
     const ext = extOf(file.name);
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage
-      .from("community-files")
-      .upload(path, file, { contentType: MIME_BY_EXT[ext] ?? "application/octet-stream", upsert: false });
+    const { error } = await supabase.storage.from("community-files").upload(path, file, {
+      contentType: MIME_BY_EXT[ext] ?? "application/octet-stream",
+      upsert: false,
+    });
     let ok = !error;
     if (ok) {
-      const res = await verify({ data: { path, size: file.size } }).catch(() => ({ ok: false as const }));
+      const res = await verify({ data: { path, size: file.size } }).catch(() => ({
+        ok: false as const,
+      }));
       ok = res.ok;
     }
-    setUpload((u) => (u && u.file === file ? { ...u, status: ok ? "done" : "failed", path: ok ? path : null, ...(ok ? {} : { error: "فشل الرفع · Upload failed" }) } : u));
+    setUpload((u) =>
+      u && u.file === file
+        ? {
+            ...u,
+            status: ok ? "done" : "failed",
+            path: ok ? path : null,
+            ...(ok ? {} : { error: "فشل الرفع · Upload failed" }),
+          }
+        : u,
+    );
   }
 
   async function discardUpload() {
@@ -821,12 +1035,30 @@ function PostForm({
             attachment_size: upload.file.size,
           };
         } else if (initial?.attachment_path && !keepExisting) {
-          att = { attachment_path: null, attachment_name: null, attachment_type: null, attachment_size: null };
+          att = {
+            attachment_path: null,
+            attachment_name: null,
+            attachment_type: null,
+            attachment_size: null,
+          };
         }
-        const pollData = pollOn && !initial
-          ? { question: poll.question.trim().slice(0, 500), options: poll.options.map((o) => o.trim().slice(0, 200)).filter(Boolean) }
-          : null;
-        const saved = await onSave({ title: title.trim().slice(0, 200), body: body.trim().slice(0, 10000), category, tags: parseTags(tags), ...att }, pollData);
+        const pollData =
+          pollOn && !initial
+            ? {
+                question: poll.question.trim().slice(0, 500),
+                options: poll.options.map((o) => o.trim().slice(0, 200)).filter(Boolean),
+              }
+            : null;
+        const saved = await onSave(
+          {
+            title: title.trim().slice(0, 200),
+            body: body.trim().slice(0, 10000),
+            category,
+            tags: parseTags(tags),
+            ...att,
+          },
+          pollData,
+        );
         if (saved) setUpload(null);
         setBusy(false);
       }}
@@ -835,12 +1067,36 @@ function PostForm({
         <h2 className="text-sm font-semibold uppercase tracking-wider text-primary">
           {initial ? "Edit post" : "منشور جديد"}
         </h2>
-        <button type="button" className={btnGhost} onClick={() => { void discardUpload(); onCancel(); }} aria-label="Close">
+        <button
+          type="button"
+          className={btnGhost}
+          onClick={() => {
+            void discardUpload();
+            onCancel();
+          }}
+          aria-label="Close"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <input dir="auto" className={inputCls} placeholder="Title / العنوان" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} required />
-      <textarea dir="auto" className={`${inputCls} min-h-32`} placeholder="Ask a math question or share a solution… / اكتب سؤالك أو طريقة حلك…" value={body} maxLength={10000} onChange={(e) => setBody(e.target.value)} required />
+      <input
+        dir="auto"
+        className={inputCls}
+        placeholder="Title / العنوان"
+        value={title}
+        maxLength={200}
+        onChange={(e) => setTitle(e.target.value)}
+        required
+      />
+      <textarea
+        dir="auto"
+        className={`${inputCls} min-h-32`}
+        placeholder="Ask a math question or share a solution… / اكتب سؤالك أو طريقة حلك…"
+        value={body}
+        maxLength={10000}
+        onChange={(e) => setBody(e.target.value)}
+        required
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES.map((c) => (
@@ -849,7 +1105,13 @@ function PostForm({
             </option>
           ))}
         </select>
-        <input dir="auto" className={inputCls} placeholder="Tags (e.g. قوى القوى, exponents)" value={tags} onChange={(e) => setTags(e.target.value)} />
+        <input
+          dir="auto"
+          className={inputCls}
+          placeholder="Tags (e.g. قوى القوى, exponents)"
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+        />
       </div>
 
       {!initial && (
@@ -860,26 +1122,57 @@ function PostForm({
           </label>
           {pollOn && (
             <div className="mt-3 space-y-2">
-              <input dir="auto" className={inputCls} placeholder="سؤال الاستطلاع · Poll question" value={poll.question} maxLength={500}
-                onChange={(e) => setPoll({ ...poll, question: e.target.value })} />
+              <input
+                dir="auto"
+                className={inputCls}
+                placeholder="سؤال الاستطلاع · Poll question"
+                value={poll.question}
+                maxLength={500}
+                onChange={(e) => setPoll({ ...poll, question: e.target.value })}
+              />
               {poll.options.map((o, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <input dir="auto" className={inputCls} placeholder={`الاختيار ${i + 1} · Choice ${i + 1}`} value={o} maxLength={200}
-                    onChange={(e) => setPoll({ ...poll, options: poll.options.map((x, j) => (j === i ? e.target.value : x)) })} />
+                  <input
+                    dir="auto"
+                    className={inputCls}
+                    placeholder={`الاختيار ${i + 1} · Choice ${i + 1}`}
+                    value={o}
+                    maxLength={200}
+                    onChange={(e) =>
+                      setPoll({
+                        ...poll,
+                        options: poll.options.map((x, j) => (j === i ? e.target.value : x)),
+                      })
+                    }
+                  />
                   {poll.options.length > 2 && (
-                    <button type="button" aria-label="Remove choice" className={btnGhost}
-                      onClick={() => setPoll({ ...poll, options: poll.options.filter((_, j) => j !== i) })}>
+                    <button
+                      type="button"
+                      aria-label="Remove choice"
+                      className={btnGhost}
+                      onClick={() =>
+                        setPoll({ ...poll, options: poll.options.filter((_, j) => j !== i) })
+                      }
+                    >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
               ))}
               {poll.options.length < 6 && (
-                <button type="button" className={`${btnGhost} border border-border`} onClick={() => setPoll({ ...poll, options: [...poll.options, ""] })}>
+                <button
+                  type="button"
+                  className={`${btnGhost} border border-border`}
+                  onClick={() => setPoll({ ...poll, options: [...poll.options, ""] })}
+                >
                   <Plus className="h-3.5 w-3.5" /> إضافة اختيار · Add choice
                 </button>
               )}
-              {!pollValid && <p className="text-xs text-muted-foreground">اكتب السؤال واختيارين على الأقل (2–6) · Enter a question and 2–6 choices.</p>}
+              {!pollValid && (
+                <p className="text-xs text-muted-foreground">
+                  اكتب السؤال واختيارين على الأقل (2–6) · Enter a question and 2–6 choices.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -897,20 +1190,30 @@ function PostForm({
               e.target.value = "";
               if (!f) return;
               const err = await validateLocalFile(f);
-              if (err) { toast.error(err); return; }
+              if (err) {
+                toast.error(err);
+                return;
+              }
               await discardUpload();
               void startUpload(f);
             }}
           />
         </label>
-        {!upload && (initial?.attachment_path && keepExisting ? (
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <span dir="auto" className="truncate">{initial.attachment_name}</span>
-            <button type="button" aria-label="Remove file" onClick={() => setKeepExisting(false)}><X className="h-3.5 w-3.5" /></button>
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, Excel, PNG, JPG · max 10 MB</span>
-        ))}
+        {!upload &&
+          (initial?.attachment_path && keepExisting ? (
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <span dir="auto" className="truncate">
+                {initial.attachment_name}
+              </span>
+              <button type="button" aria-label="Remove file" onClick={() => setKeepExisting(false)}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              PDF, Word, PowerPoint, Excel, PNG, JPG · max 10 MB
+            </span>
+          ))}
       </div>
       {upload && (
         <LocalPreview
@@ -920,42 +1223,89 @@ function PostForm({
         />
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" className={btnGhost} onClick={() => { void discardUpload(); onCancel(); }}>Cancel</button>
-        <button className={btnPrimary} disabled={busy || Boolean(uploadBlocking) || !pollValid}>{initial ? "Save" : "Publish"}</button>
+        <button
+          type="button"
+          className={btnGhost}
+          onClick={() => {
+            void discardUpload();
+            onCancel();
+          }}
+        >
+          Cancel
+        </button>
+        <button className={btnPrimary} disabled={busy || Boolean(uploadBlocking) || !pollValid}>
+          {initial ? "Save" : "Publish"}
+        </button>
       </div>
     </form>
   );
 }
 
-function LocalPreview({ upload, onRemove, onRetry }: { upload: UploadState; onRemove: () => void; onRetry: () => void }) {
+function LocalPreview({
+  upload,
+  onRemove,
+  onRetry,
+}: {
+  upload: UploadState;
+  onRemove: () => void;
+  onRetry: () => void;
+}) {
   const ext = extOf(upload.file.name);
   const isImg = ["png", "jpg", "jpeg"].includes(ext);
   const isPdf = ext === "pdf";
   return (
     <div className="max-w-md overflow-hidden rounded-md border border-border bg-secondary/30">
-      {isImg && <img src={upload.url} alt={upload.file.name} loading="lazy" decoding="async" className="max-h-64 w-full object-contain bg-background/40" />}
-      {isPdf && <iframe src={upload.url} title={upload.file.name} className="h-56 w-full bg-background/40" />}
+      {isImg && (
+        <img
+          src={upload.url}
+          alt={upload.file.name}
+          loading="lazy"
+          decoding="async"
+          className="max-h-64 w-full object-contain bg-background/40"
+        />
+      )}
+      {isPdf && (
+        <iframe
+          src={upload.url}
+          title={upload.file.name}
+          className="h-56 w-full bg-background/40"
+        />
+      )}
       <div className="flex items-center gap-3 p-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-primary/15 text-xs font-bold uppercase text-primary">
           {isImg ? <ImageIcon className="h-4 w-4" /> : ext}
         </span>
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-sm font-medium">{upload.file.name}</span>
+          <span dir="auto" className="block truncate text-sm font-medium">
+            {upload.file.name}
+          </span>
           <span className="block text-xs text-muted-foreground">
             {ext.toUpperCase()} · {fmtSize(upload.file.size)} ·{" "}
             {upload.status === "uploading" && <span>جارٍ الرفع… · Uploading…</span>}
-            {upload.status === "done" && <span className="text-primary">تم الرفع · Upload complete</span>}
-            {upload.status === "failed" && <span className="text-destructive">{upload.error ?? "Upload failed"}</span>}
+            {upload.status === "done" && (
+              <span className="text-primary">تم الرفع · Upload complete</span>
+            )}
+            {upload.status === "failed" && (
+              <span className="text-destructive">{upload.error ?? "Upload failed"}</span>
+            )}
           </span>
         </span>
-        {upload.status === "uploading" && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
+        {upload.status === "uploading" && (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+        )}
         {upload.status === "failed" && (
-          <button type="button" className={btnGhost} onClick={onRetry}><RotateCw className="h-3.5 w-3.5" /> Retry</button>
+          <button type="button" className={btnGhost} onClick={onRetry}>
+            <RotateCw className="h-3.5 w-3.5" /> Retry
+          </button>
         )}
         {isPdf && (
-          <a href={upload.url} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
+          <a href={upload.url} target="_blank" rel="noopener noreferrer" className={btnGhost}>
+            Open
+          </a>
         )}
-        <button type="button" aria-label="Remove file" className={btnGhost} onClick={onRemove}><X className="h-3.5 w-3.5" /></button>
+        <button type="button" aria-label="Remove file" className={btnGhost} onClick={onRemove}>
+          <X className="h-3.5 w-3.5" />
+        </button>
       </div>
     </div>
   );
@@ -980,11 +1330,16 @@ function PollCard({
   const total = opts.reduce((s, o) => s + (counts.get(o.id) ?? 0), 0);
   const voted = Boolean(mine);
   return (
-    <div dir={detectDir(poll.question)} className="mt-3 max-w-xl rounded-md border border-border bg-secondary/20 p-3">
+    <div
+      dir={detectDir(poll.question)}
+      className="mt-3 max-w-xl rounded-md border border-border bg-secondary/20 p-3"
+    >
       <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
         <BarChart3 className="h-3.5 w-3.5" /> استطلاع رأي · Poll
       </div>
-      <p className="mb-3 text-sm font-medium break-words"><MathText text={poll.question} /></p>
+      <p className="mb-3 text-sm font-medium break-words">
+        <MathText text={poll.question} />
+      </p>
       <div className="space-y-2">
         {opts.map((o) => {
           const n = counts.get(o.id) ?? 0;
@@ -992,30 +1347,47 @@ function PollCard({
           const sel = mine === o.id;
           return (
             <div key={o.id}>
-            <button
-              type="button"
-              aria-pressed={sel}
-              onClick={() => onVote(o.id)}
-              className={`relative w-full overflow-hidden rounded-md border px-3 py-2 text-start text-sm transition-colors ${
-                sel ? "border-primary" : "border-border hover:border-primary/60"
-              }`}
-            >
-              {voted && <span className="absolute inset-y-0 start-0 bg-primary/15" style={{ width: `${pct}%` }} />}
-              <span className="relative flex items-center gap-2">
-                <span className={`h-3.5 w-3.5 shrink-0 rounded-full border ${sel ? "border-primary bg-primary" : "border-muted-foreground"}`} />
-                <span className="min-w-0 flex-1 break-words"><MathText text={o.label} /></span>
-                <span className="shrink-0 text-xs tabular-nums text-muted-foreground" dir="ltr">
-                  {n} {n === 1 ? "vote" : "votes"} — {pct}%
+              <button
+                type="button"
+                aria-pressed={sel}
+                onClick={() => onVote(o.id)}
+                className={`relative w-full overflow-hidden rounded-md border px-3 py-2 text-start text-sm transition-colors ${
+                  sel ? "border-primary" : "border-border hover:border-primary/60"
+                }`}
+              >
+                {voted && (
+                  <span
+                    className="absolute inset-y-0 start-0 bg-primary/15"
+                    style={{ width: `${pct}%` }}
+                  />
+                )}
+                <span className="relative flex items-center gap-2">
+                  <span
+                    className={`h-3.5 w-3.5 shrink-0 rounded-full border ${sel ? "border-primary bg-primary" : "border-muted-foreground"}`}
+                  />
+                  <span className="min-w-0 flex-1 break-words">
+                    <MathText text={o.label} />
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground" dir="ltr">
+                    {n} {n === 1 ? "vote" : "votes"} — {pct}%
+                  </span>
                 </span>
-              </span>
-            </button>
-            {(voters.get(o.id)?.length ?? 0) > 0 && <VoterList label="المصوّتون · Voters" ids={voters.get(o.id) ?? []} identities={identities} />}
+              </button>
+              {(voters.get(o.id)?.length ?? 0) > 0 && (
+                <VoterList
+                  label="المصوّتون · Voters"
+                  ids={voters.get(o.id) ?? []}
+                  identities={identities}
+                />
+              )}
             </div>
           );
         })}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        {voted ? `إجمالي الأصوات · Total votes: ${total} — يمكنك تغيير اختيارك · You can change your choice` : "اختر إجابة لرؤية النتائج · Choose an answer to see results"}
+        {voted
+          ? `إجمالي الأصوات · Total votes: ${total} — يمكنك تغيير اختيارك · You can change your choice`
+          : "اختر إجابة لرؤية النتائج · Choose an answer to see results"}
       </p>
     </div>
   );
@@ -1035,8 +1407,17 @@ function ReplyForm({ onSubmit }: { onSubmit: (body: string) => Promise<boolean> 
         setBusy(false);
       }}
     >
-      <textarea dir="auto" className={`${inputCls} min-h-16 flex-1`} placeholder="Write a reply… / اكتب ردًا…" value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} />
-      <button className={btnPrimary} disabled={busy || !body.trim()}>Reply</button>
+      <textarea
+        dir="auto"
+        className={`${inputCls} min-h-16 flex-1`}
+        placeholder="Write a reply… / اكتب ردًا…"
+        value={body}
+        maxLength={5000}
+        onChange={(e) => setBody(e.target.value)}
+      />
+      <button className={btnPrimary} disabled={busy || !body.trim()}>
+        Reply
+      </button>
     </form>
   );
 }
@@ -1070,7 +1451,11 @@ function ReplyItem({
             <Bot className="h-3 w-3" />
           </span>
         )}
-        {reply.is_ai ? <span dir="auto">{reply.author_name}</span> : <AuthorChip userId={reply.user_id} fallback={reply.author_name} identity={identity} />}
+        {reply.is_ai ? (
+          <span dir="auto">{reply.author_name}</span>
+        ) : (
+          <AuthorChip userId={reply.user_id} fallback={reply.author_name} identity={identity} />
+        )}
         {reply.is_ai && (
           <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
             AI Assistant
@@ -1082,14 +1467,31 @@ function ReplyItem({
       </div>
       {edit ? (
         <div className="mt-2 space-y-2">
-          <textarea dir="auto" className={`${inputCls} min-h-16`} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} />
+          <textarea
+            dir="auto"
+            className={`${inputCls} min-h-16`}
+            value={body}
+            maxLength={5000}
+            onChange={(e) => setBody(e.target.value)}
+          />
           <div className="flex justify-end gap-2">
-            <button className={btnGhost} onClick={() => { setEdit(false); setBody(reply.body); }}>Cancel</button>
+            <button
+              className={btnGhost}
+              onClick={() => {
+                setEdit(false);
+                setBody(reply.body);
+              }}
+            >
+              Cancel
+            </button>
             <button
               className={btnPrimary}
               disabled={!body.trim()}
               onClick={async () => {
-                const { error } = await supabase.from("community_replies").update({ body: body.trim() }).eq("id", reply.id);
+                const { error } = await supabase
+                  .from("community_replies")
+                  .update({ body: body.trim() })
+                  .eq("id", reply.id);
                 if (error) toast.error("Couldn't save.");
                 setEdit(false);
                 onChanged();
@@ -1103,7 +1505,10 @@ function ReplyItem({
         <Text text={reply.body} className="mt-1 text-foreground/90" />
       )}
       <div className="mt-2 flex flex-wrap gap-1">
-        <button className={`${btnGhost} ${helpful.active ? "text-primary" : ""}`} onClick={onHelpful}>
+        <button
+          className={`${btnGhost} ${helpful.active ? "text-primary" : ""}`}
+          onClick={onHelpful}
+        >
           <ThumbsUp className="h-3.5 w-3.5" /> Helpful {helpful.count > 0 && `(${helpful.count})`}
         </button>
         {own ? (
@@ -1115,7 +1520,10 @@ function ReplyItem({
               className={btnGhost}
               onClick={async () => {
                 if (!window.confirm("Delete this reply?")) return;
-                const { error } = await supabase.from("community_replies").delete().eq("id", reply.id);
+                const { error } = await supabase
+                  .from("community_replies")
+                  .delete()
+                  .eq("id", reply.id);
                 if (error) toast.error("Couldn't delete.");
                 onChanged();
               }}
@@ -1138,7 +1546,15 @@ function ReplyItem({
   );
 }
 
-function VoterList({ label, ids, identities }: { label: string; ids: string[]; identities: Map<string, Identity> | undefined }) {
+function VoterList({
+  label,
+  ids,
+  identities,
+}: {
+  label: string;
+  ids: string[];
+  identities: Map<string, Identity> | undefined;
+}) {
   if (!ids.length) return null;
   return (
     <details dir="rtl" className="group mt-2 text-xs">
@@ -1146,10 +1562,22 @@ function VoterList({ label, ids, identities }: { label: string; ids: string[]; i
         <span className="flex -space-x-1.5 rtl:space-x-reverse">
           {ids.slice(0, 5).map((id) => {
             const it = identities?.get(id);
-            return <Avatar key={id} url={it?.avatar_url} name={it?.display_name || it?.username} size={20} />;
+            return (
+              <Avatar
+                key={id}
+                url={it?.avatar_url}
+                name={it?.display_name || it?.username}
+                size={20}
+              />
+            );
           })}
         </span>
-        <span>{label}: <bdi dir="ltr" className="tabular-nums">{ids.length}</bdi></span>
+        <span>
+          {label}:{" "}
+          <bdi dir="ltr" className="tabular-nums">
+            {ids.length}
+          </bdi>
+        </span>
         <span className="text-primary group-open:hidden">عرض</span>
         <span className="hidden text-primary group-open:inline">إخفاء</span>
       </summary>
@@ -1159,10 +1587,20 @@ function VoterList({ label, ids, identities }: { label: string; ids: string[]; i
           const name = it?.display_name || it?.username || "Member";
           return (
             <li key={id} className="min-w-0">
-              <Link to="/profile/$userId" params={{ userId: id }} className="flex min-w-0 items-center gap-2 hover:text-primary">
+              <Link
+                to="/profile/$userId"
+                params={{ userId: id }}
+                className="flex min-w-0 items-center gap-2 hover:text-primary"
+              >
                 <Avatar url={it?.avatar_url} name={name} size={24} />
-                <span dir="auto" className="truncate font-medium text-foreground">{name}</span>
-                {it?.username && <bdi dir="ltr" className="truncate text-muted-foreground">@{it.username}</bdi>}
+                <span dir="auto" className="truncate font-medium text-foreground">
+                  {name}
+                </span>
+                {it?.username && (
+                  <bdi dir="ltr" className="truncate text-muted-foreground">
+                    @{it.username}
+                  </bdi>
+                )}
               </Link>
             </li>
           );

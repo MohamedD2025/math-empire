@@ -6,11 +6,13 @@ import { filterVisibleStoragePaths } from "./storage-visibility";
 
 export const getCommunityAttachmentUrls = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({
-      paths: z.array(z.string().min(1).max(300)).max(500),
-      download: z.union([z.string().max(255), z.boolean()]).optional(),
-    }).parse(d),
+  .validator((d) =>
+    z
+      .object({
+        paths: z.array(z.string().min(1).max(300)).max(500),
+        download: z.union([z.string().max(255), z.boolean()]).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const requestedPaths = [...new Set(data.paths)];
@@ -22,13 +24,20 @@ export const getCommunityAttachmentUrls = createServerFn({ method: "POST" })
       .in("attachment_path", requestedPaths);
     if (error) throw new Error("Unable to verify community attachment access.");
 
-    const paths = filterVisibleStoragePaths(requestedPaths, (posts ?? []).map((post) => post.attachment_path));
+    const paths = filterVisibleStoragePaths(
+      requestedPaths,
+      (posts ?? []).map((post) => post.attachment_path),
+    );
     if (!paths.length) return { urls: [] as { path: string; signedUrl: string }[] };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: files, error: signingError } = await supabaseAdmin.storage
       .from("community-files")
-      .createSignedUrls(paths, data.download === undefined ? 3600 : 300, data.download === undefined ? undefined : { download: data.download });
+      .createSignedUrls(
+        paths,
+        data.download === undefined ? 3600 : 300,
+        data.download === undefined ? undefined : { download: data.download },
+      );
     if (signingError) throw new Error("Unable to prepare community attachments.");
 
     return {
@@ -42,10 +51,16 @@ export const getCommunityAttachmentUrls = createServerFn({ method: "POST" })
 // has the expected size and real file signature. Invalid objects are deleted.
 export const verifyCommunityUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ path: z.string().min(3).max(300), size: z.number().int().positive() }).parse(d))
+  .validator((d) =>
+    z.object({ path: z.string().min(3).max(300), size: z.number().int().positive() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const ext = extOf(data.path);
-    if (!data.path.startsWith(`${context.userId}/`) || !(ALLOWED_EXT as readonly string[]).includes(ext) || data.size > MAX_FILE) {
+    if (
+      !data.path.startsWith(`${context.userId}/`) ||
+      !(ALLOWED_EXT as readonly string[]).includes(ext) ||
+      data.size > MAX_FILE
+    ) {
       return { ok: false as const, error: "invalid" };
     }
     const bucket = context.supabase.storage.from("community-files");

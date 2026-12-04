@@ -11,7 +11,10 @@ export const Route = createFileRoute("/feedback")({
       { title: "Feedback | Math Empire" },
       { name: "description", content: "Rate Math Empire and share feedback to help improve it." },
       { property: "og:title", content: "Feedback | Math Empire" },
-      { property: "og:description", content: "Share your rating and feedback with the Math Empire team." },
+      {
+        property: "og:description",
+        content: "Share your rating and feedback with the Math Empire team.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
@@ -74,7 +77,11 @@ function FeedbackPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight">إرسال ملاحظات</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           شاركنا رأيك في تجربة{" "}
-          <bdi dir="ltr" className="inline-block whitespace-nowrap" style={{ unicodeBidi: "isolate" }}>
+          <bdi
+            dir="ltr"
+            className="inline-block whitespace-nowrap"
+            style={{ unicodeBidi: "isolate" }}
+          >
             Math Empire
           </bdi>
           .
@@ -85,7 +92,11 @@ function FeedbackPage() {
             <CheckCircle2 className="mx-auto h-10 w-10 text-primary" />
             <p className="mt-3 text-base" dir="rtl">
               شكرًا لك على ملاحظاتك. تساعدنا ملاحظاتك على تحسين{" "}
-              <bdi dir="ltr" className="inline-block whitespace-nowrap" style={{ unicodeBidi: "isolate" }}>
+              <bdi
+                dir="ltr"
+                className="inline-block whitespace-nowrap"
+                style={{ unicodeBidi: "isolate" }}
+              >
                 Math Empire
               </bdi>
               .
@@ -99,10 +110,18 @@ function FeedbackPage() {
             </button>
           </div>
         ) : (
-          <form onSubmit={submit} className="mt-8 space-y-6 rounded-xl border border-border bg-card/60 p-5 sm:p-6">
+          <form
+            onSubmit={submit}
+            className="mt-8 space-y-6 rounded-xl border border-border bg-card/60 p-5 sm:p-6"
+          >
             <div>
               <label className="text-sm font-medium">تقييمك</label>
-              <div className="mt-2 flex items-center gap-1" onMouseLeave={() => setHover(0)} role="radiogroup" aria-label="Rating">
+              <div
+                className="mt-2 flex items-center gap-1"
+                onMouseLeave={() => setHover(0)}
+                role="radiogroup"
+                aria-label="Rating"
+              >
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
@@ -121,12 +140,16 @@ function FeedbackPage() {
                     />
                   </button>
                 ))}
-                <span className="ms-3 text-sm text-muted-foreground">{shown ? LABELS[shown] : ""}</span>
+                <span className="ms-3 text-sm text-muted-foreground">
+                  {shown ? LABELS[shown] : ""}
+                </span>
               </div>
             </div>
 
             <div>
-              <label htmlFor="fb-cat" className="text-sm font-medium">التصنيف</label>
+              <label htmlFor="fb-cat" className="text-sm font-medium">
+                التصنيف
+              </label>
               <select
                 id="fb-cat"
                 value={category}
@@ -134,7 +157,9 @@ function FeedbackPage() {
                 className="mt-2 w-full rounded-md border border-border bg-background/60 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
               >
                 {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
                 ))}
               </select>
             </div>

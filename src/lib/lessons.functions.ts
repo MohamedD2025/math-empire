@@ -6,12 +6,17 @@ import { bytesMatchExt, extOf, MIME_BY_EXT } from "./community-files";
 
 export const LESSON_EXT = ["pdf", "doc", "docx", "ppt", "pptx", "png", "jpg", "jpeg"] as const;
 const Token = z.string().min(10).max(200);
-const FileRef = z.object({ path: z.string().min(3).max(300), name: z.string().min(1).max(255), size: z.number().int().nonnegative() });
+const FileRef = z.object({
+  path: z.string().min(3).max(300),
+  name: z.string().min(1).max(255),
+  size: z.number().int().nonnegative(),
+});
 const isLesson = (l: string) => Object.values(UNIT_LESSONS).some((ls) => ls.includes(l));
-const unitOf = (l: string) => Number(Object.entries(UNIT_LESSONS).find(([, ls]) => ls.includes(l))![0]);
+const unitOf = (l: string) =>
+  Number(Object.entries(UNIT_LESSONS).find(([, ls]) => ls.includes(l))![0]);
 
 export const teacherListLessons = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: Token }).parse(d))
+  .validator((d) => z.object({ token: Token }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -23,16 +28,21 @@ export const teacherListLessons = createServerFn({ method: "POST" })
 
 /** Uploads one file (base64) to private storage after checking type, size and real file signature. */
 export const teacherUploadLessonFile = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
-    z.object({ token: Token, name: z.string().min(1).max(255), data: z.string().max(14_500_000) }).parse(d),
+  .validator((d) =>
+    z
+      .object({ token: Token, name: z.string().min(1).max(255), data: z.string().max(14_500_000) })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const ext = extOf(data.name);
     if (!(LESSON_EXT as readonly string[]).includes(ext)) throw new Error("نوع الملف غير مدعوم.");
-    const bytes = Uint8Array.from(atob(data.data.replace(/^data:[^,]*,/, "")), (c) => c.charCodeAt(0));
-    if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("الملف أكبر من 10 ميجابايت.");
+    const bytes = Uint8Array.from(atob(data.data.replace(/^data:[^,]*,/, "")), (c) =>
+      c.charCodeAt(0),
+    );
+    if (!bytes.length || bytes.length > 10 * 1024 * 1024)
+      throw new Error("الملف أكبر من 10 ميجابايت.");
     if (!bytesMatchExt(bytes.slice(0, 8), ext)) throw new Error("محتوى الملف لا يطابق نوعه.");
     const path = `${crypto.randomUUID()}.${ext}`;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -44,7 +54,7 @@ export const teacherUploadLessonFile = createServerFn({ method: "POST" })
   });
 
 export const teacherSaveLesson = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         token: Token,
@@ -60,9 +70,15 @@ export const teacherSaveLesson = createServerFn({ method: "POST" })
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     if (!isLesson(data.lesson)) throw new Error("درس غير موجود.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: old } = await supabaseAdmin.from("lesson_contents").select("files").eq("lesson", data.lesson).maybeSingle();
+    const { data: old } = await supabaseAdmin
+      .from("lesson_contents")
+      .select("files")
+      .eq("lesson", data.lesson)
+      .maybeSingle();
     const keep = new Set(data.files.map((f) => f.path));
-    const removed = ((old?.files ?? []) as { path: string }[]).map((f) => f.path).filter((p) => !keep.has(p));
+    const removed = ((old?.files ?? []) as { path: string }[])
+      .map((f) => f.path)
+      .filter((p) => !keep.has(p));
     const { error } = await supabaseAdmin.from("lesson_contents").upsert({
       lesson: data.lesson,
       unit: unitOf(data.lesson),
@@ -82,7 +98,7 @@ export const teacherSaveLesson = createServerFn({ method: "POST" })
  */
 export const signLessonFiles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         lesson: z.string().min(1).max(200),
@@ -125,12 +141,16 @@ export const signLessonFiles = createServerFn({ method: "POST" })
   });
 
 export const teacherDeleteLesson = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: Token, lesson: z.string().min(1).max(200) }).parse(d))
+  .validator((d) => z.object({ token: Token, lesson: z.string().min(1).max(200) }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: old } = await supabaseAdmin.from("lesson_contents").select("files").eq("lesson", data.lesson).maybeSingle();
+    const { data: old } = await supabaseAdmin
+      .from("lesson_contents")
+      .select("files")
+      .eq("lesson", data.lesson)
+      .maybeSingle();
     await supabaseAdmin.from("lesson_contents").delete().eq("lesson", data.lesson);
     const paths = ((old?.files ?? []) as { path: string }[]).map((f) => f.path);
     if (paths.length) await supabaseAdmin.storage.from("lesson-files").remove(paths);

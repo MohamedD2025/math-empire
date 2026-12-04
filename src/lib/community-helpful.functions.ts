@@ -12,7 +12,11 @@ export const getHelpfulCounts = createServerFn({ method: "GET" })
       return { data: null, error: "failed" };
     }
     return {
-      data: (data ?? []).map((r) => ({ post_id: r.post_id, reply_id: r.reply_id, helpful_count: Number(r.helpful_count) })),
+      data: (data ?? []).map((r) => ({
+        post_id: r.post_id,
+        reply_id: r.reply_id,
+        helpful_count: Number(r.helpful_count),
+      })),
       error: null,
     };
   });

@@ -12,7 +12,11 @@ function PasswordField(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
-      <input {...props} type={show ? "text" : "password"} className={`${props.className ?? ""} pl-10`} />
+      <input
+        {...props}
+        type={show ? "text" : "password"}
+        className={`${props.className ?? ""} pl-10`}
+      />
       <button
         type="button"
         onClick={() => setShow((v) => !v)}
@@ -52,10 +56,17 @@ export function EmailAuthForm() {
     setBusy(true);
     try {
       if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(u), password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: usernameToEmail(u),
+          password,
+        });
         if (error) {
           const m = error.message.toLowerCase();
-          setError(m.includes("rate") ? "محاولات كثيرة، استنى شوية وجرّب تاني." : "اسم المستخدم أو كلمة المرور غير صحيحة.");
+          setError(
+            m.includes("rate")
+              ? "محاولات كثيرة، استنى شوية وجرّب تاني."
+              : "اسم المستخدم أو كلمة المرور غير صحيحة.",
+          );
         }
       } else {
         const { error } = await supabase.auth.signUp({
@@ -112,7 +123,11 @@ export function EmailAuthForm() {
             className={inputCls}
           />
         )}
-        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
         <button
           type="submit"
           disabled={busy}
@@ -125,7 +140,10 @@ export function EmailAuthForm() {
         {mode === "signin" ? "معندكش حساب؟ " : "عندك حساب بالفعل؟ "}
         <button
           type="button"
-          onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); }}
+          onClick={() => {
+            setMode(mode === "signin" ? "signup" : "signin");
+            setError(null);
+          }}
           className="font-medium text-primary hover:underline"
         >
           {mode === "signin" ? "إنشاء حساب" : "تسجيل الدخول"}

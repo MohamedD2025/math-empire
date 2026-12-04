@@ -56,13 +56,11 @@ export function AuthScreen() {
             <span className="gold-credit" style={{ fontSize: "1.45rem" }}>
               محمد سامي برسيم
             </span>
-            . تحتوي المنصة على اختبارات ومساعد ذكي مدعوم بالذكاء الاصطناعي ومجتمع للطلاب وسجل لدرجاتهم ولائحة للمتصدرين من الطلاب.
+            . تحتوي المنصة على اختبارات ومساعد ذكي مدعوم بالذكاء الاصطناعي ومجتمع للطلاب وسجل
+            لدرجاتهم ولائحة للمتصدرين من الطلاب.
             <br />
             للمزيد من المعلومات حول المنصة انتقل إلي صفحة{" "}
-            <a
-              href="/about"
-              className="font-medium text-primary hover:underline"
-            >
+            <a href="/about" className="font-medium text-primary hover:underline">
               "عن المنصة"
             </a>{" "}
             لمعرفة كافة التفاصيل.

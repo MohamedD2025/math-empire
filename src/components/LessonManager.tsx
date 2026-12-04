@@ -3,14 +3,27 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileUp, Loader2, X } from "lucide-react";
-import { teacherListLessons, teacherUploadLessonFile, teacherSaveLesson, teacherDeleteLesson } from "@/lib/lessons.functions";
+import {
+  teacherListLessons,
+  teacherUploadLessonFile,
+  teacherSaveLesson,
+  teacherDeleteLesson,
+} from "@/lib/lessons.functions";
 import { UNIT_LESSONS } from "@/lib/unit-lessons";
 import { MarkdownText } from "@/components/MarkdownText";
 
 type FileRef = { path: string; name: string; size: number };
-const UNIT_NAMES = ["", "الوحدة الأولى: الأعداد والعمليات عليها", "الوحدة الثانية: الجبر", "الوحدة الثالثة: الهندسة", "الوحدة الرابعة: الإحصاء"];
-const field = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
-const btn = "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
+const UNIT_NAMES = [
+  "",
+  "الوحدة الأولى: الأعداد والعمليات عليها",
+  "الوحدة الثانية: الجبر",
+  "الوحدة الثالثة: الهندسة",
+  "الوحدة الرابعة: الإحصاء",
+];
+const field =
+  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+const btn =
+  "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 
 const readAsDataURL = (f: File) =>
   new Promise<string>((ok, bad) => {
@@ -27,7 +40,11 @@ export function LessonManager({ token }: { token: string }) {
   const saveFn = useServerFn(teacherSaveLesson);
   const delFn = useServerFn(teacherDeleteLesson);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const { data: rows } = useQuery({ queryKey: ["teacher_lessons"], queryFn: () => listFn({ data: { token } }), retry: false });
+  const { data: rows } = useQuery({
+    queryKey: ["teacher_lessons"],
+    queryFn: () => listFn({ data: { token } }),
+    retry: false,
+  });
   const [lesson, setLesson] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -50,7 +67,10 @@ export function LessonManager({ token }: { token: string }) {
     setBusy(true);
     try {
       for (const f of Array.from(list)) {
-        if (f.size > 10 * 1024 * 1024) { toast.error(`${f.name}: أكبر من 10 ميجابايت`); continue; }
+        if (f.size > 10 * 1024 * 1024) {
+          toast.error(`${f.name}: أكبر من 10 ميجابايت`);
+          continue;
+        }
         try {
           const r = await uploadFn({ data: { token, name: f.name, data: await readAsDataURL(f) } });
           setFiles((p) => [...p, r]);
@@ -64,7 +84,10 @@ export function LessonManager({ token }: { token: string }) {
   }
 
   async function save() {
-    if (!body.trim() && !files.length) { toast.error("أضف نصًا أو ملفًا أولًا."); return; }
+    if (!body.trim() && !files.length) {
+      toast.error("أضف نصًا أو ملفًا أولًا.");
+      return;
+    }
     setBusy(true);
     try {
       await saveFn({ data: { token, lesson, title, body, files } });
@@ -85,7 +108,9 @@ export function LessonManager({ token }: { token: string }) {
       await delFn({ data: { token, lesson } });
       toast.success("تم حذف المحتوى");
       pick(lesson);
-      setTitle(""); setBody(""); setFiles([]);
+      setTitle("");
+      setBody("");
+      setFiles([]);
       qc.invalidateQueries({ queryKey: ["teacher_lessons"] });
       qc.invalidateQueries({ queryKey: ["lesson_contents"] });
     } finally {
@@ -101,7 +126,10 @@ export function LessonManager({ token }: { token: string }) {
         {Object.entries(UNIT_LESSONS).map(([u, ls]) => (
           <optgroup key={u} label={UNIT_NAMES[Number(u)]}>
             {ls.map((l) => (
-              <option key={l} value={l}>{l}{rows?.some((r) => r.lesson === l) ? " ✓" : ""}</option>
+              <option key={l} value={l}>
+                {l}
+                {rows?.some((r) => r.lesson === l) ? " ✓" : ""}
+              </option>
             ))}
           </optgroup>
         ))}
@@ -109,7 +137,12 @@ export function LessonManager({ token }: { token: string }) {
 
       {lesson && (
         <div className="mt-4 space-y-3">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان الدرس (اختياري)" className={field} />
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="عنوان الدرس (اختياري)"
+            className={field}
+          />
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -124,8 +157,17 @@ export function LessonManager({ token }: { token: string }) {
               <MarkdownText text={body} perLineDir />
             </div>
           )}
-          <input ref={fileRef} type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg" className="hidden"
-            onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg"
+            className="hidden"
+            onChange={(e) => {
+              void addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
           <div
             onDragEnter={(e) => {
               e.preventDefault();
@@ -158,21 +200,44 @@ export function LessonManager({ token }: { token: string }) {
             <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-start">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <FileUp className={`h-5 w-5 ${dragActive ? "text-primary" : ""}`} />
-                <span>{dragActive ? "أفلت الملفات هنا لإضافتها إلى الدرس" : "اسحب الصور أو الملفات وأفلتها هنا"}</span>
+                <span>
+                  {dragActive
+                    ? "أفلت الملفات هنا لإضافتها إلى الدرس"
+                    : "اسحب الصور أو الملفات وأفلتها هنا"}
+                </span>
               </div>
-              <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} اختيار صور أو ملفات
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+                className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50"
+              >
+                {busy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileUp className="h-4 w-4" />
+                )}{" "}
+                اختيار صور أو ملفات
               </button>
             </div>
-            <p className="mt-2 text-center text-xs text-muted-foreground">PDF وWord وPowerPoint وPNG وJPG — حتى 10 ميجابايت للملف</p>
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              PDF وWord وPowerPoint وPNG وJPG — حتى 10 ميجابايت للملف
+            </p>
           </div>
           {files.length > 0 && (
             <ul className="space-y-1 text-sm">
               {files.map((f) => (
-                <li key={f.path} className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1">
+                <li
+                  key={f.path}
+                  className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1"
+                >
                   <bdi className="min-w-0 flex-1 truncate">{f.name}</bdi>
-                  <button type="button" aria-label="إزالة الملف" onClick={() => setFiles((p) => p.filter((x) => x.path !== f.path))} className="text-destructive">
+                  <button
+                    type="button"
+                    aria-label="إزالة الملف"
+                    onClick={() => setFiles((p) => p.filter((x) => x.path !== f.path))}
+                    className="text-destructive"
+                  >
                     <X className="h-4 w-4" />
                   </button>
                 </li>
@@ -180,9 +245,16 @@ export function LessonManager({ token }: { token: string }) {
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={save} className={btn}>{existing ? "حفظ التعديلات" : "نشر الدرس"}</button>
+            <button type="button" disabled={busy} onClick={save} className={btn}>
+              {existing ? "حفظ التعديلات" : "نشر الدرس"}
+            </button>
             {existing && (
-              <button type="button" disabled={busy} onClick={del} className="rounded-md border border-destructive px-4 py-2 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={del}
+                className="rounded-md border border-destructive px-4 py-2 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50"
+              >
                 حذف المحتوى
               </button>
             )}

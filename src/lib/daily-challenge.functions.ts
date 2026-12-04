@@ -27,7 +27,11 @@ async function dailyAttemptId(userId: string, date: string) {
     ["sign"],
   );
   const signature = new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`daily-hard-v1:${userId}:${date}`)),
+    await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(`daily-hard-v1:${userId}:${date}`),
+    ),
   );
   const bytes = signature.slice(0, 16);
   bytes[6] = (bytes[6]! & 0x0f) | 0x50;
@@ -136,11 +140,13 @@ export const getDailyHardChallenge = createServerFn({ method: "GET" })
 
 export const submitDailyHardChallenge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({
-      questionId: z.number().int(),
-      selected: z.string().max(500),
-    }).parse(d),
+  .validator((d) =>
+    z
+      .object({
+        questionId: z.number().int(),
+        selected: z.string().max(500),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -202,7 +208,9 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
     });
     if (awardError) {
       // Allow a retry if the points operation failed before it was committed.
-      await supabaseAdmin.from("answered_questions").delete()
+      await supabaseAdmin
+        .from("answered_questions")
+        .delete()
         .eq("attempt_id", attemptId)
         .eq("question_id", data.questionId)
         .eq("user_id", context.userId);

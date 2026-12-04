@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildUnitTestPool, mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
+import {
+  buildUnitTestPool,
+  mapTeacherQuestionForTest,
+  selectAttemptQuestions,
+} from "@/lib/test-question-pool";
 
 describe("teacher questions in test pools", () => {
   it("keeps the saved diagram when mapping a database question for a test", () => {
@@ -36,7 +40,6 @@ describe("teacher questions in test pools", () => {
     expect(pool[1]?.diagrams?.[0]?.alt).toBe("شكل هندسي");
   });
 });
-
 
 describe("requested test questions", () => {
   const builtIn = [

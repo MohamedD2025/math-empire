@@ -7,7 +7,10 @@ describe("community image previews", () => {
     expect(isPreviewableImage(name)).toBe(true);
   });
 
-  it.each(["lesson.pdf", "worksheet.docx", "scores.xlsx"])("keeps %s as a file download", (name) => {
-    expect(isPreviewableImage(name)).toBe(false);
-  });
+  it.each(["lesson.pdf", "worksheet.docx", "scores.xlsx"])(
+    "keeps %s as a file download",
+    (name) => {
+      expect(isPreviewableImage(name)).toBe(false);
+    },
+  );
 });

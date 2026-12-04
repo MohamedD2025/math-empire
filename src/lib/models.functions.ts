@@ -9,7 +9,9 @@ export const getGuidanceModel = createServerFn({ method: "GET" }).handler(async 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: bucket, error: bucketError } = await supabaseAdmin.storage.getBucket(BUCKET);
   if (bucketError || !bucket) return null;
-  const { data: files, error } = await supabaseAdmin.storage.from(BUCKET).list("", { limit: 10, search: FILE_PATH });
+  const { data: files, error } = await supabaseAdmin.storage
+    .from(BUCKET)
+    .list("", { limit: 10, search: FILE_PATH });
   if (error) throw new Error("تعذّر تحميل النموذج الاسترشادي.");
   const file = files?.find((item) => item.name === FILE_PATH);
   if (!file) return null;
@@ -19,10 +21,14 @@ export const getGuidanceModel = createServerFn({ method: "GET" }).handler(async 
 });
 
 export const prepareGuidanceModelUpload = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
-    token: z.string().min(10).max(200),
-    fileSize: z.number().int().positive().max(MAX_BYTES),
-  }).parse(d))
+  .validator((d) =>
+    z
+      .object({
+        token: z.string().min(10).max(200),
+        fileSize: z.number().int().positive().max(MAX_BYTES),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -30,17 +36,21 @@ export const prepareGuidanceModelUpload = createServerFn({ method: "POST" })
     const { data: bucket, error: bucketError } = await supabaseAdmin.storage.getBucket(BUCKET);
     if (!bucket) {
       const { error } = await supabaseAdmin.storage.createBucket(BUCKET, {
-        public: true, fileSizeLimit: MAX_BYTES, allowedMimeTypes: ["application/pdf"],
+        public: true,
+        fileSizeLimit: MAX_BYTES,
+        allowedMimeTypes: ["application/pdf"],
       });
       if (error) throw new Error("تعذّر تجهيز مساحة تخزين النماذج.");
     } else if (bucketError) throw new Error("تعذّر الوصول إلى مساحة تخزين النماذج.");
-    const { data: signed, error } = await supabaseAdmin.storage.from(BUCKET).createSignedUploadUrl(FILE_PATH, { upsert: true });
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .createSignedUploadUrl(FILE_PATH, { upsert: true });
     if (error || !signed) throw new Error("تعذّر بدء رفع النموذج.");
     return { path: signed.path, token: signed.token, bucket: BUCKET };
   });
 
 export const teacherDeleteGuidanceModel = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -50,9 +60,8 @@ export const teacherDeleteGuidanceModel = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-
 export const teacherDeleteAllGuidanceModels = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -62,7 +71,9 @@ export const teacherDeleteAllGuidanceModels = createServerFn({ method: "POST" })
 
     const names: string[] = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data: files, error } = await supabaseAdmin.storage.from(BUCKET).list("", { limit: 1000, offset });
+      const { data: files, error } = await supabaseAdmin.storage
+        .from(BUCKET)
+        .list("", { limit: 1000, offset });
       if (error) throw new Error("تعذّر قراءة ملفات النماذج.");
       names.push(...(files ?? []).filter((file) => Boolean(file.id)).map((file) => file.name));
       if (!files || files.length < 1000) break;

@@ -6,7 +6,7 @@ const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const tokenSchema = z.object({ token: z.string().min(10).max(200) });
 
 export const teacherLogin = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ code: z.string().max(100) }).parse(d))
+  .validator((d) => z.object({ code: z.string().max(100) }).parse(d))
   .handler(async ({ data }) => {
     const { safeEqual, sign } = await import("./teacher-auth.server");
     const code = process.env["TEACHER_CODE"];
@@ -30,7 +30,7 @@ async function listAllUsers() {
 }
 
 export const teacherListStudents = createServerFn({ method: "POST" })
-  .inputValidator((d) => tokenSchema.parse(d))
+  .validator((d) => tokenSchema.parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -56,10 +56,22 @@ export const teacherListStudents = createServerFn({ method: "POST" })
 async function deleteStudent(uid: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const tables = [
-    "community_poll_votes", "community_votes", "community_helpful", "community_reports",
-    "community_replies", "community_posts", "feedback", "point_awards", "test_attempts",
-    "user_points", "answered_questions", "test_results", "mody_messages", "mody_conversations",
-    "consultation_continuations", "consultations",
+    "community_poll_votes",
+    "community_votes",
+    "community_helpful",
+    "community_reports",
+    "community_replies",
+    "community_posts",
+    "feedback",
+    "point_awards",
+    "test_attempts",
+    "user_points",
+    "answered_questions",
+    "test_results",
+    "mody_messages",
+    "mody_conversations",
+    "consultation_continuations",
+    "consultations",
   ] as const;
   for (const t of tables) {
     const { error } = await supabaseAdmin.from(t).delete().eq("user_id", uid);
@@ -77,7 +89,7 @@ async function deleteStudent(uid: string) {
 }
 
 export const teacherDeleteStudent = createServerFn({ method: "POST" })
-  .inputValidator((d) => tokenSchema.extend({ userId: z.string().uuid() }).parse(d))
+  .validator((d) => tokenSchema.extend({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
@@ -86,7 +98,7 @@ export const teacherDeleteStudent = createServerFn({ method: "POST" })
   });
 
 export const teacherDeleteAll = createServerFn({ method: "POST" })
-  .inputValidator((d) => tokenSchema.extend({ confirm: z.literal("حذف الجميع") }).parse(d))
+  .validator((d) => tokenSchema.extend({ confirm: z.literal("حذف الجميع") }).parse(d))
   .handler(async ({ data }) => {
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);

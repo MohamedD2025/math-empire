@@ -16,14 +16,15 @@ import { Route as CommunityRouteImport } from './routes/community'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as GroupChatRouteImport } from './routes/group-chat'
 import { Route as HistoryRouteImport } from './routes/history'
+import { Route as ImportantPointsRouteImport } from './routes/important-points'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as ModelsRouteImport } from './routes/models'
 import { Route as ModyRouteImport } from './routes/mody'
 import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as TipsRouteImport } from './routes/tips'
-import { Route as VideosRouteImport } from './routes/videos'
 import { Route as TopStudentsRouteImport } from './routes/top-students'
+import { Route as VideosRouteImport } from './routes/videos'
 import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as ApiPublicCommunityAssistantRouteImport } from './routes/api/public/community-assistant'
@@ -63,6 +64,11 @@ const HistoryRoute = HistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImportantPointsRoute = ImportantPointsRouteImport.update({
+  id: '/important-points',
+  path: '/important-points',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeaderboardRoute = LeaderboardRouteImport.update({
   id: '/leaderboard',
   path: '/leaderboard',
@@ -93,14 +99,14 @@ const TipsRoute = TipsRouteImport.update({
   path: '/tips',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VideosRoute = VideosRouteImport.update({
-  id: '/videos',
-  path: '/videos',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TopStudentsRoute = TopStudentsRouteImport.update({
   id: '/top-students',
   path: '/top-students',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VideosRoute = VideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileIndexRoute = ProfileIndexRouteImport.update({
@@ -128,14 +134,15 @@ export interface FileRoutesByFullPath {
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
+  '/important-points': typeof ImportantPointsRoute
   '/leaderboard': typeof LeaderboardRoute
   '/lessons': typeof LessonsRoute
   '/models': typeof ModelsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
-  '/videos': typeof VideosRoute
   '/top-students': typeof TopStudentsRoute
+  '/videos': typeof VideosRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -148,14 +155,15 @@ export interface FileRoutesByTo {
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
+  '/important-points': typeof ImportantPointsRoute
   '/leaderboard': typeof LeaderboardRoute
   '/lessons': typeof LessonsRoute
   '/models': typeof ModelsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
-  '/videos': typeof VideosRoute
   '/top-students': typeof TopStudentsRoute
+  '/videos': typeof VideosRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -169,14 +177,15 @@ export interface FileRoutesById {
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
+  '/important-points': typeof ImportantPointsRoute
   '/leaderboard': typeof LeaderboardRoute
   '/lessons': typeof LessonsRoute
   '/models': typeof ModelsRoute
   '/mody': typeof ModyRoute
   '/teacher': typeof TeacherRoute
   '/tips': typeof TipsRoute
-  '/videos': typeof VideosRoute
   '/top-students': typeof TopStudentsRoute
+  '/videos': typeof VideosRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -191,14 +200,15 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/group-chat'
     | '/history'
+    | '/important-points'
     | '/leaderboard'
     | '/lessons'
     | '/models'
     | '/mody'
     | '/teacher'
     | '/tips'
-    | '/videos'
     | '/top-students'
+    | '/videos'
     | '/profile/$userId'
     | '/profile/'
     | '/api/public/community-assistant'
@@ -211,14 +221,15 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/group-chat'
     | '/history'
+    | '/important-points'
     | '/leaderboard'
     | '/lessons'
     | '/models'
     | '/mody'
     | '/teacher'
     | '/tips'
-    | '/videos'
     | '/top-students'
+    | '/videos'
     | '/profile/$userId'
     | '/profile'
     | '/api/public/community-assistant'
@@ -231,14 +242,15 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/group-chat'
     | '/history'
+    | '/important-points'
     | '/leaderboard'
     | '/lessons'
     | '/models'
     | '/mody'
     | '/teacher'
     | '/tips'
-    | '/videos'
     | '/top-students'
+    | '/videos'
     | '/profile/$userId'
     | '/profile/'
     | '/api/public/community-assistant'
@@ -252,14 +264,15 @@ export interface RootRouteChildren {
   FeedbackRoute: typeof FeedbackRoute
   GroupChatRoute: typeof GroupChatRoute
   HistoryRoute: typeof HistoryRoute
+  ImportantPointsRoute: typeof ImportantPointsRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LessonsRoute: typeof LessonsRoute
   ModelsRoute: typeof ModelsRoute
   ModyRoute: typeof ModyRoute
   TeacherRoute: typeof TeacherRoute
   TipsRoute: typeof TipsRoute
-  VideosRoute: typeof VideosRoute
   TopStudentsRoute: typeof TopStudentsRoute
+  VideosRoute: typeof VideosRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   ApiPublicCommunityAssistantRoute: typeof ApiPublicCommunityAssistantRoute
@@ -316,6 +329,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/important-points': {
+      id: '/important-points'
+      path: '/important-points'
+      fullPath: '/important-points'
+      preLoaderRoute: typeof ImportantPointsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/leaderboard': {
       id: '/leaderboard'
       path: '/leaderboard'
@@ -331,13 +351,13 @@ declare module '@tanstack/react-router' {
       parentRoute: typeof rootRouteImport
     }
     '/models': {
-    id: '/models'
-    path: '/models'
-    fullPath: '/models'
-    preLoaderRoute: typeof ModelsRouteImport
-    parentRoute: typeof rootRouteImport
-  }
-  '/mody': {
+      id: '/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mody': {
       id: '/mody'
       path: '/mody'
       fullPath: '/mody'
@@ -358,18 +378,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TipsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/videos': {
-      id: '/videos'
-      path: '/videos'
-      fullPath: '/videos'
-      preLoaderRoute: typeof VideosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/top-students': {
       id: '/top-students'
       path: '/top-students'
       fullPath: '/top-students'
       preLoaderRoute: typeof TopStudentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/videos': {
+      id: '/videos'
+      path: '/videos'
+      fullPath: '/videos'
+      preLoaderRoute: typeof VideosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/': {
@@ -404,14 +424,15 @@ const rootRouteChildren: RootRouteChildren = {
   FeedbackRoute: FeedbackRoute,
   GroupChatRoute: GroupChatRoute,
   HistoryRoute: HistoryRoute,
+  ImportantPointsRoute: ImportantPointsRoute,
   LeaderboardRoute: LeaderboardRoute,
   LessonsRoute: LessonsRoute,
   ModelsRoute: ModelsRoute,
   ModyRoute: ModyRoute,
   TeacherRoute: TeacherRoute,
   TipsRoute: TipsRoute,
-  VideosRoute: VideosRoute,
   TopStudentsRoute: TopStudentsRoute,
+  VideosRoute: VideosRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   ApiPublicCommunityAssistantRoute: ApiPublicCommunityAssistantRoute,

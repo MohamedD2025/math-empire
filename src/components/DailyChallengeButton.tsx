@@ -52,10 +52,10 @@ export function DailyChallengeButton() {
         },
       });
       if (result.correct && result.completed) {
-        queryClient.setQueryData(
-          ["daily-hard-challenge", session?.user.id],
-          { ...data, completed: true },
-        );
+        queryClient.setQueryData(["daily-hard-challenge", session?.user.id], {
+          ...data,
+          completed: true,
+        });
         await queryClient.invalidateQueries({ queryKey: ["my_points"] });
         if (result.awarded > 0) {
           toast.success("برافو! كسبت 20 نقطة من التحدي اليومي.");
@@ -90,7 +90,11 @@ export function DailyChallengeButton() {
         <DialogContent dir="rtl" className="max-h-[90dvh] max-w-xl overflow-y-auto">
           <DialogHeader className="text-right">
             <DialogTitle className="flex items-center gap-2">
-              {data?.completed ? <CheckCircle2 className="h-5 w-5 text-emerald-500" /> : <Target className="h-5 w-5 text-primary" />}
+              {data?.completed ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+              ) : (
+                <Target className="h-5 w-5 text-primary" />
+              )}
               التحدي اليومي
             </DialogTitle>
             <DialogDescription>
@@ -98,7 +102,7 @@ export function DailyChallengeButton() {
             </DialogDescription>
           </DialogHeader>
 
-          {isLoading || isFetching && !data ? (
+          {isLoading || (isFetching && !data) ? (
             <div className="flex min-h-36 items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
               جارٍ تجهيز سؤال التحدي...
@@ -106,16 +110,26 @@ export function DailyChallengeButton() {
           ) : isError || !data ? (
             <div className="space-y-3 py-5 text-center">
               <p className="text-sm text-destructive">تعذّر تحميل التحدي اليومي.</p>
-              <button type="button" onClick={() => void refetch()} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
+              >
                 حاول مرة أخرى
               </button>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-full bg-destructive/10 px-3 py-1 font-semibold text-destructive">المستوى الصعب</span>
-                <span className="rounded-full bg-primary/10 px-3 py-1 text-primary">{data.question.lesson}</span>
-                <span className="ms-auto rounded-full bg-amber-500/10 px-3 py-1 font-semibold text-amber-500">+20 نقطة</span>
+                <span className="rounded-full bg-destructive/10 px-3 py-1 font-semibold text-destructive">
+                  المستوى الصعب
+                </span>
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-primary">
+                  {data.question.lesson}
+                </span>
+                <span className="ms-auto rounded-full bg-amber-500/10 px-3 py-1 font-semibold text-amber-500">
+                  +20 نقطة
+                </span>
               </div>
 
               <div className="rounded-xl border border-border bg-card/70 p-4 text-base leading-8">
@@ -152,7 +166,10 @@ export function DailyChallengeButton() {
               </div>
 
               {wrongAnswer && (
-                <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                <p
+                  role="alert"
+                  className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
                   إجابة غير صحيحة، حاول مرة تانية.
                 </p>
               )}
@@ -169,7 +186,11 @@ export function DailyChallengeButton() {
                   disabled={selected === null || submitting}
                   className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
                   {submitting ? "جارٍ التحقق..." : "تحقق من الإجابة"}
                 </button>
               )}

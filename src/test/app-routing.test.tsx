@@ -29,6 +29,16 @@ describe("App routing", () => {
     await waitFor(() => expect(container.firstChild).not.toBeNull());
   });
 
+  it("registers the important-points page in the generated route tree", () => {
+    const router = createRouter({
+      routeTree,
+      context: { queryClient: new QueryClient() },
+      history: createMemoryHistory({ initialEntries: ["/important-points"] }),
+    });
+
+    expect(router.routesByPath["/important-points"]).toBeDefined();
+  });
+
   it("renders the not-found route", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 

@@ -17,9 +17,12 @@ export const getCommunityVoters = createServerFn({ method: "GET" })
     const helpful: { post_id: string | null; reply_id: string | null; user_id: string }[] = [];
     const pollVotes: { option_id: string; user_id: string }[] = [];
     for (const row of data ?? []) {
-      if (row.kind === "post" && row.post_id) postVotes.push({ post_id: row.post_id, user_id: row.user_id });
-      else if (row.kind === "helpful") helpful.push({ post_id: row.post_id, reply_id: row.reply_id, user_id: row.user_id });
-      else if (row.kind === "poll" && row.option_id) pollVotes.push({ option_id: row.option_id, user_id: row.user_id });
+      if (row.kind === "post" && row.post_id)
+        postVotes.push({ post_id: row.post_id, user_id: row.user_id });
+      else if (row.kind === "helpful")
+        helpful.push({ post_id: row.post_id, reply_id: row.reply_id, user_id: row.user_id });
+      else if (row.kind === "poll" && row.option_id)
+        pollVotes.push({ option_id: row.option_id, user_id: row.user_id });
     }
     return { postVotes, helpful, pollVotes };
   });

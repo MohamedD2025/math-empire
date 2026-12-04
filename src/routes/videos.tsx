@@ -16,7 +16,10 @@ export const Route = createFileRoute("/videos")({
       { title: "الفيديوهات | Math Empire" },
       { name: "description", content: "Math Empire students share and watch study videos." },
       { property: "og:title", content: "الفيديوهات | Math Empire" },
-      { property: "og:description", content: "Upload and watch math study videos with Math Empire classmates." },
+      {
+        property: "og:description",
+        content: "Upload and watch math study videos with Math Empire classmates.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -25,10 +28,19 @@ export const Route = createFileRoute("/videos")({
 });
 
 const MAX = 200 * 1024 * 1024;
-const btn = "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
-const goldBtn = "rounded-md bg-[#C9A227] px-4 py-2 text-sm font-semibold text-[#1a1400] shadow-sm transition hover:bg-[#DDB93C] disabled:opacity-50";
+const btn =
+  "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
+const goldBtn =
+  "rounded-md bg-[#C9A227] px-4 py-2 text-sm font-semibold text-[#1a1400] shadow-sm transition hover:bg-[#DDB93C] disabled:opacity-50";
 
-type Video = { id: string; user_id: string; title: string; video_path: string; created_at: string; url: string | null };
+type Video = {
+  id: string;
+  user_id: string;
+  title: string;
+  video_path: string;
+  created_at: string;
+  url: string | null;
+};
 
 // Upload lives at module scope so it survives navigating to another tab/page and back.
 type UploadState = {
@@ -38,7 +50,13 @@ type UploadState = {
   path: string | null;
   done: Promise<void> | null;
 };
-let uploadState: UploadState = { fileName: null, fileSize: 0, progress: null, path: null, done: null };
+let uploadState: UploadState = {
+  fileName: null,
+  fileSize: 0,
+  progress: null,
+  path: null,
+  done: null,
+};
 let uploadFile: File | null = null;
 let uploadXhr: XMLHttpRequest | null = null;
 const uploadListeners = new Set<() => void>();
@@ -79,9 +97,13 @@ function beginUpload(f: File, userId: string): string | null {
       xhr.setRequestHeader("content-type", f.type || "application/octet-stream");
       xhr.setRequestHeader("cache-control", "3600");
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) setUploadState({ progress: Math.round((e.loaded / e.total) * 100) });
+        if (e.lengthComputable)
+          setUploadState({ progress: Math.round((e.loaded / e.total) * 100) });
       };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`upload ${xhr.status}`)));
+      xhr.onload = () =>
+        xhr.status >= 200 && xhr.status < 300
+          ? resolve()
+          : reject(new Error(`upload ${xhr.status}`));
       xhr.onerror = () => reject(new Error("upload failed"));
       xhr.send(f);
     });
@@ -245,14 +267,20 @@ const CURRICULUM_VIDEOS: CurriculumVideo[] = [
   },
 ];
 
-
 function CurriculumVideoLibrary() {
   const [category, setCategory] = useState<"الكل" | CurriculumCategory>("الكل");
   const [activeId, setActiveId] = useState(CURRICULUM_VIDEOS[0]!.id);
-  const categories: ("الكل" | CurriculumCategory)[] = ["الكل", "الجبر", "الهندسة", "حساب المثلثات", "الإحصاء"];
-  const filtered = category === "الكل"
-    ? CURRICULUM_VIDEOS
-    : CURRICULUM_VIDEOS.filter((video) => video.category === category);
+  const categories: ("الكل" | CurriculumCategory)[] = [
+    "الكل",
+    "الجبر",
+    "الهندسة",
+    "حساب المثلثات",
+    "الإحصاء",
+  ];
+  const filtered =
+    category === "الكل"
+      ? CURRICULUM_VIDEOS
+      : CURRICULUM_VIDEOS.filter((video) => video.category === category);
   const activeVideo = filtered.find((video) => video.id === activeId) ?? filtered[0]!;
 
   return (
@@ -260,7 +288,9 @@ function CurriculumVideoLibrary() {
       <div className="space-y-3 border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold">شرح منهج الرياضيات — مستر محمد إبراهيم</h2>
-          <p className="mt-1 text-xs text-muted-foreground">منهج الصف الثالث الإعدادي 2026/2027 · الترم الأول · من قناة مستر محمد إبراهيم الرسمية</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            منهج الصف الثالث الإعدادي 2026/2027 · الترم الأول · من قناة مستر محمد إبراهيم الرسمية
+          </p>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1" aria-label="تصنيف فيديوهات المنهج">
           {categories.map((item) => (
@@ -281,7 +311,10 @@ function CurriculumVideoLibrary() {
         </div>
       </div>
 
-      <div className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.9fr)]" dir="rtl">
+      <div
+        className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.9fr)]"
+        dir="rtl"
+      >
         <div className="min-w-0 space-y-3">
           <div className="aspect-video overflow-hidden rounded-xl bg-black">
             <iframe
@@ -297,11 +330,17 @@ function CurriculumVideoLibrary() {
           </div>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">{activeVideo.category}</span>
-              <span>{activeVideo.unit} · {activeVideo.lesson}</span>
+              <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">
+                {activeVideo.category}
+              </span>
+              <span>
+                {activeVideo.unit} · {activeVideo.lesson}
+              </span>
             </div>
             <h3 className="font-semibold">{activeVideo.title}</h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">{activeVideo.description}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {activeVideo.description}
+            </p>
             <a
               href={`https://www.youtube.com/watch?v=${activeVideo.id}`}
               target="_blank"
@@ -331,14 +370,18 @@ function CurriculumVideoLibrary() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium leading-relaxed">{video.title}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{video.unit} · {video.lesson}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {video.unit} · {video.lesson}
+                </span>
               </span>
             </button>
           ))}
         </div>
       </div>
       <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
-        كل الشروحات في القائمة من قناة مستر محمد إبراهيم. لم أجد فيديو منشورًا مستقلًا للدرس الثالث من الوحدة الثالثة حتى تاريخ 3 ديسمبر 2026. تشغيل الفيديو يتم داخل الموقع، ويمكن فتحه على يوتيوب عند الحاجة.
+        كل الشروحات في القائمة من قناة مستر محمد إبراهيم. لم أجد فيديو منشورًا مستقلًا للدرس الثالث
+        من الوحدة الثالثة حتى تاريخ 3 ديسمبر 2026. تشغيل الفيديو يتم داخل الموقع، ويمكن فتحه على
+        يوتيوب عند الحاجة.
       </p>
     </section>
   );
@@ -355,20 +398,35 @@ function VideosPage() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-display text-2xl font-semibold">الفيديوهات</h1>
           {token ? (
-            <button onClick={() => setToken(null)} className="flex items-center gap-1 rounded-md border border-primary/40 px-3 py-1.5 text-xs text-primary">
+            <button
+              onClick={() => setToken(null)}
+              className="flex items-center gap-1 rounded-md border border-primary/40 px-3 py-1.5 text-xs text-primary"
+            >
               <ShieldCheck className="h-4 w-4" /> خروج من وضع المدرس
             </button>
           ) : (
-            <button onClick={() => setShowLogin((v) => !v)} className="flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+            <button
+              onClick={() => setShowLogin((v) => !v)}
+              className="flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
               <ShieldCheck className="h-4 w-4" /> إشراف المدرس
             </button>
           )}
         </div>
-        {!token && showLogin && <TeacherLogin onOk={(t) => { setToken(t); setShowLogin(false); }} />}
+        {!token && showLogin && (
+          <TeacherLogin
+            onOk={(t) => {
+              setToken(t);
+              setShowLogin(false);
+            }}
+          />
+        )}
         <CurriculumVideoLibrary />
         <div className="mt-6">
           {loading ? (
-            <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+            <div className="flex justify-center py-16">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
           ) : session ? (
             <section className="space-y-3">
               <h2 className="text-lg font-semibold">فيديوهات الطلاب المرفوعة</h2>
@@ -376,8 +434,13 @@ function VideosPage() {
             </section>
           ) : (
             <div className="panel p-6 text-center">
-              <p className="text-muted-foreground">تقدر تشاهد دروس المنهج بدون تسجيل دخول. سجّل الدخول لرفع فيديوهاتك ومشاهدتها مع زملائك.</p>
-              <Link to="/auth" className={`${btn} mt-4 inline-block`}>تسجيل الدخول لرفع فيديو</Link>
+              <p className="text-muted-foreground">
+                تقدر تشاهد دروس المنهج بدون تسجيل دخول. سجّل الدخول لرفع فيديوهاتك ومشاهدتها مع
+                زملائك.
+              </p>
+              <Link to="/auth" className={`${btn} mt-4 inline-block`}>
+                تسجيل الدخول لرفع فيديو
+              </Link>
             </div>
           )}
         </div>
@@ -386,7 +449,15 @@ function VideosPage() {
   );
 }
 
-function VideoList({ userId, token, onExpired }: { userId: string; token: string | null; onExpired: () => void }) {
+function VideoList({
+  userId,
+  token,
+  onExpired,
+}: {
+  userId: string;
+  token: string | null;
+  onExpired: () => void;
+}) {
   const qc = useQueryClient();
   const signFiles = useServerFn(signVideoFiles);
   const delFn = useServerFn(teacherDeleteVideo);
@@ -405,7 +476,10 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
   const { data: videos = [], isLoading } = useQuery({
     queryKey: ["videos"],
     queryFn: async (): Promise<Video[]> => {
-      const { data, error } = await supabase.from("videos").select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase
+        .from("videos")
+        .select("*")
+        .order("created_at", { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
       if (!rows.length) return [];
@@ -416,7 +490,10 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
   });
 
   async function upload(): Promise<void> {
-    if (!up.path || !up.done || !title.trim()) { toast.error("اكتب عنوان واختار فيديو"); return; }
+    if (!up.path || !up.done || !title.trim()) {
+      toast.error("اكتب عنوان واختار فيديو");
+      return;
+    }
     const path = up.path;
     const size = up.fileSize;
     setBusy(true);
@@ -426,9 +503,17 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
       setBusy(false);
       return; // toast already shown by beginUpload catch
     }
-    const { error } = await supabase.from("videos").insert({ title: title.trim(), video_path: path, video_size: size, user_id: userId });
+    const { error } = await supabase
+      .from("videos")
+      .insert({ title: title.trim(), video_path: path, video_size: size, user_id: userId });
     setBusy(false);
-    if (error) { await supabase.storage.from("videos").remove([path]); { toast.error("تعذّر حفظ الفيديو"); return; } }
+    if (error) {
+      await supabase.storage.from("videos").remove([path]);
+      {
+        toast.error("تعذّر حفظ الفيديو");
+        return;
+      }
+    }
     toast.success("اترفع الفيديو ✅");
     setTitle("");
     resetUpload();
@@ -454,12 +539,20 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
   }
 
   async function deleteAll() {
-    if (!token || !window.confirm("سيتم حذف كل الفيديوهات المرفوعة من جميع المستخدمين نهائيًا. هل تريد المتابعة؟")) return;
+    if (
+      !token ||
+      !window.confirm(
+        "سيتم حذف كل الفيديوهات المرفوعة من جميع المستخدمين نهائيًا. هل تريد المتابعة؟",
+      )
+    )
+      return;
     setDeletingAll(true);
     try {
       const result = await delAllFn({ data: { token } });
       await qc.invalidateQueries({ queryKey: ["videos"] });
-      toast.success(result.count ? "تم حذف كل الفيديوهات (" + result.count + ")" : "لا توجد فيديوهات لحذفها");
+      toast.success(
+        result.count ? "تم حذف كل الفيديوهات (" + result.count + ")" : "لا توجد فيديوهات لحذفها",
+      );
     } catch {
       onExpired();
       toast.error("تعذّر حذف محتوى الفيديوهات بالكامل");
@@ -471,35 +564,77 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
   return (
     <div className="space-y-4">
       <div className="panel space-y-3 p-4">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="عنوان الفيديو"
-          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
-        <input ref={fileRef} type="file" accept="video/*" className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) startUpload(f); }} />
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={200}
+          placeholder="عنوان الفيديو"
+          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+        />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="video/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) startUpload(f);
+          }}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => fileRef.current?.click()} className={goldBtn}>
             اختيار ملف
           </button>
-          {up.fileName && <span className="max-w-[220px] truncate text-sm text-muted-foreground">{up.fileName}</span>}
+          {up.fileName && (
+            <span className="max-w-[220px] truncate text-sm text-muted-foreground">
+              {up.fileName}
+            </span>
+          )}
         </div>
         {up.progress !== null && (
           <div className="space-y-1">
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-[#C9A227] transition-all" style={{ width: `${up.progress}%` }} />
+              <div
+                className="h-full rounded-full bg-[#C9A227] transition-all"
+                style={{ width: `${up.progress}%` }}
+              />
             </div>
-            <p className="text-xs text-muted-foreground">{up.progress < 100 ? `بيترفع... ${up.progress}%` : "خلص الرفع، اضغط \"رفع فيديو\" للنشر ✅"}</p>
+            <p className="text-xs text-muted-foreground">
+              {up.progress < 100
+                ? `بيترفع... ${up.progress}%`
+                : 'خلص الرفع، اضغط "رفع فيديو" للنشر ✅'}
+            </p>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => void upload()} disabled={busy || deletingAll || !up.path} className={`${btn} flex items-center gap-2`}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {busy ? "جارٍ النشر..." : "رفع فيديو"}
+          <button
+            onClick={() => void upload()}
+            disabled={busy || deletingAll || !up.path}
+            className={`${btn} flex items-center gap-2`}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{" "}
+            {busy ? "جارٍ النشر..." : "رفع فيديو"}
           </button>
-          {token && <button onClick={() => void deleteAll()} disabled={busy || deletingAll} className="inline-flex items-center gap-2 rounded-md border border-destructive/50 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
-            {deletingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} حذف المحتوى بالكامل
-          </button>}
+          {token && (
+            <button
+              onClick={() => void deleteAll()}
+              disabled={busy || deletingAll}
+              className="inline-flex items-center gap-2 rounded-md border border-destructive/50 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+            >
+              {deletingAll ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}{" "}
+              حذف المحتوى بالكامل
+            </button>
+          )}
         </div>
       </div>
       {isLoading ? (
-        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </div>
       ) : videos.length === 0 ? (
         <p className="py-10 text-center text-muted-foreground">لسه مفيش فيديوهات.</p>
       ) : (
@@ -508,13 +643,20 @@ function VideoList({ userId, token, onExpired }: { userId: string; token: string
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-medium">{v.title}</h2>
               {(token || v.user_id === userId) && (
-                <button onClick={() => void remove(v)} className="flex items-center gap-1 text-xs text-destructive">
+                <button
+                  onClick={() => void remove(v)}
+                  className="flex items-center gap-1 text-xs text-destructive"
+                >
                   <Trash2 className="h-4 w-4" /> حذف
                 </button>
               )}
             </div>
-            {v.url && <video src={v.url} controls preload="metadata" className="w-full rounded-md" />}
-            <p className="text-xs text-muted-foreground">{new Date(v.created_at).toLocaleString("ar-EG")}</p>
+            {v.url && (
+              <video src={v.url} controls preload="metadata" className="w-full rounded-md" />
+            )}
+            <p className="text-xs text-muted-foreground">
+              {new Date(v.created_at).toLocaleString("ar-EG")}
+            </p>
           </div>
         ))
       )}

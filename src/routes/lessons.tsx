@@ -15,7 +15,10 @@ export const Route = createFileRoute("/lessons")({
   head: () => ({
     meta: [
       { title: "الدرس في نقط | Math Empire" },
-      { name: "description", content: "ملخصات دروس رياضيات الصف الثالث الإعدادي في نقاط من المدرس." },
+      {
+        name: "description",
+        content: "ملخصات دروس رياضيات الصف الثالث الإعدادي في نقاط من المدرس.",
+      },
       { property: "og:title", content: "الدرس في نقط | Math Empire" },
       { property: "og:description", content: "ملخصات الدروس والملفات من المدرس." },
       { property: "og:type", content: "website" },
@@ -27,7 +30,13 @@ export const Route = createFileRoute("/lessons")({
 
 type FileRef = { path: string; name: string; size: number };
 type Row = { lesson: string; unit: number; title: string; body: string; files: FileRef[] };
-const UNIT_NAMES = ["", "الوحدة الأولى: الأعداد والعمليات عليها", "الوحدة الثانية: الجبر", "الوحدة الثالثة: الهندسة", "الوحدة الرابعة: الإحصاء"];
+const UNIT_NAMES = [
+  "",
+  "الوحدة الأولى: الأعداد والعمليات عليها",
+  "الوحدة الثانية: الجبر",
+  "الوحدة الثالثة: الهندسة",
+  "الوحدة الرابعة: الإحصاء",
+];
 
 function LessonsPage() {
   const { session, loading } = useSession();
@@ -40,7 +49,9 @@ function LessonsPage() {
     queryKey: ["lesson_contents"],
     enabled: Boolean(session),
     queryFn: async () => {
-      const { data, error } = await supabase.from("lesson_contents").select("lesson, unit, title, body, files");
+      const { data, error } = await supabase
+        .from("lesson_contents")
+        .select("lesson, unit, title, body, files");
       if (error) throw error;
       return (data ?? []) as unknown as Row[];
     },
@@ -69,7 +80,10 @@ function LessonsPage() {
                   <ul className="mt-3 space-y-2">
                     {published.map((l) => (
                       <li key={l}>
-                        <button onClick={() => setOpen(l)} className="w-full rounded-md border border-border px-3 py-2.5 text-start text-sm transition-colors hover:border-primary hover:text-primary">
+                        <button
+                          onClick={() => setOpen(l)}
+                          className="w-full rounded-md border border-border px-3 py-2.5 text-start text-sm transition-colors hover:border-primary hover:text-primary"
+                        >
                           {l}
                         </button>
                       </li>
@@ -87,7 +101,11 @@ function LessonsPage() {
 
 function LessonView({ row, onBack }: { row: Row; onBack: () => void }) {
   const signFiles = useServerFn(signLessonFiles);
-  const { data: urls, isError: urlsError, isLoading: urlsLoading } = useQuery({
+  const {
+    data: urls,
+    isError: urlsError,
+    isLoading: urlsLoading,
+  } = useQuery({
     queryKey: ["lesson_urls", row.lesson, row.files.map((f) => f.path).join()],
     enabled: row.files.length > 0,
     queryFn: async () => {
@@ -130,9 +148,7 @@ function LessonView({ row, onBack }: { row: Row; onBack: () => void }) {
               />
             ) : null,
           )}
-        {urlsLoading && (
-          <p className="text-sm text-muted-foreground">جارٍ تحميل صور الدرس…</p>
-        )}
+        {urlsLoading && <p className="text-sm text-muted-foreground">جارٍ تحميل صور الدرس…</p>}
         {urlsError && (
           <p className="text-sm text-destructive">
             تعذّر تحميل صور الدرس. حدّث الصفحة وحاول مرة أخرى.

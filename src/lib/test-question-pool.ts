@@ -32,13 +32,16 @@ export function mapTeacherQuestionForTest(question: TeacherQuestionTestRow): Ban
 }
 
 /** Builds the exact unit pool used by the level picker and the test itself. */
-export function buildUnitTestPool(unit: number, builtIn: BankQuestion[], teacherQuestions: BankQuestion[] = []) {
+export function buildUnitTestPool(
+  unit: number,
+  builtIn: BankQuestion[],
+  teacherQuestions: BankQuestion[] = [],
+) {
   return [
     ...builtIn.filter((question) => question.lesson.startsWith(`${unit}-`)),
     ...teacherQuestions,
   ];
 }
-
 
 /** Returns only the requested questions, preserving the attempt's order. */
 export function selectAttemptQuestions(
@@ -46,7 +49,9 @@ export function selectAttemptQuestions(
   builtInQuestions: BankQuestion[],
   teacherQuestions: BankQuestion[],
 ): BankQuestion[] {
-  const byId = new Map([...builtInQuestions, ...teacherQuestions].map((question) => [question.id, question]));
+  const byId = new Map(
+    [...builtInQuestions, ...teacherQuestions].map((question) => [question.id, question]),
+  );
   return ids.flatMap((id) => {
     const question = byId.get(id);
     return question ? [question] : [];

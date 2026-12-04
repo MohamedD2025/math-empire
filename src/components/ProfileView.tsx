@@ -6,12 +6,14 @@ import { Camera, Loader2, Pencil, Trash2 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
-import { Avatar, signAvatars } from "@/lib/profiles";
+import { Avatar } from "@/lib/profiles";
+import { signAvatars } from "@/lib/identity";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { MyCertificates } from "@/components/MyCertificates";
 
-const inputCls = "w-full rounded-md border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";
+const inputCls =
+  "w-full rounded-md border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";
 const ALLOWED = ["image/png", "image/jpeg", "image/webp"];
 
 export function ProfileView({ userId }: { userId?: string }) {
@@ -35,7 +37,7 @@ export function ProfileView({ userId }: { userId?: string }) {
       const row = data?.[0] ?? null;
       if (!row) return null;
       const urls = await signAvatars(row.avatar_path ? [row.avatar_path] : []);
-      return { ...row, avatar_url: row.avatar_path ? urls.get(row.avatar_path) ?? null : null };
+      return { ...row, avatar_url: row.avatar_path ? (urls.get(row.avatar_path) ?? null) : null };
     },
   });
 
@@ -54,8 +56,14 @@ export function ProfileView({ userId }: { userId?: string }) {
     qc.invalidateQueries({ queryKey: ["profile", target] });
     qc.invalidateQueries({ queryKey: ["identities"] });
   }
-  async function save(fields: { display_name?: string; bio?: string; avatar_path?: string | null }) {
-    const { error } = await supabase.from("profiles").upsert({ user_id: me!, ...fields }, { onConflict: "user_id" });
+  async function save(fields: {
+    display_name?: string;
+    bio?: string;
+    avatar_path?: string | null;
+  }) {
+    const { error } = await supabase
+      .from("profiles")
+      .upsert({ user_id: me!, ...fields }, { onConflict: "user_id" });
     if (error) throw error;
   }
 
@@ -75,13 +83,21 @@ export function ProfileView({ userId }: { userId?: string }) {
 
   async function onPick(file?: File) {
     if (!file || !me) return;
-    if (!ALLOWED.includes(file.type)) { toast.error("الصيغ المسموحة: PNG أو JPG أو WEBP"); return; }
-    if (file.size > 2 * 1024 * 1024) { toast.error("الحد الأقصى لحجم الصورة 2 ميجابايت"); return; }
+    if (!ALLOWED.includes(file.type)) {
+      toast.error("الصيغ المسموحة: PNG أو JPG أو WEBP");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("الحد الأقصى لحجم الصورة 2 ميجابايت");
+      return;
+    }
     setBusy(true);
     try {
       const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       const path = `${me}/avatar-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type });
+      const { error } = await supabase.storage
+        .from("avatars")
+        .upload(path, file, { contentType: file.type });
       if (error) throw error;
       const old = p?.avatar_path;
       await save({ avatar_path: path });
@@ -114,7 +130,9 @@ export function ProfileView({ userId }: { userId?: string }) {
   if (loading || !session) return <main className="hero-surface min-h-screen" />;
 
   const shown = p?.display_name || p?.username || "";
-  const easy = Number(p?.easy ?? 0), medium = Number(p?.medium ?? 0), hard = Number(p?.hard ?? 0);
+  const easy = Number(p?.easy ?? 0),
+    medium = Number(p?.medium ?? 0),
+    hard = Number(p?.hard ?? 0);
   const stats: [string, number | string][] = p
     ? [
         ["إجمالي النقاط", p.points],
@@ -131,7 +149,9 @@ export function ProfileView({ userId }: { userId?: string }) {
     <div className="hero-surface min-h-screen overflow-x-hidden">
       <AppHeader />
       <main dir="rtl" className="mx-auto max-w-3xl px-5 py-10 text-start">
-        <h1 className="font-display text-3xl font-semibold">{isOwn ? "بروفايلي" : "الملف الشخصي"}</h1>
+        <h1 className="font-display text-3xl font-semibold">
+          {isOwn ? "بروفايلي" : "الملف الشخصي"}
+        </h1>
         {isLoading ? (
           <p className="mt-8 text-muted-foreground">جارٍ التحميل…</p>
         ) : !p ? (
@@ -155,42 +175,92 @@ export function ProfileView({ userId }: { userId?: string }) {
                       aria-label="تغيير الصورة"
                       className="absolute bottom-1 left-1 rounded-full bg-primary p-2 text-primary-foreground shadow-lg transition-opacity hover:opacity-90"
                     >
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                      {busy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Camera className="h-4 w-4" />
+                      )}
                     </button>
                   )}
-                  <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} />
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => onPick(e.target.files?.[0])}
+                  />
                 </div>
                 <div className="min-w-0 flex-1 text-center sm:text-start">
                   {editing ? (
                     <div className="space-y-3">
                       <label className="block text-xs text-muted-foreground">
                         الاسم الظاهر
-                        <input dir="auto" className={`${inputCls} mt-1`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={p.username} />
+                        <input
+                          dir="auto"
+                          className={`${inputCls} mt-1`}
+                          value={name}
+                          maxLength={40}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder={p.username}
+                        />
                       </label>
                       <label className="block text-xs text-muted-foreground">
                         نبذة عنك
-                        <textarea dir="auto" className={`${inputCls} mt-1 min-h-24`} value={bio} maxLength={300} onChange={(e) => setBio(e.target.value)} />
-                        <span className="mt-1 block text-[10px]"><bdi dir="ltr">{bio.length}/300</bdi></span>
+                        <textarea
+                          dir="auto"
+                          className={`${inputCls} mt-1 min-h-24`}
+                          value={bio}
+                          maxLength={300}
+                          onChange={(e) => setBio(e.target.value)}
+                        />
+                        <span className="mt-1 block text-[10px]">
+                          <bdi dir="ltr">{bio.length}/300</bdi>
+                        </span>
                       </label>
                       <div className="flex gap-2">
-                        <button onClick={onSave} disabled={busy} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">حفظ</button>
-                        <button onClick={() => setEditing(false)} className="rounded-md border border-border px-4 py-2 text-sm hover:bg-secondary">إلغاء</button>
+                        <button
+                          onClick={onSave}
+                          disabled={busy}
+                          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                        >
+                          حفظ
+                        </button>
+                        <button
+                          onClick={() => setEditing(false)}
+                          className="rounded-md border border-border px-4 py-2 text-sm hover:bg-secondary"
+                        >
+                          إلغاء
+                        </button>
                       </div>
                     </div>
                   ) : (
                     <>
-                      <h2 dir="auto" className="break-words font-display text-2xl font-semibold">{shown}</h2>
-                      <p className="mt-1 text-sm text-primary"><bdi dir="ltr">@{p.username}</bdi></p>
-                      <p dir="auto" className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                      <h2 dir="auto" className="break-words font-display text-2xl font-semibold">
+                        {shown}
+                      </h2>
+                      <p className="mt-1 text-sm text-primary">
+                        <bdi dir="ltr">@{p.username}</bdi>
+                      </p>
+                      <p
+                        dir="auto"
+                        className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground"
+                      >
                         {p.bio || (isOwn ? "أضف نبذة قصيرة عنك." : "لا توجد نبذة بعد.")}
                       </p>
                       {isOwn && (
                         <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
-                          <button onClick={startEdit} className="inline-flex items-center gap-1.5 rounded-md border border-primary/50 px-3 py-1.5 text-sm text-primary hover:bg-primary/10">
+                          <button
+                            onClick={startEdit}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-primary/50 px-3 py-1.5 text-sm text-primary hover:bg-primary/10"
+                          >
                             <Pencil className="h-3.5 w-3.5" /> تعديل الملف
                           </button>
                           {p.avatar_path && (
-                            <button onClick={onRemovePhoto} disabled={busy} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-secondary">
+                            <button
+                              onClick={onRemovePhoto}
+                              disabled={busy}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-secondary"
+                            >
                               <Trash2 className="h-3.5 w-3.5" /> إزالة الصورة
                             </button>
                           )}
@@ -205,7 +275,9 @@ export function ProfileView({ userId }: { userId?: string }) {
               {stats.map(([label, val], i) => (
                 <div key={label} className={`panel p-4 ${i < 2 ? "border-primary/40" : ""}`}>
                   <div className="text-xs text-muted-foreground">{label}</div>
-                  <div className="mt-1 font-display text-2xl font-semibold text-primary"><bdi dir="ltr">{val}</bdi></div>
+                  <div className="mt-1 font-display text-2xl font-semibold text-primary">
+                    <bdi dir="ltr">{val}</bdi>
+                  </div>
                 </div>
               ))}
             </section>
@@ -237,28 +309,67 @@ function DeleteAccount() {
   return (
     <section className="panel mt-6 border-destructive/40 p-5">
       {step === 0 && (
-        <button onClick={() => setStep(1)} className={`${b} inline-flex items-center gap-1.5 border border-destructive/60 text-destructive hover:bg-destructive/10`}>
+        <button
+          onClick={() => setStep(1)}
+          className={`${b} inline-flex items-center gap-1.5 border border-destructive/60 text-destructive hover:bg-destructive/10`}
+        >
           <Trash2 className="h-4 w-4" /> حذف حسابي
         </button>
       )}
       {step === 1 && (
         <div className="space-y-3">
-          <p className="text-sm">هل أنت متأكد أنك تريد حذف حسابك نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</p>
+          <p className="text-sm">
+            هل أنت متأكد أنك تريد حذف حسابك نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.
+          </p>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => setStep(2)} className={`${b} bg-destructive text-destructive-foreground`}>نعم، احذف حسابي</button>
-            <button onClick={() => setStep(0)} className={`${b} border border-border hover:bg-secondary`}>إلغاء</button>
+            <button
+              onClick={() => setStep(2)}
+              className={`${b} bg-destructive text-destructive-foreground`}
+            >
+              نعم، احذف حسابي
+            </button>
+            <button
+              onClick={() => setStep(0)}
+              className={`${b} border border-border hover:bg-secondary`}
+            >
+              إلغاء
+            </button>
           </div>
         </div>
       )}
       {step === 2 && (
         <div className="space-y-3">
-          <p className="text-sm">هل تريد حذف كل ما قمت بإرساله في المجتمع والدردشة الجماعية أيضًا؟</p>
+          <p className="text-sm">
+            هل تريد حذف كل ما قمت بإرساله في المجتمع والدردشة الجماعية أيضًا؟
+          </p>
           <div className="flex flex-wrap gap-2">
-            <button disabled={busy} onClick={() => go(true)} className={`${b} bg-destructive text-destructive-foreground`}>نعم، احذف كل ما أرسلته</button>
-            <button disabled={busy} onClick={() => go(false)} className={`${b} border border-primary/50 text-primary hover:bg-primary/10`}>لا، احتفظ بما أرسلته</button>
-            <button disabled={busy} onClick={() => setStep(0)} className={`${b} border border-border hover:bg-secondary`}>إلغاء</button>
+            <button
+              disabled={busy}
+              onClick={() => go(true)}
+              className={`${b} bg-destructive text-destructive-foreground`}
+            >
+              نعم، احذف كل ما أرسلته
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => go(false)}
+              className={`${b} border border-primary/50 text-primary hover:bg-primary/10`}
+            >
+              لا، احتفظ بما أرسلته
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => setStep(0)}
+              className={`${b} border border-border hover:bg-secondary`}
+            >
+              إلغاء
+            </button>
           </div>
-          {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> جارٍ حذف الحساب…</p>}
+          {busy && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> جارٍ حذف الحساب…
+            </p>
+          )}
         </div>
       )}
     </section>

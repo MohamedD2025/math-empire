@@ -15,17 +15,43 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Math Empire | اختبارات رياضيات الصف الثالث الإعدادي" },
-      { name: "description", content: "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات." },
+      {
+        name: "description",
+        content:
+          "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات.",
+      },
       { property: "og:title", content: "Math Empire | اختبارات رياضيات الصف الثالث الإعدادي" },
-      { property: "og:description", content: "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات." },
+      {
+        property: "og:description",
+        content:
+          "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://mathempire.lovable.app/" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Math Empire | اختبارات رياضيات الصف الثالث الإعدادي" },
-      { name: "twitter:description", content: "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات." },
+      {
+        name: "twitter:description",
+        content:
+          "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات.",
+      },
     ],
     links: [{ rel: "canonical", href: "https://mathempire.lovable.app/" }],
-    scripts: [{ type: "application/ld+json", children: JSON.stringify({"@context":"https://schema.org","@type":"WebApplication","name":"Math Empire","url":"https://mathempire.lovable.app/","applicationCategory":"EducationalApplication","operatingSystem":"Web","description":"Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات."}) }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          name: "Math Empire",
+          url: "https://mathempire.lovable.app/",
+          applicationCategory: "EducationalApplication",
+          operatingSystem: "Web",
+          description:
+            "Math Empire منصة لتعلم الرياضيات لطلاب الصف الثالث الإعدادي: اختبارات سهلة ومتوسطة وصعبة، ومساعد ذكي اسمه MODY، ومجتمع لطلاب الرياضيات.",
+        }),
+      },
+    ],
   }),
   component: HomePage,
 });

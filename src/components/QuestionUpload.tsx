@@ -10,7 +10,8 @@ import {
   teacherDeleteQuestion,
   type ExtractedQuestion,
 } from "@/lib/teacher-questions.functions";
-import { QuestionText, fmt } from "@/components/QuestionText";
+import { QuestionText } from "@/components/QuestionText";
+import { fmt } from "@/components/question-text.helpers";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { questionPages, cropQuestionDiagrams, splitQuestionPage } from "@/lib/question-pages";
 
@@ -27,8 +28,10 @@ const LEVELS = [
 ] as const;
 type Level = (typeof LEVELS)[number]["id"];
 const LETTERS = ["أ", "ب", "ج", "د"];
-const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
-const btn = "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
+const sel =
+  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+const btn =
+  "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 
 function normalizeQuestionForDuplicateCheck(value: string) {
   return value
@@ -41,7 +44,9 @@ function normalizeQuestionForDuplicateCheck(value: string) {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-function deduplicatePreviewQuestions<T extends { text: string; options: string[]; diagrams?: unknown[] }>(items: T[]) {
+function deduplicatePreviewQuestions<
+  T extends { text: string; options: string[]; diagrams?: unknown[] },
+>(items: T[]) {
   const positions = new Map<string, number>();
   const questions: T[] = [];
   for (const item of items) {
@@ -59,7 +64,7 @@ function deduplicatePreviewQuestions<T extends { text: string; options: string[]
     // A cropped-page pass may recover a diagram missed by the full-page pass.
     // Keep the first copy's position but retain the recovered diagram.
     const previous = questions[existingIndex]!;
-    if (!(previous.diagrams?.length) && item.diagrams?.length) {
+    if (!previous.diagrams?.length && item.diagrams?.length) {
       questions[existingIndex] = { ...previous, diagrams: item.diagrams };
     }
   }
@@ -84,7 +89,11 @@ export function QuestionUpload({ token }: { token: string }) {
   const [detectedQuestionCount, setDetectedQuestionCount] = useState(0);
   const [missingQuestionCount, setMissingQuestionCount] = useState(0);
   const [duplicatesRemoved, setDuplicatesRemoved] = useState(0);
-  const { data: saved } = useQuery({ queryKey: ["teacher_questions"], queryFn: () => listFn({ data: { token } }), retry: false });
+  const { data: saved } = useQuery({
+    queryKey: ["teacher_questions"],
+    queryFn: () => listFn({ data: { token } }),
+    retry: false,
+  });
 
   // Both picker and drop target feed the same selected-file state and existing extraction flow.
   function selectFile(nextFile: File | null) {
@@ -128,7 +137,10 @@ export function QuestionUpload({ token }: { token: string }) {
 
   async function extract() {
     if (!file) return;
-    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
+    if (
+      !/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type) ||
+      file.size > 10 * 1024 * 1024
+    ) {
       toast.error("ارفع صورة (JPG/PNG/WEBP) أو ملف PDF أقل من 10 ميجابايت.");
       return;
     }
@@ -205,10 +217,7 @@ export function QuestionUpload({ token }: { token: string }) {
       const deduplicated = deduplicatePreviewQuestions(questions);
       const uniqueQuestions = deduplicated.questions;
       const totalDetected = Math.max(0, detectedAcrossPages - deduplicated.duplicatesRemoved);
-      const stillMissing = Math.max(
-        missingAcrossPages,
-        totalDetected - uniqueQuestions.length,
-      );
+      const stillMissing = Math.max(missingAcrossPages, totalDetected - uniqueQuestions.length);
       const totalDuplicates = modelDuplicates + deduplicated.duplicatesRemoved;
 
       setFound(uniqueQuestions);
@@ -221,8 +230,11 @@ export function QuestionUpload({ token }: { token: string }) {
       }
       if (stillMissing > 0) {
         toast.warning(
-          "تم التعرف على " + totalDetected + " سؤالًا، لكن أمكن استخراج " +
-          uniqueQuestions.length + " فقط. راجع وضوح الصورة وأعد المحاولة قبل الحفظ.",
+          "تم التعرف على " +
+            totalDetected +
+            " سؤالًا، لكن أمكن استخراج " +
+            uniqueQuestions.length +
+            " فقط. راجع وضوح الصورة وأعد المحاولة قبل الحفظ.",
           { duration: 7000 },
         );
       }
@@ -269,26 +281,49 @@ export function QuestionUpload({ token }: { token: string }) {
   return (
     <div className="panel mt-8 p-5">
       <h2 className="font-semibold text-primary">إضافة أسئلة من صورة أو ملف</h2>
-      <p className="mt-1 text-sm text-muted-foreground">ارفع صورة أو ملف PDF فيه الأسئلة، واختر الوحدة والمستوى، وراجع الأسئلة المستخرجة قبل إضافتها.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        ارفع صورة أو ملف PDF فيه الأسئلة، واختر الوحدة والمستوى، وراجع الأسئلة المستخرجة قبل
+        إضافتها.
+      </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           <span className="mb-1 block text-muted-foreground">الوحدة</span>
-          <select value={unit} onChange={(e) => { setUnit(Number(e.target.value)); setFound(null); }} className={sel}>
-            {UNITS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
+          <select
+            value={unit}
+            onChange={(e) => {
+              setUnit(Number(e.target.value));
+              setFound(null);
+            }}
+            className={sel}
+          >
+            {UNITS.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.label}
+              </option>
+            ))}
           </select>
         </label>
         <label className="text-sm">
           <span className="mb-1 block text-muted-foreground">المستوى</span>
           <select value={level} onChange={(e) => setLevel(e.target.value as Level)} className={sel}>
-            {LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+            {LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
           </select>
         </label>
       </div>
-      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden"
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,application/pdf"
+        className="hidden"
         onChange={(e) => {
           selectFile(e.target.files?.[0] ?? null);
           e.target.value = "";
-        }} />
+        }}
+      />
       <div
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -302,24 +337,43 @@ export function QuestionUpload({ token }: { token: string }) {
           <span className="text-sm font-medium">
             {dragActive ? "أفلت الملف هنا" : "اسحب صورة الأسئلة أو ملف PDF وأفلته هنا"}
           </span>
-          <span className="text-xs text-muted-foreground">JPG / PNG / WEBP / PDF — حتى 10 ميجابايت</span>
+          <span className="text-xs text-muted-foreground">
+            JPG / PNG / WEBP / PDF — حتى 10 ميجابايت
+          </span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}
-            className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+            className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50"
+          >
             <FileUp className="h-4 w-4" /> اختيار صورة أو ملف
           </button>
-          {file && <span className="min-w-0 truncate text-sm text-muted-foreground"><bdi>{file.name}</bdi></span>}
-          <button type="button" onClick={extract} disabled={!file || busy} className={`${btn} flex items-center gap-2`}>
-            {busy && !found ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {busy && !found && pageNumber ? `استخراج الصفحة ${pageNumber}…` : "استخراج الأسئلة"}
+          {file && (
+            <span className="min-w-0 truncate text-sm text-muted-foreground">
+              <bdi>{file.name}</bdi>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={extract}
+            disabled={!file || busy}
+            className={`${btn} flex items-center gap-2`}
+          >
+            {busy && !found ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
+            {busy && !found && pageNumber ? `استخراج الصفحة ${pageNumber}…` : "استخراج الأسئلة"}
           </button>
         </div>
       </div>
 
       {found !== null && missingQuestionCount > 0 && (
-        <p role="status" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
-          Gemini رصد {detectedQuestionCount} سؤالًا، لكن المستخرج حاليًا {found.length} فقط.
-          ينقص {missingQuestionCount} سؤال. لن يتم تفعيل الحفظ حتى يكتمل الاستخراج.
+        <p
+          role="status"
+          className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200"
+        >
+          Gemini رصد {detectedQuestionCount} سؤالًا، لكن المستخرج حاليًا {found.length} فقط. ينقص{" "}
+          {missingQuestionCount} سؤال. لن يتم تفعيل الحفظ حتى يكتمل الاستخراج.
         </p>
       )}
       {found !== null && duplicatesRemoved > 0 && (
@@ -330,16 +384,32 @@ export function QuestionUpload({ token }: { token: string }) {
       {found && found.length > 0 && (
         <div className="mt-5 space-y-3">
           <p className="text-sm text-muted-foreground">
-            تم استخراج {found.length} سؤالًا من أصل {detectedQuestionCount} — ألغِ تحديد أي سؤال لا تريد إضافته:
+            تم استخراج {found.length} سؤالًا من أصل {detectedQuestionCount} — ألغِ تحديد أي سؤال لا
+            تريد إضافته:
           </p>
           {found.map((q, i) => (
-            <label key={i} dir="rtl" className="block text-start rounded-md border border-border p-3 text-sm">
+            <label
+              key={i}
+              dir="rtl"
+              className="block text-start rounded-md border border-border p-3 text-sm"
+            >
               <div className="flex items-start gap-2">
-                <input type="checkbox" checked={q.keep} className="mt-1"
-                  onChange={(e) => setFound((f) => f?.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)) ?? null)} />
+                <input
+                  type="checkbox"
+                  checked={q.keep}
+                  className="mt-1"
+                  onChange={(e) =>
+                    setFound(
+                      (f) =>
+                        f?.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)) ?? null,
+                    )
+                  }
+                />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-muted-foreground">{q.lesson}</p>
-                  <p className="mt-1 font-medium leading-8"><QuestionText text={q.text} /></p>
+                  <p className="mt-1 font-medium leading-8">
+                    <QuestionText text={q.text} />
+                  </p>
                   <QuestionDiagrams diagrams={q.diagrams} />
                   <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                     {q.options.map((o, k) => (
@@ -352,24 +422,44 @@ export function QuestionUpload({ token }: { token: string }) {
               </div>
             </label>
           ))}
-          <button type="button" onClick={save} disabled={busy || !found.some((q) => q.keep)} className={btn}>
-            إضافة الأسئلة المحددة إلى {UNITS[unit - 1]?.label.split(":")[0]} — {LEVELS.find((l) => l.id === level)?.label}
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy || !found.some((q) => q.keep)}
+            className={btn}
+          >
+            إضافة الأسئلة المحددة إلى {UNITS[unit - 1]?.label.split(":")[0]} —{" "}
+            {LEVELS.find((l) => l.id === level)?.label}
           </button>
         </div>
       )}
 
       {saved && saved.length > 0 && (
         <details className="mt-6">
-          <summary className="cursor-pointer text-sm font-semibold">الأسئلة المضافة من المدرس ({saved.length})</summary>
+          <summary className="cursor-pointer text-sm font-semibold">
+            الأسئلة المضافة من المدرس ({saved.length})
+          </summary>
           <ul className="mt-3 space-y-2">
             {saved.map((q) => (
-              <li key={q.id} className="flex items-start gap-2 rounded-md border border-border/60 p-2 text-sm">
+              <li
+                key={q.id}
+                className="flex items-start gap-2 rounded-md border border-border/60 p-2 text-sm"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted-foreground">الوحدة {q.unit} · {LEVELS.find((l) => l.id === q.level)?.label} · {q.lesson}</p>
-                  <p className="mt-1"><QuestionText text={q.text} /></p>
+                  <p className="text-xs text-muted-foreground">
+                    الوحدة {q.unit} · {LEVELS.find((l) => l.id === q.level)?.label} · {q.lesson}
+                  </p>
+                  <p className="mt-1">
+                    <QuestionText text={q.text} />
+                  </p>
                   <QuestionDiagrams diagrams={q.diagrams} />
                 </div>
-                <button type="button" onClick={() => del(q.id)} aria-label="حذف السؤال" className="text-destructive hover:opacity-80">
+                <button
+                  type="button"
+                  onClick={() => del(q.id)}
+                  aria-label="حذف السؤال"
+                  className="text-destructive hover:opacity-80"
+                >
                   <Trash2 className="h-4 w-4" />
                 </button>
               </li>

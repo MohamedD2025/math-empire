@@ -6,7 +6,11 @@ import { ALLOWED_EXT, MAX_FILE, MIME_BY_EXT, bytesMatchExt, extOf } from "./comm
 import { filterLinkedGroupChatAttachmentPaths } from "./group-chat-attachments";
 
 const AUDIO_EXT = ["webm", "ogg", "m4a"] as const;
-const AUDIO_MIME: Record<string, string> = { webm: "audio/webm", ogg: "audio/ogg", m4a: "audio/mp4" };
+const AUDIO_MIME: Record<string, string> = {
+  webm: "audio/webm",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+};
 function audioMatches(h: Uint8Array, ext: string) {
   if (ext === "webm") return h[0] === 0x1a && h[1] === 0x45 && h[2] === 0xdf && h[3] === 0xa3;
   if (ext === "ogg") return h[0] === 0x4f && h[1] === 0x67 && h[2] === 0x67 && h[3] === 0x53;
@@ -20,10 +24,13 @@ const BUCKET = "group-chat-files";
 function verifyTeacherToken(token: string) {
   const [exp, sig] = token.split(".");
   if (!exp || !sig || !/^\d+$/.test(exp)) throw new Error("Unauthorized");
-  const expected = createHmac("sha256", process.env["TEACHER_TOKEN_SECRET"]!).update(`teacher:${exp}`).digest("hex");
+  const expected = createHmac("sha256", process.env["TEACHER_TOKEN_SECRET"]!)
+    .update(`teacher:${exp}`)
+    .digest("hex");
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b) || Number(exp) < Date.now()) throw new Error("Unauthorized");
+  if (a.length !== b.length || !timingSafeEqual(a, b) || Number(exp) < Date.now())
+    throw new Error("Unauthorized");
 }
 
 const attachmentSchema = z.object({
@@ -34,7 +41,15 @@ const attachmentSchema = z.object({
 
 export const sendGroupChatMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ body: z.string().max(2000), attachment: attachmentSchema.nullable(), replyTo: z.string().uuid().nullable().optional() }).parse(d))
+  .validator((d) =>
+    z
+      .object({
+        body: z.string().max(2000),
+        attachment: attachmentSchema.nullable(),
+        replyTo: z.string().uuid().nullable().optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const body = data.body.trim();
     const att = data.attachment;
@@ -47,19 +62,29 @@ export const sendGroupChatMessage = createServerFn({ method: "POST" })
         return { ok: false as const, error };
       };
       const isAudio = (AUDIO_EXT as readonly string[]).includes(ext);
-      if (!att.path.startsWith(`${context.userId}/`) || att.path.includes("..") || !(isAudio || (ALLOWED_EXT as readonly string[]).includes(ext)) || extOf(att.name) !== ext) {
+      if (
+        !att.path.startsWith(`${context.userId}/`) ||
+        att.path.includes("..") ||
+        !(isAudio || (ALLOWED_EXT as readonly string[]).includes(ext)) ||
+        extOf(att.name) !== ext
+      ) {
         return reject("invalid_type");
       }
       const { data: blob, error } = await bucket.download(att.path);
       if (error || !blob) return reject("missing");
       if (blob.size !== att.size || blob.size > MAX_FILE) return reject("size");
       const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
-      if (isAudio ? !audioMatches(head, ext) : !bytesMatchExt(head, ext)) return reject("bad_signature");
+      if (isAudio ? !audioMatches(head, ext) : !bytesMatchExt(head, ext))
+        return reject("bad_signature");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let replyTo: string | null = null;
     if (data.replyTo) {
-      const { data: orig } = await context.supabase.from("group_chat_messages").select("id").eq("id", data.replyTo).maybeSingle();
+      const { data: orig } = await context.supabase
+        .from("group_chat_messages")
+        .select("id")
+        .eq("id", data.replyTo)
+        .maybeSingle();
       replyTo = orig?.id ?? null;
     }
     const { error } = await supabaseAdmin.from("group_chat_messages").insert({
@@ -68,7 +93,9 @@ export const sendGroupChatMessage = createServerFn({ method: "POST" })
       body,
       attachment_path: att?.path ?? null,
       attachment_name: att?.name ?? null,
-      attachment_type: att ? MIME_BY_EXT[extOf(att.path)] ?? AUDIO_MIME[extOf(att.path)] ?? null : null,
+      attachment_type: att
+        ? (MIME_BY_EXT[extOf(att.path)] ?? AUDIO_MIME[extOf(att.path)] ?? null)
+        : null,
       attachment_size: att?.size ?? null,
     });
     if (error) {
@@ -80,7 +107,7 @@ export const sendGroupChatMessage = createServerFn({ method: "POST" })
 
 export const signGroupChatAttachments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ paths: z.array(z.string().min(1).max(300)).max(200) }).parse(d))
+  .validator((d) => z.object({ paths: z.array(z.string().min(1).max(300)).max(200) }).parse(d))
   .handler(async ({ data, context }) => {
     const requestedPaths = [...new Set(data.paths)];
     if (!requestedPaths.length) return { urls: [] as { path: string; signedUrl: string }[] };
@@ -111,7 +138,7 @@ export const signGroupChatAttachments = createServerFn({ method: "POST" })
   });
 
 export const teacherListGroupChat = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
     verifyTeacherToken(data.token);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -123,17 +150,27 @@ export const teacherListGroupChat = createServerFn({ method: "POST" })
     if (error) throw error;
     const msgs = (rows ?? []).reverse();
     const { data: reactions } = msgs.length
-      ? await supabaseAdmin.from("group_chat_reactions").select("message_id, user_id, emoji").in("message_id", msgs.map((m) => m.id))
+      ? await supabaseAdmin
+          .from("group_chat_reactions")
+          .select("message_id, user_id, emoji")
+          .in(
+            "message_id",
+            msgs.map((m) => m.id),
+          )
       : { data: [] };
     const ids = [...new Set(msgs.map((m) => m.user_id))];
-    const { data: idents } = ids.length ? await supabaseAdmin.rpc("public_identities", { _ids: ids }) : { data: [] };
+    const { data: idents } = ids.length
+      ? await supabaseAdmin.rpc("public_identities", { _ids: ids })
+      : { data: [] };
     const avatarPaths = (idents ?? []).map((i) => i.avatar_path).filter((p): p is string => !!p);
     const attPaths = msgs.map((m) => m.attachment_path).filter((p): p is string => !!p);
     const sign = async (bucket: string, paths: string[]) => {
       const m = new Map<string, string>();
       if (!paths.length) return m;
       const { data: s } = await supabaseAdmin.storage.from(bucket).createSignedUrls(paths, 3600);
-      (s ?? []).forEach((x) => { if (x.signedUrl && x.path) m.set(x.path, x.signedUrl); });
+      (s ?? []).forEach((x) => {
+        if (x.signedUrl && x.path) m.set(x.path, x.signedUrl);
+      });
       return m;
     };
     const [av, at] = await Promise.all([sign("avatars", avatarPaths), sign(BUCKET, attPaths)]);
@@ -141,30 +178,39 @@ export const teacherListGroupChat = createServerFn({ method: "POST" })
       user_id: i.user_id,
       username: i.username,
       display_name: i.display_name,
-      avatar_url: i.avatar_path ? av.get(i.avatar_path) ?? null : null,
+      avatar_url: i.avatar_path ? (av.get(i.avatar_path) ?? null) : null,
     }));
     return {
-      messages: msgs.map((m) => ({ ...m, attachment_url: m.attachment_path ? at.get(m.attachment_path) ?? null : null })),
+      messages: msgs.map((m) => ({
+        ...m,
+        attachment_url: m.attachment_path ? (at.get(m.attachment_path) ?? null) : null,
+      })),
       identities,
       reactions: reactions ?? [],
     };
   });
 
 export const teacherDeleteGroupMessage = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200), id: z.string().uuid() }).parse(d))
+  .validator((d) =>
+    z.object({ token: z.string().min(10).max(200), id: z.string().uuid() }).parse(d),
+  )
   .handler(async ({ data }) => {
     verifyTeacherToken(data.token);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin.from("group_chat_messages").select("attachment_path").eq("id", data.id).maybeSingle();
+    const { data: row } = await supabaseAdmin
+      .from("group_chat_messages")
+      .select("attachment_path")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("group_chat_messages").delete().eq("id", data.id);
     if (error) throw error;
-    if (row?.attachment_path) await supabaseAdmin.storage.from(BUCKET).remove([row.attachment_path]);
+    if (row?.attachment_path)
+      await supabaseAdmin.storage.from(BUCKET).remove([row.attachment_path]);
     return { ok: true };
   });
 
-
 export const teacherDeleteAllGroupMessages = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
     verifyTeacherToken(data.token);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -179,7 +225,9 @@ export const teacherDeleteAllGroupMessages = createServerFn({ method: "POST" })
         .range(offset, offset + 999);
       if (error) throw error;
       count += rows.length;
-      rows.forEach((row) => { if (row.attachment_path) paths.add(row.attachment_path); });
+      rows.forEach((row) => {
+        if (row.attachment_path) paths.add(row.attachment_path);
+      });
       if (rows.length < 1000) break;
     }
 

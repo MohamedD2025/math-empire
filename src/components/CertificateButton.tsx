@@ -24,12 +24,18 @@ async function loadImg(src: string) {
 }
 
 async function buildPdf(content: Omit<CertificateContent, "logo">) {
-  const W = 2480, H = 1754;
+  const W = 2480,
+    H = 1754;
   const c = document.createElement("canvas");
-  c.width = W; c.height = H;
+  c.width = W;
+  c.height = H;
   const g = c.getContext("2d")!;
   let logo: HTMLImageElement | null = null;
-  try { logo = await loadImg(logoAsset.url); } catch { /* logo optional */ }
+  try {
+    logo = await loadImg(logoAsset.url);
+  } catch {
+    /* logo optional */
+  }
   renderCertificate(g, W, H, { ...content, logo });
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -41,12 +47,16 @@ async function download(blobP: Promise<Blob>) {
   const blob = await blobP;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = "Math-Empire-Certificate.pdf";
-  document.body.appendChild(a); a.click(); a.remove();
+  a.href = url;
+  a.download = "Math-Empire-Certificate.pdf";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-const btnCls = "inline-flex items-center gap-2 rounded-md bg-[#C9A227] px-5 py-2 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50";
+const btnCls =
+  "inline-flex items-center gap-2 rounded-md bg-[#C9A227] px-5 py-2 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50";
 
 export function CertificateButton({ title, score }: { title: string; score: number }) {
   const [busy, setBusy] = useState(false);
@@ -63,17 +73,30 @@ export function CertificateButton({ title, score }: { title: string; score: numb
   }
   return (
     <button onClick={go} disabled={busy} className={btnCls}>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />} تحميل شهادة التقدير
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />} تحميل
+      شهادة التقدير
     </button>
   );
 }
 
-export function AchievementCertificateButton({ kind, heading, reason, label }: { kind: CertKind; heading: string; reason: string; label?: string }) {
+export function AchievementCertificateButton({
+  kind,
+  heading,
+  reason,
+  label,
+}: {
+  kind: CertKind;
+  heading: string;
+  reason: string;
+  label?: string;
+}) {
   const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
     try {
-      await download(buildPdf({ name: await studentName(), custom: { heading, reason }, theme: kind }));
+      await download(
+        buildPdf({ name: await studentName(), custom: { heading, reason }, theme: kind }),
+      );
     } catch {
       toast.error("تعذّر إنشاء الشهادة");
     } finally {
@@ -82,7 +105,8 @@ export function AchievementCertificateButton({ kind, heading, reason, label }: {
   }
   return (
     <button onClick={go} disabled={busy} className={btnCls}>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />} {label ?? `تحميل ${heading}`}
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{" "}
+      {label ?? `تحميل ${heading}`}
     </button>
   );
 }

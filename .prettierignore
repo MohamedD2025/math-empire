@@ -6,3 +6,8 @@ pnpm-lock.yaml
 package-lock.json
 bun.lock
 routeTree.gen.ts
+
+# Platform-generated Supabase integration files and imported question-bank data
+src/integrations/supabase/**
+src/lib/test-bank.ts
+src/lib/supplied-question-bank.ts

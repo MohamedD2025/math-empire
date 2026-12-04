@@ -1,8 +1,29 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Display names only — every AI reply is still the same assistant and always shows the "AI Assistant" label.
-const AI_DISPLAY_NAMES = ["Mody","Alex","Michael","Adam","Daniel","James","Omar","Noah","Sam","Ryan","David","Leo","Max","Karim","John","Mark","Chris","Nick","Tom"];
-const pickDisplayName = () => AI_DISPLAY_NAMES[Math.floor(Math.random() * AI_DISPLAY_NAMES.length)]!;
+const AI_DISPLAY_NAMES = [
+  "Mody",
+  "Alex",
+  "Michael",
+  "Adam",
+  "Daniel",
+  "James",
+  "Omar",
+  "Noah",
+  "Sam",
+  "Ryan",
+  "David",
+  "Leo",
+  "Max",
+  "Karim",
+  "John",
+  "Mark",
+  "Chris",
+  "Nick",
+  "Tom",
+];
+const pickDisplayName = () =>
+  AI_DISPLAY_NAMES[Math.floor(Math.random() * AI_DISPLAY_NAMES.length)]!;
 const AI_USER_ID = "00000000-0000-0000-0000-00000000a1e7";
 const MODEL = "google/gemini-3.8-flash";
 const BATCH_SIZE = 3;
@@ -33,7 +54,10 @@ type Outcome = "replied" | "skipped" | "duplicate" | "error" | "paused";
 class PauseError extends Error {}
 
 async function finish(jobId: string, status: string, result: string) {
-  await supabaseAdmin.from("community_ai_jobs").update({ status, result, locked_until: null }).eq("id", jobId);
+  await supabaseAdmin
+    .from("community_ai_jobs")
+    .update({ status, result, locked_until: null })
+    .eq("id", jobId);
 }
 
 async function processJob(job: Job, apiKey: string): Promise<Outcome> {
@@ -129,14 +153,20 @@ export async function runCommunityAssistantQueue() {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) return { error: "missing key", processed: 0 };
 
-  const { data: jobs, error } = await supabaseAdmin.rpc("claim_community_ai_jobs", { _limit: BATCH_SIZE });
+  const { data: jobs, error } = await supabaseAdmin.rpc("claim_community_ai_jobs", {
+    _limit: BATCH_SIZE,
+  });
   if (error) throw new Error(error.message);
 
   const results: Array<{ id: string; outcome: Outcome }> = [];
   for (const job of (jobs ?? []) as Job[]) {
     try {
       const outcome = await processJob(job, apiKey);
-      await finish(job.id, outcome === "replied" ? "done" : outcome === "error" ? "error" : "skipped", outcome);
+      await finish(
+        job.id,
+        outcome === "replied" ? "done" : outcome === "error" ? "error" : "skipped",
+        outcome,
+      );
       results.push({ id: job.id, outcome });
     } catch (e) {
       if (e instanceof PauseError) {
@@ -144,7 +174,10 @@ export async function runCommunityAssistantQueue() {
           .from("community_ai_control")
           .update({ paused_reason: e.message, paused_at: new Date().toISOString() })
           .eq("id", 1);
-        await supabaseAdmin.from("community_ai_jobs").update({ status: "pending", locked_until: null }).eq("id", job.id);
+        await supabaseAdmin
+          .from("community_ai_jobs")
+          .update({ status: "pending", locked_until: null })
+          .eq("id", job.id);
         results.push({ id: job.id, outcome: "paused" });
         break;
       }

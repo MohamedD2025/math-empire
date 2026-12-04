@@ -59,21 +59,31 @@ Be encouraging, patient and clear, like a good Egyptian mathematics teacher. Kee
 
 type ChatMessage = {
   role: "system" | "user" | "assistant";
-  content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+  content:
+    | string
+    | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 };
 
 function hasPracticalExampleHeading(text: string): boolean {
   const normalized = text.normalize("NFKC").trimStart();
-  const heading = normalized.match(/^(?:#{1,6}\s*)?(?:\*\*)?مثال عملي من الحياة(?:\*\*)?\s*[:：]\s*/u);
+  const heading = normalized.match(
+    /^(?:#{1,6}\s*)?(?:\*\*)?مثال عملي من الحياة(?:\*\*)?\s*[:：]\s*/u,
+  );
   if (!heading) return false;
 
-  const exampleSection = normalized
-    .slice(heading[0].length)
-    .split(/\n\s*(?:#{1,6}\s*)?(?:\*\*)?(?:الربط بالرياضيات|ربط المثال بالرياضيات|الحل(?: خطوة بخطوة)?|الإجابة|الخلاصة)(?:\*\*)?\s*[:：]?\s*/u, 1)[0]
-    ?.trim() ?? "";
+  const exampleSection =
+    normalized
+      .slice(heading[0].length)
+      .split(
+        /\n\s*(?:#{1,6}\s*)?(?:\*\*)?(?:الربط بالرياضيات|ربط المثال بالرياضيات|الحل(?: خطوة بخطوة)?|الإجابة|الخلاصة)(?:\*\*)?\s*[:：]?\s*/u,
+        1,
+      )[0]
+      ?.trim() ?? "";
   const wordCount = exampleSection.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
   const describesARealSituation =
-    /(?:مثلاً|مثلًا|على سبيل المثال|تخيّل|تخيل|لنفترض|لو معاك|لو عندك|إذا كان معك|إذا كان عندك|عندما تشتري|تشتري|في محل|في السوق|في البيت|في المدرسة|في الحياة اليومية|في يوم|عندك|معك|تقسم|توزع|تقيس|سعر|مسافة|وقت|فلوس|نقود|for example|imagine|suppose|if you have|when you buy|at a shop|in everyday life|in real life|you have|you buy|you share|you divide|measuring)/iu.test(exampleSection);
+    /(?:مثلاً|مثلًا|على سبيل المثال|تخيّل|تخيل|لنفترض|لو معاك|لو عندك|إذا كان معك|إذا كان عندك|عندما تشتري|تشتري|في محل|في السوق|في البيت|في المدرسة|في الحياة اليومية|في يوم|عندك|معك|تقسم|توزع|تقيس|سعر|مسافة|وقت|فلوس|نقود|for example|imagine|suppose|if you have|when you buy|at a shop|in everyday life|in real life|you have|you buy|you share|you divide|measuring)/iu.test(
+      exampleSection,
+    );
 
   return wordCount >= 10 && describesARealSituation;
 }
@@ -93,8 +103,11 @@ function shouldRequirePracticalExample(message: string, hasImage: boolean): bool
   const mathContext =
     /(?:سؤال|مسألة|تمرين|درس|قانون|معادلة|دالة|زاوية|نسبة|مجال|مدى|مثلث|كسر|قوة|جذر|رياضيات|الخطوة|الحل|المعادلة|القاعدة|القانون|السؤال|المثال|الطريقة|النتيجة|\bx\b|\by\b)/iu;
 
-  return mathTopic.test(text) || mathNotation.test(text) ||
-    (teachingVerb.test(text) && mathContext.test(text));
+  return (
+    mathTopic.test(text) ||
+    mathNotation.test(text) ||
+    (teachingVerb.test(text) && mathContext.test(text))
+  );
 }
 
 async function callGatewayWithRequiredExample(
@@ -104,7 +117,9 @@ async function callGatewayWithRequiredExample(
   const firstReply = await callGateway(messages);
   if (!requireExample || hasPracticalExampleHeading(firstReply)) return firstReply;
 
-  console.warn("MODY response missed the mandatory practical-example heading; requesting a correction.");
+  console.warn(
+    "MODY response missed the mandatory practical-example heading; requesting a correction.",
+  );
 
   const correctedReply = await callGateway([
     ...messages,
@@ -185,17 +200,25 @@ function cleanModyResponse(text: string): string {
 async function callGateway(messages: ChatMessage[]) {
   // Reuse the exact same conversation and teaching rules for every fallback.
   const configuredKeys = [
-    process.env["GEMINI_API_KEY"], process.env["GEMINI_API_KEY_2"],
-    process.env["GEMINI_API_KEY_3"], process.env["GEMINI_API_KEY_4"],
-    process.env["GEMINI_API_KEY_5"], process.env["AI_API_KEY"],
+    process.env["GEMINI_API_KEY"],
+    process.env["GEMINI_API_KEY_2"],
+    process.env["GEMINI_API_KEY_3"],
+    process.env["GEMINI_API_KEY_4"],
+    process.env["GEMINI_API_KEY_5"],
+    process.env["AI_API_KEY"],
   ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
   const apiKeys = [...new Set(configuredKeys.map((value) => value.trim()))];
   if (apiKeys.length === 0) throw new Error("MODY غير مُعدّ. أضف مفاتيح Gemini في إعدادات Vercel.");
 
-  const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-3.8-flash", "gemini-3.5-flash-lite"])];
+  const models = [
+    ...new Set([process.env["GEMINI_MODEL"] || "gemini-3.8-flash", "gemini-3.5-flash-lite"]),
+  ];
   const retryable = new Set([429, 500, 502, 503, 504]);
   const deadline = Date.now() + 120_000;
-  let authFailures = 0, quotaFailures = 0, serviceFailures = 0, connectionFailures = 0;
+  let authFailures = 0,
+    quotaFailures = 0,
+    serviceFailures = 0,
+    connectionFailures = 0;
   let modelUnavailableKeys = 0;
 
   for (let keyIndex = 0; keyIndex < apiKeys.length; keyIndex += 1) {
@@ -207,35 +230,65 @@ async function callGateway(messages: ChatMessage[]) {
       const model = models[modelIndex]!;
       let response: Response;
       try {
-        response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
-          body: JSON.stringify({ model, messages, temperature: 0.2 }),
-          signal: AbortSignal.timeout(Math.min(30_000, remaining)),
-        });
+        response = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+            body: JSON.stringify({ model, messages, temperature: 0.2 }),
+            signal: AbortSignal.timeout(Math.min(30_000, remaining)),
+          },
+        );
       } catch (error) {
         connectionFailures += 1;
-        console.warn("MODY Gemini connection failure; switching key", keyIndex + 1, model,
-          error instanceof Error ? error.name : "UnknownError");
+        console.warn(
+          "MODY Gemini connection failure; switching key",
+          keyIndex + 1,
+          model,
+          error instanceof Error ? error.name : "UnknownError",
+        );
         break;
       }
 
       if (response.ok) {
-        const payload = await response.json() as { choices?: Array<{ message?: { content?: unknown } }> };
+        const payload = (await response.json()) as {
+          choices?: Array<{ message?: { content?: unknown } }>;
+        };
         const raw = payload.choices?.[0]?.message?.content;
-        const content = typeof raw === "string" ? raw : Array.isArray(raw)
-          ? raw.map((part) => part && typeof part === "object" && "text" in part && typeof part.text === "string" ? part.text : "").join("\n")
-          : "";
+        const content =
+          typeof raw === "string"
+            ? raw
+            : Array.isArray(raw)
+              ? raw
+                  .map((part) =>
+                    part &&
+                    typeof part === "object" &&
+                    "text" in part &&
+                    typeof part.text === "string"
+                      ? part.text
+                      : "",
+                  )
+                  .join("\n")
+              : "";
         const cleaned = cleanModyResponse(content);
         if (!cleaned) throw new Error("أعاد Gemini ردًا فارغًا. حاول مرة أخرى.");
-        console.info("MODY Gemini response completed", JSON.stringify({ keyNumber: keyIndex + 1, model }));
+        console.info(
+          "MODY Gemini response completed",
+          JSON.stringify({ keyNumber: keyIndex + 1, model }),
+        );
         return cleaned;
       }
 
       const errorText = (await response.text()).slice(0, 800);
-      console.error("MODY Gemini API error", JSON.stringify({
-        keyNumber: keyIndex + 1, model, status: response.status, body: errorText,
-      }));
+      console.error(
+        "MODY Gemini API error",
+        JSON.stringify({
+          keyNumber: keyIndex + 1,
+          model,
+          status: response.status,
+          body: errorText,
+        }),
+      );
       if (response.status === 401 || response.status === 403) {
         authFailures += 1;
         break;
@@ -252,20 +305,33 @@ async function callGateway(messages: ChatMessage[]) {
     if (Date.now() >= deadline) break;
   }
 
-  console.error("MODY Gemini failover exhausted", JSON.stringify({
-    keys: apiKeys.length, authFailures, quotaFailures, serviceFailures, connectionFailures,
-  }));
+  console.error(
+    "MODY Gemini failover exhausted",
+    JSON.stringify({
+      keys: apiKeys.length,
+      authFailures,
+      quotaFailures,
+      serviceFailures,
+      connectionFailures,
+    }),
+  );
   if (authFailures === apiKeys.length) {
-    throw new Error("كل مفاتيح Gemini غير صالحة أو لا تملك صلاحية استخدام الخدمة. راجع مفاتيح Vercel.");
+    throw new Error(
+      "كل مفاتيح Gemini غير صالحة أو لا تملك صلاحية استخدام الخدمة. راجع مفاتيح Vercel.",
+    );
   }
   if (modelUnavailableKeys === apiKeys.length && serviceFailures === 0 && quotaFailures === 0) {
     throw new Error("موديل Gemini المحدد والبديل غير متاحين. راجع إعدادات الموديل في Vercel.");
   }
   if (quotaFailures > 0 && serviceFailures === 0) {
-    throw new Error("استهلكت مفاتيح Gemini المتاحة الحصة الحالية. حاول لاحقًا أو راجع حدود الاستخدام في Google AI Studio.");
+    throw new Error(
+      "استهلكت مفاتيح Gemini المتاحة الحصة الحالية. حاول لاحقًا أو راجع حدود الاستخدام في Google AI Studio.",
+    );
   }
   if (connectionFailures > 0 && serviceFailures === 0 && quotaFailures === 0) {
-    throw new Error("تعذّر الاتصال بخدمة Gemini باستخدام المفاتيح المتاحة. حاول مرة أخرى بعد قليل.");
+    throw new Error(
+      "تعذّر الاتصال بخدمة Gemini باستخدام المفاتيح المتاحة. حاول مرة أخرى بعد قليل.",
+    );
   }
   throw new Error("خدمة Gemini مشغولة أو غير متاحة مؤقتًا على المفاتيح والموديلات المتاحة.");
 }
@@ -375,8 +441,8 @@ export const sendModyMessage = createServerFn({ method: "POST" })
           NEGOTIATION_REASONING +
           "\n\n" +
           (requireExample
-            ? "MATH-TEACHING RESPONSE GATE: This message is a mathematical learning request. Begin with the exact heading \"مثال عملي من الحياة:\" and a relevant, accurate everyday example, then connect it to the math and answer step by step. Do not skip the example."
-            : "NORMAL CONVERSATION RESPONSE GATE: This message does not require a mathematical lesson. Reply naturally and directly to the latest message. Do NOT add a real-life example, the heading \"مثال عملي من الحياة:\", or a forced math explanation. Do not let older conversation messages override this instruction."),
+            ? 'MATH-TEACHING RESPONSE GATE: This message is a mathematical learning request. Begin with the exact heading "مثال عملي من الحياة:" and a relevant, accurate everyday example, then connect it to the math and answer step by step. Do not skip the example.'
+            : 'NORMAL CONVERSATION RESPONSE GATE: This message does not require a mathematical lesson. Reply naturally and directly to the latest message. Do NOT add a real-life example, the heading "مثال عملي من الحياة:", or a forced math explanation. Do not let older conversation messages override this instruction.'),
       },
       ...(history ?? []).map((m) => ({
         role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
@@ -397,7 +463,9 @@ export const sendModyMessage = createServerFn({ method: "POST" })
           }
         : { role: "user", content: data.content },
     ];
-    const storedContent = data.image ? `📷 صورة مرفقة${data.content ? `\n${data.content}` : ""}` : data.content;
+    const storedContent = data.image
+      ? `📷 صورة مرفقة${data.content ? `\n${data.content}` : ""}`
+      : data.content;
 
     // Call the AI first, so a failure never leaves a dangling unanswered message
     // MODY messages are unlimited and never consume any allowance.
@@ -406,8 +474,18 @@ export const sendModyMessage = createServerFn({ method: "POST" })
     const { data: inserted, error: insertError } = await supabase
       .from("mody_messages")
       .insert([
-        { conversation_id: conversation.id, user_id: context.userId, role: "user", content: storedContent },
-        { conversation_id: conversation.id, user_id: context.userId, role: "assistant", content: reply },
+        {
+          conversation_id: conversation.id,
+          user_id: context.userId,
+          role: "user",
+          content: storedContent,
+        },
+        {
+          conversation_id: conversation.id,
+          user_id: context.userId,
+          role: "assistant",
+          content: reply,
+        },
       ])
       .select("id, role, content, created_at");
     if (insertError) throw new Error(insertError.message);

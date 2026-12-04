@@ -41,7 +41,7 @@ const Unit = z.number().int().min(1).max(4);
 
 export const getTestQuestionCounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ unit: Unit }).parse(d))
+  .validator((d) => z.object({ unit: Unit }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     async function countFor(level: keyof typeof BANKS) {
@@ -63,7 +63,7 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
 
 export const getTestQuestions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ unit: Unit, level: Level }).parse(d))
+  .validator((d) => z.object({ unit: Unit, level: Level }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
@@ -73,17 +73,19 @@ export const getTestQuestions = createServerFn({ method: "GET" })
       .eq("level", data.level)
       .order("id", { ascending: true });
     if (error) throw new Error("تعذّر تحميل الأسئلة المضافة لهذه الوحدة والمستوى.");
-    return (rows ?? []).map((question) => mapTeacherQuestionForTest({
-      ...question,
-      options: question.options as string[],
-      diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
-    }));
+    return (rows ?? []).map((question) =>
+      mapTeacherQuestionForTest({
+        ...question,
+        options: question.options as string[],
+        diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+      }),
+    );
   });
 
 /** Registers a test attempt server-side; points can only be earned for questions in it. */
 export const startAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ level: Level, questionIds: z.array(z.number().int()).length(10) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -109,7 +111,7 @@ export const startAttempt = createServerFn({ method: "POST" })
 /** Verifies the answer against the bank on the server and awards points once per question per attempt. */
 export const submitAnswer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         attemptId: z.string().uuid(),

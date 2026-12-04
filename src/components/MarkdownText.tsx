@@ -32,7 +32,11 @@ export function MarkdownText({ text, perLineDir = false }: { text: string; perLi
     const items = list;
     list = [];
     blocks.push(
-      <ul key={`ul-${listKey++}`} dir={perLineDir ? detectDir(items.join(" ")) : undefined} className="ms-4 list-disc space-y-1.5 text-muted-foreground">
+      <ul
+        key={`ul-${listKey++}`}
+        dir={perLineDir ? detectDir(items.join(" ")) : undefined}
+        className="ms-4 list-disc space-y-1.5 text-muted-foreground"
+      >
         {items.map((item, i) => (
           <li key={i} dir={d(item)} className="text-start leading-relaxed">
             {inline(item, `li-${listKey}-${i}`)}
@@ -101,7 +105,11 @@ export function MarkdownText({ text, perLineDir = false }: { text: string; perLi
     }
 
     blocks.push(
-      <p key={`p-${index}`} dir={d(line)} className="text-start leading-relaxed text-muted-foreground">
+      <p
+        key={`p-${index}`}
+        dir={d(line)}
+        className="text-start leading-relaxed text-muted-foreground"
+      >
         {inline(line, `p-${index}`)}
       </p>,
     );
@@ -109,5 +117,9 @@ export function MarkdownText({ text, perLineDir = false }: { text: string; perLi
 
   flushList();
 
-  return <div dir={detectDir(text)} className="space-y-2.5 text-sm">{blocks}</div>;
+  return (
+    <div dir={detectDir(text)} className="space-y-2.5 text-sm">
+      {blocks}
+    </div>
+  );
 }

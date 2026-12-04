@@ -7,7 +7,10 @@ export const Route = createFileRoute("/profile/$userId")({
       { title: "ملف الطالب | Math Empire" },
       { name: "description", content: "الملف الشخصي العام لطالب في Math Empire." },
       { property: "og:title", content: "ملف الطالب | Math Empire" },
-      { property: "og:description", content: "نقاط الطالب وترتيبه وإحصائيات إجاباته في Math Empire." },
+      {
+        property: "og:description",
+        content: "نقاط الطالب وترتيبه وإحصائيات إجاباته في Math Empire.",
+      },
       { property: "og:type", content: "profile" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },

@@ -157,7 +157,14 @@ function RootComponent() {
               fill="url(#goldHeartGrad)"
             />
             <defs>
-              <linearGradient id="goldHeartGrad" x1="0" y1="0" x2="32" y2="29" gradientUnits="userSpaceOnUse">
+              <linearGradient
+                id="goldHeartGrad"
+                x1="0"
+                y1="0"
+                x2="32"
+                y2="29"
+                gradientUnits="userSpaceOnUse"
+              >
                 <stop offset="0" stopColor="#b8860b" />
                 <stop offset="0.25" stopColor="#d4af37" />
                 <stop offset="0.45" stopColor="#fff3b0" />
