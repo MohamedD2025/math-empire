@@ -183,101 +183,91 @@ function cleanModyResponse(text: string): string {
 }
 
 async function callGateway(messages: ChatMessage[]) {
-  // MODY uses Google Gemini only. The fallback is another Gemini model,
-  // not Lovable or any third-party provider.
-  const apiKey = process.env["GEMINI_API_KEY"] || process.env["AI_API_KEY"];
-  if (!apiKey) {
-    throw new Error("MODY غير مُعدّ. أضف مفتاح Gemini في إعدادات Vercel.");
-  }
+  // Reuse the exact same conversation and teaching rules for every fallback.
+  const configuredKeys = [
+    process.env["GEMINI_API_KEY"], process.env["GEMINI_API_KEY_2"],
+    process.env["GEMINI_API_KEY_3"], process.env["GEMINI_API_KEY_4"],
+    process.env["GEMINI_API_KEY_5"], process.env["AI_API_KEY"],
+  ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+  const apiKeys = [...new Set(configuredKeys.map((value) => value.trim()))];
+  if (apiKeys.length === 0) throw new Error("MODY غير مُعدّ. أضف مفاتيح Gemini في إعدادات Vercel.");
 
-  const primaryModel = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
-  const models = [...new Set([primaryModel, "gemini-3.5-flash-lite"])];
-  let lastStatus = 0;
-  let lastErrorText = "";
+  const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-3.8-flash", "gemini-3.5-flash-lite"])];
+  const retryable = new Set([429, 500, 502, 503, 504]);
+  const deadline = Date.now() + 120_000;
+  let authFailures = 0, quotaFailures = 0, serviceFailures = 0, connectionFailures = 0;
+  let modelUnavailableKeys = 0;
 
-  for (let index = 0; index < models.length; index += 1) {
-    const model = models[index]!;
-    let response: Response;
-
-    try {
-      response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        {
+  for (let keyIndex = 0; keyIndex < apiKeys.length; keyIndex += 1) {
+    const apiKey = apiKeys[keyIndex]!;
+    let model404FailuresForKey = 0;
+    for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const model = models[modelIndex]!;
+      let response: Response;
+      try {
+        response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + apiKey,
-          },
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
           body: JSON.stringify({ model, messages, temperature: 0.2 }),
-          signal: AbortSignal.timeout(90_000),
-        },
-      );
-    } catch (error) {
-      console.error("MODY Gemini connection error", model, error);
-      if (index < models.length - 1) continue;
-      throw new Error("تعذّر الاتصال بخدمة Gemini حاليًا. حاول مرة أخرى بعد قليل.");
-    }
+          signal: AbortSignal.timeout(Math.min(30_000, remaining)),
+        });
+      } catch (error) {
+        connectionFailures += 1;
+        console.warn("MODY Gemini connection failure; switching key", keyIndex + 1, model,
+          error instanceof Error ? error.name : "UnknownError");
+        break;
+      }
 
-    if (response.ok) {
-      const payload = await response.json() as {
-        choices?: Array<{ message?: { content?: unknown } }>;
-      };
-      const raw = payload.choices?.[0]?.message?.content;
-      const content = typeof raw === "string"
-        ? raw
-        : Array.isArray(raw)
-          ? raw.map((part) => {
-              if (part && typeof part === "object" && "text" in part && typeof part.text === "string") {
-                return part.text;
-              }
-              return "";
-            }).join("\n")
+      if (response.ok) {
+        const payload = await response.json() as { choices?: Array<{ message?: { content?: unknown } }> };
+        const raw = payload.choices?.[0]?.message?.content;
+        const content = typeof raw === "string" ? raw : Array.isArray(raw)
+          ? raw.map((part) => part && typeof part === "object" && "text" in part && typeof part.text === "string" ? part.text : "").join("\n")
           : "";
+        const cleaned = cleanModyResponse(content);
+        if (!cleaned) throw new Error("أعاد Gemini ردًا فارغًا. حاول مرة أخرى.");
+        console.info("MODY Gemini response completed", JSON.stringify({ keyNumber: keyIndex + 1, model }));
+        return cleaned;
+      }
 
-      const cleaned = cleanModyResponse(content);
-      if (!cleaned) throw new Error("أعاد Gemini ردًا فارغًا. حاول مرة أخرى.");
-      console.info("MODY Gemini response completed", model);
-      return cleaned;
+      const errorText = (await response.text()).slice(0, 800);
+      console.error("MODY Gemini API error", JSON.stringify({
+        keyNumber: keyIndex + 1, model, status: response.status, body: errorText,
+      }));
+      if (response.status === 401 || response.status === 403) {
+        authFailures += 1;
+        break;
+      }
+      if (response.status === 404) {
+        model404FailuresForKey += 1;
+        continue;
+      }
+      if (response.status === 429) quotaFailures += 1;
+      else if (retryable.has(response.status)) serviceFailures += 1;
+      else throw new Error("تعذّر على Gemini معالجة الطلب حاليًا.");
     }
-
-    lastStatus = response.status;
-    lastErrorText = await response.text();
-    console.error("MODY Gemini API error", JSON.stringify({
-      model,
-      status: response.status,
-      body: lastErrorText.slice(0, 1200),
-    }));
-
-    // A quota error on one model can coexist with remaining quota on another
-    // Gemini model. Try the alternate Gemini model once before reporting failure.
-    const canTryAnotherGeminiModel =
-      index < models.length - 1 &&
-      (response.status === 429 || [500, 502, 503, 504].includes(response.status));
-
-    if (canTryAnotherGeminiModel) {
-      console.warn("MODY switching to alternate Gemini model", models[index + 1]);
-      continue;
-    }
-
-    if (response.status === 429) {
-      throw new Error(
-        "استهلك مودي الحصة المتاحة حاليًا في نماذج Gemini التي جربها. راجع حدود الاستخدام في Google AI Studio أو حاول بعد تجدد الحصة اليومية.",
-      );
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام هذا الموديل.");
-    }
-    if (response.status === 404) {
-      throw new Error("موديل Gemini المحدد غير متاح. راجع قيمة GEMINI_MODEL في Vercel.");
-    }
-    if ([500, 502, 503, 504].includes(response.status)) {
-      throw new Error("خدمة Gemini مشغولة مؤقتًا على الموديلات المتاحة. حاول مرة أخرى بعد قليل.");
-    }
-    throw new Error("تعذّر على Gemini معالجة الطلب حاليًا.");
+    if (model404FailuresForKey === models.length) modelUnavailableKeys += 1;
+    if (Date.now() >= deadline) break;
   }
 
-  console.error("MODY Gemini models exhausted", lastStatus, lastErrorText.slice(0, 500));
-  throw new Error("تعذّر على نماذج Gemini المتاحة معالجة الطلب حاليًا.");
+  console.error("MODY Gemini failover exhausted", JSON.stringify({
+    keys: apiKeys.length, authFailures, quotaFailures, serviceFailures, connectionFailures,
+  }));
+  if (authFailures === apiKeys.length) {
+    throw new Error("كل مفاتيح Gemini غير صالحة أو لا تملك صلاحية استخدام الخدمة. راجع مفاتيح Vercel.");
+  }
+  if (modelUnavailableKeys === apiKeys.length && serviceFailures === 0 && quotaFailures === 0) {
+    throw new Error("موديل Gemini المحدد والبديل غير متاحين. راجع إعدادات الموديل في Vercel.");
+  }
+  if (quotaFailures > 0 && serviceFailures === 0) {
+    throw new Error("استهلكت مفاتيح Gemini المتاحة الحصة الحالية. حاول لاحقًا أو راجع حدود الاستخدام في Google AI Studio.");
+  }
+  if (connectionFailures > 0 && serviceFailures === 0 && quotaFailures === 0) {
+    throw new Error("تعذّر الاتصال بخدمة Gemini باستخدام المفاتيح المتاحة. حاول مرة أخرى بعد قليل.");
+  }
+  throw new Error("خدمة Gemini مشغولة أو غير متاحة مؤقتًا على المفاتيح والموديلات المتاحة.");
 }
 
 /** Load (or create) the user's active MODY conversation along with its messages. */
