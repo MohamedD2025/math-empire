@@ -1,19 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createHmac, timingSafeEqual } from "crypto";
-
-// Same verification as the Teacher token issued by teacherLogin.
-function verifyTeacherToken(token: string) {
-  const [exp, sig] = token.split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp)) throw new Error("Unauthorized");
-  const expected = createHmac("sha256", process.env["TEACHER_TOKEN_SECRET"]!)
-    .update(`teacher:${exp}`)
-    .digest("hex");
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b) || Number(exp) < Date.now())
-    throw new Error("Unauthorized");
-}
 
 export const teacherDeleteCommunityItem = createServerFn({ method: "POST" })
   .validator((d) =>
@@ -26,7 +12,8 @@ export const teacherDeleteCommunityItem = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    verifyTeacherToken(data.token);
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.kind === "reply") {
       const { error } = await supabaseAdmin.from("community_replies").delete().eq("id", data.id);
@@ -48,7 +35,8 @@ export const teacherDeleteCommunityItem = createServerFn({ method: "POST" })
 export const teacherDeleteAllCommunityContent = createServerFn({ method: "POST" })
   .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
-    verifyTeacherToken(data.token);
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const paths = new Set<string>();

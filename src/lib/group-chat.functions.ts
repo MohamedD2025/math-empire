@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createHmac, timingSafeEqual } from "crypto";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ALLOWED_EXT, MAX_FILE, MIME_BY_EXT, bytesMatchExt, extOf } from "./community-files";
 import { filterLinkedGroupChatAttachmentPaths } from "./group-chat-attachments";
@@ -19,19 +18,6 @@ function audioMatches(h: Uint8Array, ext: string) {
 }
 
 const BUCKET = "group-chat-files";
-
-// Same verification as the Teacher token issued by teacherLogin (read-only reuse).
-function verifyTeacherToken(token: string) {
-  const [exp, sig] = token.split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp)) throw new Error("Unauthorized");
-  const expected = createHmac("sha256", process.env["TEACHER_TOKEN_SECRET"]!)
-    .update(`teacher:${exp}`)
-    .digest("hex");
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b) || Number(exp) < Date.now())
-    throw new Error("Unauthorized");
-}
 
 const attachmentSchema = z.object({
   path: z.string().min(3).max(300),
@@ -140,7 +126,8 @@ export const signGroupChatAttachments = createServerFn({ method: "POST" })
 export const teacherListGroupChat = createServerFn({ method: "POST" })
   .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
-    verifyTeacherToken(data.token);
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("group_chat_messages")
@@ -195,7 +182,8 @@ export const teacherDeleteGroupMessage = createServerFn({ method: "POST" })
     z.object({ token: z.string().min(10).max(200), id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    verifyTeacherToken(data.token);
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("group_chat_messages")
@@ -212,7 +200,8 @@ export const teacherDeleteGroupMessage = createServerFn({ method: "POST" })
 export const teacherDeleteAllGroupMessages = createServerFn({ method: "POST" })
   .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
-    verifyTeacherToken(data.token);
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const paths = new Set<string>();
