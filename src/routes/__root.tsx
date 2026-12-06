@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { OnlinePresenceProvider } from "@/lib/online-presence";
 import { SoftClickSound } from "@/components/SoftClickSound";
 import { DeletedAccountWatcher } from "@/components/DeletedAccountWatcher";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -147,7 +148,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <DeletedAccountWatcher />
       <InstallPrompt />
-      <Outlet />
+      <OnlinePresenceProvider>
+        <Outlet />
+      </OnlinePresenceProvider>
       <footer className="border-t border-border px-5 py-6 text-center text-muted-foreground">
         <span className="gold-credit">
           Created by Mohamed Dawaba F

@@ -506,7 +506,7 @@ function MessageList({
                 className={`flex min-w-0 items-start gap-2 rounded-lg transition-shadow ${highlight === m.id ? "ring-2 ring-primary" : ""}`}
               >
                 <Link to="/profile/$userId" params={{ userId: m.user_id }} className="shrink-0">
-                  <Avatar url={id?.avatar_url} name={name} size={36} />
+                  <Avatar url={id?.avatar_url} name={name} size={36} userId={m.user_id} />
                 </Link>
                 <div
                   className={`min-w-0 flex-1 rounded-lg border px-3 py-2 ${mine ? "border-primary/40 bg-primary/10" : "border-border bg-secondary/40"}`}
