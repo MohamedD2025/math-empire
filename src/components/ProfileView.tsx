@@ -164,7 +164,7 @@ export function ProfileView({ userId }: { userId?: string }) {
                 <div className="relative">
                   <div className="rounded-full bg-gradient-to-br from-primary to-accent p-[3px]">
                     <div className="rounded-full bg-background p-1">
-                      <Avatar url={p.avatar_url} name={shown} size={112} />
+                      <Avatar url={p.avatar_url} name={shown} size={112} userId={target} />
                     </div>
                   </div>
                   {isOwn && (

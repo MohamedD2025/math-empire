@@ -1568,6 +1568,7 @@ function VoterList({
                 url={it?.avatar_url}
                 name={it?.display_name || it?.username}
                 size={20}
+                userId={id}
               />
             );
           })}
@@ -1592,7 +1593,7 @@ function VoterList({
                 params={{ userId: id }}
                 className="flex min-w-0 items-center gap-2 hover:text-primary"
               >
-                <Avatar url={it?.avatar_url} name={name} size={24} />
+                <Avatar url={it?.avatar_url} name={name} size={24} userId={id} />
                 <span dir="auto" className="truncate font-medium text-foreground">
                   {name}
                 </span>
