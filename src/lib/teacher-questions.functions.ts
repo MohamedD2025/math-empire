@@ -1,5 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  getConfiguredGeminiApiKeys,
+  RetryableGeminiKeyError,
+  withGeminiKeyRotation,
+} from "./gemini-key-rotation";
 import { UNIT_LESSONS } from "./unit-lessons";
 import { QuestionDiagramSchema, DiagramRegionSchema } from "./question-diagrams";
 
@@ -102,6 +107,19 @@ type ParsedGeminiPage = {
 };
 
 async function callGeminiForQuestionPage(
+  apiKeys: string[],
+  model: string,
+  imageDataUrl: string,
+  prompt: string,
+  schema: typeof QUESTION_OUTPUT_SCHEMA | typeof COUNT_OUTPUT_SCHEMA,
+  maxOutputTokens: number,
+): Promise<string> {
+  return withGeminiKeyRotation(apiKeys, (apiKey) =>
+    callGeminiForQuestionPageWithKey(apiKey, model, imageDataUrl, prompt, schema, maxOutputTokens),
+  );
+}
+
+async function callGeminiForQuestionPageWithKey(
   apiKey: string,
   model: string,
   imageDataUrl: string,
@@ -152,7 +170,7 @@ async function callGeminiForQuestionPage(
     } catch (error) {
       console.error("Gemini question extraction connection error", currentModel, error);
       if (modelIndex < models.length - 1) continue;
-      throw new Error("تعذّر الاتصال بخدمة Gemini. حاول مرة أخرى.");
+      throw new RetryableGeminiKeyError("تعذّر الاتصال بخدمة Gemini. حاول مرة أخرى.");
     }
 
     const responseText = await response.text();
@@ -189,20 +207,24 @@ async function callGeminiForQuestionPage(
       }
 
       if (response.status === 401 || response.status === 403) {
-        throw new Error("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.");
+        throw new RetryableGeminiKeyError(
+          "مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.",
+        );
       }
       if (response.status === 429) {
-        throw new Error(
+        throw new RetryableGeminiKeyError(
           "حصة Gemini وصلت إلى الحد المتاح في النموذجين المستخدمين. انتظر تجدد الحصة أو راجع حدود المشروع في Google AI Studio.",
         );
       }
       if (response.status === 404) {
-        throw new Error(
+        throw new RetryableGeminiKeyError(
           "نموذج Gemini المحدد غير متاح. راجع GEMINI_MODEL أو AI_CHAT_MODEL في إعدادات Vercel.",
         );
       }
       if ([500, 502, 503, 504].includes(response.status)) {
-        throw new Error("خدمة Gemini مشغولة مؤقتًا على النماذج المتاحة. حاول مرة أخرى بعد قليل.");
+        throw new RetryableGeminiKeyError(
+          "خدمة Gemini مشغولة مؤقتًا على النماذج المتاحة. حاول مرة أخرى بعد قليل.",
+        );
       }
       throw new Error(
         providerMessage
@@ -339,10 +361,10 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     const { verifyToken } = await import("./teacher-auth.server");
     verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
 
-    // Use the same Gemini key/model configuration as MODY, without routing through Lovable.
-    const apiKey = process.env["GEMINI_API_KEY"] || process.env["AI_API_KEY"];
-    if (!apiKey) {
-      throw new Error("مفتاح Gemini غير مضبوط في إعدادات Vercel. أضف GEMINI_API_KEY.");
+    // Use the same five-key Gemini rotation configuration as MODY.
+    const apiKeys = getConfiguredGeminiApiKeys(process.env);
+    if (apiKeys.length === 0) {
+      throw new Error("مفاتيح Gemini غير مضبوطة في إعدادات Vercel. أضف GEMINI_API_KEY.");
     }
     const model = (
       process.env["GEMINI_MODEL"] ||
@@ -395,7 +417,7 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     ].join("\n");
 
     const firstRaw = await callGeminiForQuestionPage(
-      apiKey,
+      apiKeys,
       model,
       data.file,
       commonInstructions,
@@ -435,7 +457,7 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
         "\nلا تعتبر السؤال مفقودًا لمجرد وجود رسم؛ استخرج نصه وحدد الرسم في diagram_regions.";
 
       const supplementRaw = await callGeminiForQuestionPage(
-        apiKey,
+        apiKeys,
         model,
         data.file,
         supplementPrompt,
