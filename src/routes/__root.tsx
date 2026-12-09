@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { OnlinePresenceProvider } from "@/lib/online-presence";
+import { SessionProvider } from "@/components/SessionProvider";
 import { SoftClickSound } from "@/components/SoftClickSound";
 import { DeletedAccountWatcher } from "@/components/DeletedAccountWatcher";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -144,43 +145,45 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SoftClickSound />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <DeletedAccountWatcher />
-      <InstallPrompt />
-      <OnlinePresenceProvider>
-        <Outlet />
-      </OnlinePresenceProvider>
-      <footer className="border-t border-border px-5 py-6 text-center text-muted-foreground">
-        <span className="gold-credit">
-          Created by Mohamed Dawaba F
-          <svg className="gold-heart" viewBox="0 0 32 29" aria-hidden="true">
-            <path
-              d="M16 28.5C15.4 28.5 14.8 28.3 14.4 27.8 10.4 24.3 1 16.1 1 9.3 1 4.7 4.7 1 9.3 1 11.9 1 14.4 2.3 16 4.3 17.6 2.3 20.1 1 22.7 1 27.3 1 31 4.7 31 9.3 31 16.1 21.6 24.3 17.6 27.8 17.2 28.3 16.6 28.5 16 28.5Z"
-              fill="url(#goldHeartGrad)"
-            />
-            <defs>
-              <linearGradient
-                id="goldHeartGrad"
-                x1="0"
-                y1="0"
-                x2="32"
-                y2="29"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop offset="0" stopColor="#b8860b" />
-                <stop offset="0.25" stopColor="#d4af37" />
-                <stop offset="0.45" stopColor="#fff3b0" />
-                <stop offset="0.6" stopColor="#f7e08b" />
-                <stop offset="0.8" stopColor="#d4af37" />
-                <stop offset="1" stopColor="#8a6a1f" />
-              </linearGradient>
-            </defs>
-          </svg>
-          R MR: Mohamed Barseem
-        </span>
-      </footer>
-      <Toaster position="top-center" />
+      <SessionProvider>
+        <SoftClickSound />
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <DeletedAccountWatcher />
+        <InstallPrompt />
+        <OnlinePresenceProvider>
+          <Outlet />
+        </OnlinePresenceProvider>
+        <footer className="border-t border-border px-5 py-6 text-center text-muted-foreground">
+          <span className="gold-credit">
+            Created by Mohamed Dawaba F
+            <svg className="gold-heart" viewBox="0 0 32 29" aria-hidden="true">
+              <path
+                d="M16 28.5C15.4 28.5 14.8 28.3 14.4 27.8 10.4 24.3 1 16.1 1 9.3 1 4.7 4.7 1 9.3 1 11.9 1 14.4 2.3 16 4.3 17.6 2.3 20.1 1 22.7 1 27.3 1 31 4.7 31 9.3 31 16.1 21.6 24.3 17.6 27.8 17.2 28.3 16.6 28.5 16 28.5Z"
+                fill="url(#goldHeartGrad)"
+              />
+              <defs>
+                <linearGradient
+                  id="goldHeartGrad"
+                  x1="0"
+                  y1="0"
+                  x2="32"
+                  y2="29"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop offset="0" stopColor="#b8860b" />
+                  <stop offset="0.25" stopColor="#d4af37" />
+                  <stop offset="0.45" stopColor="#fff3b0" />
+                  <stop offset="0.6" stopColor="#f7e08b" />
+                  <stop offset="0.8" stopColor="#d4af37" />
+                  <stop offset="1" stopColor="#8a6a1f" />
+                </linearGradient>
+              </defs>
+            </svg>
+            R MR: Mohamed Barseem
+          </span>
+        </footer>
+        <Toaster position="top-center" />
+      </SessionProvider>
     </QueryClientProvider>
   );
 }
