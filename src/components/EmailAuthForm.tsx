@@ -105,6 +105,12 @@ export function EmailAuthForm() {
           onChange={(e) => setUsername(e.target.value)}
           className={inputCls}
         />
+        {mode === "signup" && (
+          <p className="-mt-1 px-1 text-xs leading-5 text-muted-foreground">
+            اسم المستخدم: من 3 إلى 20 حرفًا إنجليزيًا أو رقمًا أو (_) فقط، بدون مسافات أو علامة @ أو
+            بريد إلكتروني مثل Gmail.
+          </p>
+        )}
         <PasswordField
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
           placeholder="كلمة المرور"
@@ -113,6 +119,12 @@ export function EmailAuthForm() {
           onChange={(e) => setPassword(e.target.value)}
           className={inputCls}
         />
+        {mode === "signup" && (
+          <p className="-mt-1 px-1 text-xs leading-5 text-muted-foreground">
+            كلمة المرور: 8 أحرف على الأقل. اختار كلمة قوية ومختلفة عن اسم المستخدم، ومتشاركهاش مع أي
+            حد.
+          </p>
+        )}
         {mode === "signup" && (
           <PasswordField
             autoComplete="new-password"
