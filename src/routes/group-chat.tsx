@@ -223,8 +223,27 @@ function StudentChat({ userId }: { userId: string }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "group_chat_messages" },
-        () => {
-          void qc.invalidateQueries({ queryKey: ["group_chat"] });
+        (payload) => {
+          const event = payload as unknown as { eventType: string; new: Msg; old: Partial<Msg> };
+          qc.setQueryData<Msg[]>(["group_chat"], (current) => {
+            if (!current) return current;
+            if (event.eventType === "INSERT") {
+              if (current.some((message) => message.id === event.new.id)) return current;
+              return [...current, event.new]
+                .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+                .slice(-200);
+            }
+            if (event.eventType === "DELETE")
+              return current.filter((message) => message.id !== event.old.id);
+            if (event.eventType === "UPDATE")
+              return current.map((message) =>
+                message.id === event.new.id ? { ...message, ...event.new } : message,
+              );
+            return current;
+          });
+          if (event.eventType === "INSERT" && event.new?.attachment_path) {
+            void qc.invalidateQueries({ queryKey: ["group_chat"] });
+          }
         },
       )
       .on(

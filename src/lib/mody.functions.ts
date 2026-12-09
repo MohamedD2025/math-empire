@@ -235,7 +235,7 @@ async function callGateway(messages: ChatMessage[]) {
           {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
-            body: JSON.stringify({ model, messages, temperature: 0.2 }),
+            body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2048 }),
             signal: AbortSignal.timeout(Math.min(30_000, remaining)),
           },
         );
@@ -426,8 +426,8 @@ export const sendModyMessage = createServerFn({ method: "POST" })
       .from("mody_messages")
       .select("role, content")
       .eq("conversation_id", conversation.id)
-      .order("created_at", { ascending: true })
-      .limit(60);
+      .order("created_at", { ascending: false })
+      .limit(16);
     if (historyError) throw new Error(historyError.message);
 
     const requireExample = shouldRequirePracticalExample(data.content, Boolean(data.image));
@@ -444,7 +444,7 @@ export const sendModyMessage = createServerFn({ method: "POST" })
             ? 'MATH-TEACHING RESPONSE GATE: This message is a mathematical learning request. Begin with the exact heading "مثال عملي من الحياة:" and a relevant, accurate everyday example, then connect it to the math and answer step by step. Do not skip the example.'
             : 'NORMAL CONVERSATION RESPONSE GATE: This message does not require a mathematical lesson. Reply naturally and directly to the latest message. Do NOT add a real-life example, the heading "مثال عملي من الحياة:", or a forced math explanation. Do not let older conversation messages override this instruction.'),
       },
-      ...(history ?? []).map((m) => ({
+      ...(history ?? []).reverse().map((m) => ({
         role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
         content: m.content,
       })),

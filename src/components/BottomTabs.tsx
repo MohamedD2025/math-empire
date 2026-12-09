@@ -1,5 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useSession } from "@/hooks/useSession";
+import { supabase } from "@/integrations/supabase/client";
 import {
   FileCheck,
   BookOpen,
@@ -47,7 +49,68 @@ const itemCls =
 
 export function BottomTabs() {
   const [open, setOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const { session } = useSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId) {
+      setUnreadCount(0);
+      return;
+    }
+    const storageKey = `group-chat-last-read:${userId}`;
+    let lastRead = localStorage.getItem(storageKey);
+    if (!lastRead) {
+      lastRead = new Date().toISOString();
+      localStorage.setItem(storageKey, lastRead);
+    }
+    const chatIsOpen = pathname === "/group-chat";
+    if (chatIsOpen) {
+      lastRead = new Date().toISOString();
+      localStorage.setItem(storageKey, lastRead);
+      setUnreadCount(0);
+    }
+    let active = true;
+    const refreshUnread = async () => {
+      if (chatIsOpen) return;
+      const { count, error } = await supabase
+        .from("group_chat_messages")
+        .select("id", { count: "exact", head: true })
+        .gt("created_at", lastRead!)
+        .neq("user_id", userId);
+      if (!error && active) setUnreadCount(count ?? 0);
+    };
+    void refreshUnread();
+    const channel = supabase
+      .channel(`group-chat-unread:${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "group_chat_messages" },
+        (payload) => {
+          const message = payload.new as { user_id?: string; created_at?: string };
+          if (!message.created_at || message.user_id === userId) return;
+          if (chatIsOpen) {
+            localStorage.setItem(storageKey, message.created_at);
+            return;
+          }
+          if (message.created_at > lastRead!) setUnreadCount((count) => count + 1);
+        },
+      )
+      .subscribe();
+    const syncReadState = (event: StorageEvent) => {
+      if (event.key === storageKey && event.newValue && active) {
+        lastRead = event.newValue;
+        void refreshUnread();
+      }
+    };
+    window.addEventListener("storage", syncReadState);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", syncReadState);
+      void supabase.removeChannel(channel);
+    };
+  }, [session?.user.id, pathname]);
   const moreActive = moreTabs.some((t) => pathname.startsWith(t.to));
 
   useEffect(() => {
@@ -94,7 +157,17 @@ export function BottomTabs() {
         <div className="mx-auto flex max-w-5xl gap-1 px-2 py-1.5">
           {mainTabs.map(({ to, label, icon: Icon, ...rest }) => (
             <Link key={to} to={to} activeOptions={{ exact: "exact" in rest }} className={itemCls}>
-              <Icon className="h-5 w-5" />
+              <span className="relative inline-flex">
+                <Icon className="h-5 w-5" />
+                {to === "/group-chat" && unreadCount > 0 ? (
+                  <span
+                    aria-label={`${unreadCount} رسائل جديدة`}
+                    className="absolute -right-2 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-background bg-red-600 px-1 text-[9px] font-bold leading-none text-white shadow-sm"
+                  >
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                ) : null}
+              </span>
               <span className="whitespace-nowrap leading-none">{label}</span>
             </Link>
           ))}
