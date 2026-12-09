@@ -1646,7 +1646,7 @@ const MORE_TEXT_ONLY_ROWS: Row[] = [
   ]
 ];
 function buildBank(code: LevelCode): BankQuestion[] {
-  return [...ROWS, ...ORIGINAL_PRACTICE_ROWS, ...MORE_TEXT_ONLY_ROWS]
+  return [...ORIGINAL_PRACTICE_ROWS, ...MORE_TEXT_ONLY_ROWS]
     .map(([difficulty, lessonIndex, text, answer, explicitOptions], index) => ({
       difficulty,
       question: {
