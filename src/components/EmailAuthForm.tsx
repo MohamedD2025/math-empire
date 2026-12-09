@@ -136,19 +136,27 @@ export function EmailAuthForm() {
           {busy ? "لحظة..." : mode === "signin" ? "تسجيل الدخول" : "إنشاء الحساب"}
         </button>
       </form>
-      <p className="mt-4 text-center text-sm text-muted-foreground">
-        {mode === "signin" ? "معندكش حساب؟ " : "عندك حساب بالفعل؟ "}
+      {mode === "signin" && (
+        <p className="mt-5 text-center text-sm font-medium text-foreground">
+          لو أول مرة تستخدم التطبيق اضغط على زر إنشاء حساب
+        </p>
+      )}
+      <div className="mt-3 flex justify-center">
         <button
           type="button"
           onClick={() => {
             setMode(mode === "signin" ? "signup" : "signin");
             setError(null);
           }}
-          className="font-medium text-primary hover:underline"
+          className={
+            mode === "signin"
+              ? "w-full rounded-xl border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-5 py-3.5 text-base font-extrabold text-slate-950 shadow-[0_0_18px_rgba(250,204,21,0.45)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_28px_rgba(250,204,21,0.75)] active:scale-[0.99] motion-safe:animate-pulse"
+              : "text-sm font-medium text-primary hover:underline"
+          }
         >
           {mode === "signin" ? "إنشاء حساب" : "تسجيل الدخول"}
         </button>
-      </p>
+      </div>
     </div>
   );
 }
