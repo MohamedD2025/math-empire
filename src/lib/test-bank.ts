@@ -640,7 +640,7 @@ export const EASY_BANK: BankQuestion[] = [
    "11",
    "12"
   ],
-  "answer": 1
+  "answer": 2
  },
  {
   "id": 204,
@@ -964,7 +964,7 @@ export const EASY_BANK: BankQuestion[] = [
    "2",
    "4"
   ],
-  "answer": 3
+  "answer": 2
  },
  {
   "id": 231,
@@ -1832,7 +1832,7 @@ export const MEDIUM_BANK: BankQuestion[] = [
     "8",
     "10"
    ],
-   "answer": 2
+   "answer": 1
   },
   {
    "id": 403,
@@ -2084,7 +2084,7 @@ export const MEDIUM_BANK: BankQuestion[] = [
     "3",
     "4"
    ],
-   "answer": 1
+   "answer": 3
   },
   {
    "id": 424,
@@ -2120,7 +2120,7 @@ export const MEDIUM_BANK: BankQuestion[] = [
     "3",
     "6"
    ],
-   "answer": 1
+   "answer": 2
   },
   {
    "id": 427,
