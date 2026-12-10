@@ -11,7 +11,8 @@ export function useMyResults() {
       const [results, hardResults] = await Promise.all([
         supabase
           .from("test_results")
-          .select("id,difficulty,score,correct_count,created_at").order("created_at", { ascending: false }),
+          .select("id,difficulty,score,correct_count,created_at")
+          .order("created_at", { ascending: false }),
         supabase.from("test_results").select("id,questions").eq("difficulty", HARD_LABEL),
       ]);
 
