@@ -13,18 +13,14 @@ export function useMyResults() {
           .from("test_results")
           .select("id,difficulty,score,correct_count,created_at")
           .order("created_at", { ascending: false }),
-        supabase
-          .from("test_results")
-          .select("id,questions")
+        supabase.from("test_results").select("id,questions")
           .eq("difficulty", HARD_LABEL),
       ]);
 
       if (results.error) throw results.error;
       if (hardResults.error) throw hardResults.error;
 
-      const hardSnapshots = new Map(
-        (hardResults.data ?? []).map((row) => [row.id, row.questions]),
-      );
+      const hardSnapshots = new Map((hardResults.data ?? []).map((row) => [row.id, row.questions]));
       return (results.data ?? []).map((row) => ({
         ...row,
         ...(hardSnapshots.has(row.id) ? { questions: hardSnapshots.get(row.id) } : {}),
