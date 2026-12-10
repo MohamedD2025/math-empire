@@ -277,9 +277,10 @@ function drawHard(g: CanvasRenderingContext2D, W: number, H: number) {
     const alpha = 0.16 + rnd() * 0.52;
     g.beginPath();
     g.arc(x, y, radius, 0, Math.PI * 2);
-    g.fillStyle = i % 4 === 0
-      ? "rgba(194,167,255," + alpha.toFixed(3) + ")"
-      : "rgba(255,225,160," + alpha.toFixed(3) + ")";
+    g.fillStyle =
+      i % 4 === 0
+        ? "rgba(194,167,255," + alpha.toFixed(3) + ")"
+        : "rgba(255,225,160," + alpha.toFixed(3) + ")";
     g.fill();
     if (i % 31 === 0) {
       g.strokeStyle = "rgba(255,231,163,0.62)";
