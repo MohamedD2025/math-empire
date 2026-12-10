@@ -47,13 +47,13 @@ export function MathExpr({ value }: { value: string }) {
 /** Render exponent notation in ordinary text too, not only inside backticks. */
 function renderPlainText(value: string, keyPrefix: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const powerPattern = /\\^(\\([^()]*\\)|[A-Za-z0-9]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)/g;
+  const powerPattern = /\^(\([^()]*\)|[A-Za-z0-9]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)/g;
   let last = 0;
   for (const match of value.matchAll(powerPattern)) {
     const start = match.index ?? 0;
     if (start > last) parts.push(value.slice(last, start));
     const exponent = match[1]
-      ? match[1].replace(/^\\((.*)\\)$/, "$1")
+      ? match[1].replace(/^\((.*)\)$/, "$1")
       : [...(match[2] ?? "")].map((char) => SUP[char]).join("");
     parts.push(<sup key={`${keyPrefix}-sup-${start}`} className="text-[0.7em]">{exponent}</sup>);
     last = start + match[0].length;
