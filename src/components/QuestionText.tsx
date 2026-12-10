@@ -23,7 +23,7 @@ const SUP_RUN = /([⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)/g;
 export function MathExpr({ value }: { value: string }) {
   const normalized = value
     .replace(SUP_RUN, (run) => `^{${[...run].map((c) => SUP[c]).join("")}}`)
-    .replace(/\^([A-Za-z0-9]+)/g, "^{$1}");
+    .replace(/\^(\([^()]*\)|[A-Za-z0-9]+)/g, "^{$1}");
   const parts = normalized.split(/\^\{([^}]*)\}/g);
   return (
     <bdi
