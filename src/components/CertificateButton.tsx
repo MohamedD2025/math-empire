@@ -84,18 +84,25 @@ export function AchievementCertificateButton({
   heading,
   reason,
   label,
+  certificateId,
 }: {
   kind: CertKind;
   heading: string;
   reason: string;
   label?: string;
+  certificateId?: string;
 }) {
   const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
     try {
       await download(
-        buildPdf({ name: await studentName(), custom: { heading, reason }, theme: kind }),
+        buildPdf({
+          name: await studentName(),
+          custom: { heading, reason },
+          theme: kind,
+          ...(certificateId ? { certificateId } : {}),
+        }),
       );
     } catch {
       toast.error("تعذّر إنشاء الشهادة");
