@@ -9,9 +9,7 @@ export function useMyResults() {
       // Keep the common history query lightweight. Only hard certificates need
       // the saved answer sequence, so fetch those question snapshots separately.
       const [results, hardResults] = await Promise.all([
-        supabase
-          .from("test_results")
-          .select("id,difficulty,score,correct_count,created_at")
+        supabase.from("test_results").select("id,difficulty,score,correct_count,created_at")
           .order("created_at", { ascending: false }),
         supabase.from("test_results").select("id,questions")
           .eq("difficulty", HARD_LABEL),
