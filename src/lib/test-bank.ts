@@ -3361,7 +3361,7 @@ export const HARD_BANK: BankQuestion[] = [
     "-5/2",
     "5/2"
   ],
-  "answer": 2
+  "answer": 0
 },
  {
   "id": 630,
