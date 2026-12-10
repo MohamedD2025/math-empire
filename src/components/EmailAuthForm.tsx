@@ -34,7 +34,7 @@ const inputCls =
   "w-full rounded-md border border-border bg-secondary px-3 py-2.5 text-sm outline-none focus:border-primary";
 
 export function EmailAuthForm() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">("signup");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -148,11 +148,9 @@ export function EmailAuthForm() {
           {busy ? "لحظة..." : mode === "signin" ? "تسجيل الدخول" : "إنشاء الحساب"}
         </button>
       </form>
-      {mode === "signin" && (
-        <p className="mt-5 text-center text-sm font-medium text-foreground">
-          لو أول مرة تستخدم التطبيق اضغط على زر إنشاء حساب
-        </p>
-      )}
+      <p className="mt-5 text-center text-sm font-medium text-foreground">
+        {mode === "signup" ? "عندك حساب بالفعل؟ سجّل الدخول" : "أول مرة تستخدم التطبيق؟ أنشئ حسابك"}
+      </p>
       <div className="mt-3 flex justify-center">
         <button
           type="button"
@@ -161,12 +159,12 @@ export function EmailAuthForm() {
             setError(null);
           }}
           className={
-            mode === "signin"
-              ? "w-full rounded-xl border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-5 py-3.5 text-base font-extrabold text-slate-950 shadow-[0_0_18px_rgba(250,204,21,0.45)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_28px_rgba(250,204,21,0.75)] active:scale-[0.99] motion-safe:animate-pulse"
+            mode === "signup"
+              ? "w-full rounded-xl border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-5 py-3.5 text-base font-extrabold text-slate-950 shadow-[0_0_18px_rgba(250,204,21,0.45)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_28px_rgba(250,204,21,0.75)] active:scale-[0.99]"
               : "text-sm font-medium text-primary hover:underline"
           }
         >
-          {mode === "signin" ? "إنشاء حساب" : "تسجيل الدخول"}
+          {mode === "signup" ? "تسجيل الدخول" : "إنشاء حساب"}
         </button>
       </div>
     </div>
