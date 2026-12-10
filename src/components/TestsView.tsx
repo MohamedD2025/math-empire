@@ -19,11 +19,6 @@ import { fmt, type TestQuestion } from "@/components/question-text.helpers";
 const QuestionDiagrams = lazy(() =>
   import("@/components/QuestionDiagrams").then((module) => ({ default: module.QuestionDiagrams })),
 );
-const CertificateButton = lazy(() =>
-  import("@/components/CertificateButton").then((module) => ({
-    default: module.CertificateButton,
-  })),
-);
 const JustEarned = lazy(() =>
   import("@/components/MyCertificates").then((module) => ({ default: module.JustEarned })),
 );
@@ -969,18 +964,10 @@ export function TestsView() {
             >
               إعادة الاختبار
             </button>
-            {correct >= 9 && (
-              <Suspense fallback={null}>
-                <CertificateButton
-                  title={"اختبار " + unitLabel}
-                  score={Math.round((correct / TEST_SIZE) * 100)}
-                />
-              </Suspense>
-            )}
             {back}
           </div>
           <Suspense fallback={null}>
-            <JustEarned level={level} correct={correct} resultSaved={resultSaved} />
+            <JustEarned level={level} resultSaved={resultSaved} />
           </Suspense>
         </div>
       </div>

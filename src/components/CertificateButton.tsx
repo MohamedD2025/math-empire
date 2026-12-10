@@ -58,39 +58,16 @@ async function download(blobP: Promise<Blob>) {
 const btnCls =
   "inline-flex items-center gap-2 rounded-md bg-[#C9A227] px-5 py-2 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50";
 
-export function CertificateButton({ title, score }: { title: string; score: number }) {
-  const [busy, setBusy] = useState(false);
-  if (score < 90) return null;
-  async function go() {
-    setBusy(true);
-    try {
-      await download(buildPdf({ name: await studentName(), title, score }));
-    } catch {
-      toast.error("تعذّر إنشاء الشهادة");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <button onClick={go} disabled={busy} className={btnCls}>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />} تحميل
-      شهادة التقدير
-    </button>
-  );
-}
-
 export function AchievementCertificateButton({
   kind,
   heading,
   reason,
   label,
-  certificateId,
 }: {
   kind: CertKind;
   heading: string;
   reason: string;
   label?: string;
-  certificateId?: string;
 }) {
   const [busy, setBusy] = useState(false);
   async function go() {
@@ -101,7 +78,6 @@ export function AchievementCertificateButton({
           name: await studentName(),
           custom: { heading, reason },
           theme: kind,
-          ...(certificateId ? { certificateId } : {}),
         }),
       );
     } catch {

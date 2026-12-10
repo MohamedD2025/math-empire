@@ -1,30 +1,36 @@
 import {
   computeAchievements,
   CERT_TEXT,
-  certificateNumber,
+  EASY_LABEL,
+  MEDIUM_LABEL,
+  HARD_LABEL,
   type CertKind,
+  type ResultRow,
 } from "@/lib/achievements";
 import { AchievementCertificateButton } from "@/components/CertificateButton";
 import { useMyResults } from "@/components/useMyResults";
 
 export function MyCertificates() {
   const { data } = useMyResults();
-  const a = computeAchievements((data ?? []) as never);
+  const a = computeAchievements((data ?? []) as ResultRow[]);
   const items: { kind: CertKind; count: number; progress: string }[] = [
     {
       kind: "easy",
       count: a.easyCerts,
-      progress: `${a.easyPerfect % 3} من 3 اختبارات سهلة كاملة للشهادة التالية`,
+      progress:
+        (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
     },
     {
       kind: "medium",
       count: a.mediumCerts,
-      progress: `${a.mediumPerfect % 2} من 2 اختبار متوسط كامل للشهادة التالية`,
+      progress:
+        (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
     },
     {
       kind: "hard",
       count: a.legendaryCerts,
-      progress: `${a.correctAnswers % 5} من 5 إجابات صحيحة للشهادة الأسطورية التالية`,
+      progress:
+        (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
     },
   ];
   return (
@@ -62,7 +68,6 @@ export function MyCertificates() {
                 <AchievementCertificateButton
                   kind={it.kind}
                   {...CERT_TEXT[it.kind]}
-                  certificateId={certificateNumber(it.kind, it.count)}
                   label="تحميل آخر شهادة"
                 />
               </div>
@@ -74,49 +79,45 @@ export function MyCertificates() {
   );
 }
 
-/** Reveals new certificates after the completed result has been saved and reloaded. */
+/** Reveals certificates only when the newly saved result crosses a threshold. */
 export function JustEarned({
   level,
-  correct,
   resultSaved,
 }: {
   level: "easy" | "medium" | "hard";
-  correct: number;
   resultSaved: boolean;
 }) {
   const { data, isFetching, isLoading } = useMyResults();
-  if (!resultSaved || isLoading || isFetching || !data) return null;
-  const a = computeAchievements(data as never);
-  const earned: { kind: CertKind; serial: number }[] = [];
-  if (level === "easy" && correct === 10 && a.easyPerfect > 0 && a.easyPerfect % 3 === 0)
-    earned.push({ kind: "easy", serial: a.easyCerts });
-  if (level === "medium" && correct === 10 && a.mediumPerfect > 0 && a.mediumPerfect % 2 === 0)
-    earned.push({ kind: "medium", serial: a.mediumCerts });
-  const before = Math.max(0, a.correctAnswers - correct);
-  const added = Math.max(0, a.legendaryCerts - Math.floor(before / 5));
-  for (let i = 0; i < added; i++)
-    earned.push({ kind: "hard", serial: Math.floor(before / 5) + i + 1 });
+  if (!resultSaved || isLoading || isFetching || !data?.length) return null;
+
+  const rows = data as ResultRow[];
+  const expectedDifficulty =
+    level === "easy" ? EASY_LABEL : level === "medium" ? MEDIUM_LABEL : HARD_LABEL;
+  if (rows[0]?.difficulty !== expectedDifficulty) return null;
+
+  const after = computeAchievements(rows);
+  const before = computeAchievements(rows.slice(1));
+  const earned: CertKind[] = [];
+
+  for (let i = before.easyCerts; i < after.easyCerts; i++) earned.push("easy");
+  for (let i = before.mediumCerts; i < after.mediumCerts; i++) earned.push("medium");
+  for (let i = before.legendaryCerts; i < after.legendaryCerts; i++) earned.push("hard");
+
   if (!earned.length) return null;
   return (
     <section aria-live="polite" className="mt-6 space-y-3">
       <p className="text-lg font-bold text-[#C9A227]">مبروك! حققت إنجازًا جديدًا 🎉</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        {earned.map((item) => (
+        {earned.map((kind, index) => (
           <div
-            key={`${item.kind}-${item.serial}`}
-            className={`rounded-xl border p-4 ${item.kind === "hard" ? "border-[#C9A227] bg-gradient-to-br from-[#17113C] to-[#080B1C] text-white shadow-lg shadow-[#C9A227]/10" : "border-[#C9A227]/70 bg-[#C9A227]/10"}`}
+            key={kind + "-" + index}
+            className={`rounded-xl border p-4 ${kind === "hard" ? "border-[#C9A227] bg-gradient-to-br from-[#17113C] to-[#080B1C] text-white shadow-lg shadow-[#C9A227]/10" : "border-[#C9A227]/70 bg-[#C9A227]/10"}`}
           >
-            <p
-              className={`font-semibold ${item.kind === "hard" ? "text-[#FFE08A]" : "text-[#C9A227]"}`}
-            >
-              {CERT_TEXT[item.kind].heading}
+            <p className={kind === "hard" ? "font-semibold text-[#FFE08A]" : "font-semibold text-[#C9A227]"}>
+              {CERT_TEXT[kind].heading}
             </p>
             <div className="mt-3">
-              <AchievementCertificateButton
-                kind={item.kind}
-                {...CERT_TEXT[item.kind]}
-                certificateId={certificateNumber(item.kind, item.serial)}
-              />
+              <AchievementCertificateButton kind={kind} {...CERT_TEXT[kind]} />
             </div>
           </div>
         ))}

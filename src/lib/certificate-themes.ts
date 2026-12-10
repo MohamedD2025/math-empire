@@ -226,46 +226,122 @@ function drawMedium(g: CanvasRenderingContext2D, W: number, H: number) {
 
 function drawHard(g: CanvasRenderingContext2D, W: number, H: number) {
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#05091B");
-  bg.addColorStop(0.4, "#17113C");
-  bg.addColorStop(1, "#030817");
+  bg.addColorStop(0, "#030716");
+  bg.addColorStop(0.38, "#17113C");
+  bg.addColorStop(0.72, "#090D2B");
+  bg.addColorStop(1, "#020511");
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  const aura = g.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, W * 0.7);
-  aura.addColorStop(0, "rgba(113,83,190,0.32)");
-  aura.addColorStop(1, "rgba(2,6,22,0.82)");
+
+  const aura = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.72);
+  aura.addColorStop(0, "rgba(130,92,220,0.32)");
+  aura.addColorStop(0.48, "rgba(47,43,117,0.16)");
+  aura.addColorStop(1, "rgba(2,6,22,0.92)");
   g.fillStyle = aura;
   g.fillRect(0, 0, W, H);
+
+  // Subtle orbital rings give the highest-level award a celestial atmosphere.
+  g.save();
+  g.strokeStyle = "rgba(193,166,255,0.12)";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.ellipse(W / 2, H / 2, W * 0.46, H * 0.39, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = "rgba(244,212,122,0.13)";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(W / 2, H / 2, W * 0.43, H * 0.36, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
+
   g.save();
   g.translate(W / 2, H / 2);
-  for (let i = 0; i < 96; i++) {
-    g.rotate((Math.PI * 2) / 96);
+  for (let i = 0; i < 128; i++) {
+    g.rotate((Math.PI * 2) / 128);
     g.beginPath();
     g.moveTo(0, 0);
-    g.lineTo(W * 0.76, -11);
-    g.lineTo(W * 0.76, 11);
+    g.lineTo(W * 0.78, -9);
+    g.lineTo(W * 0.78, 9);
     g.closePath();
-    g.fillStyle = i % 2 ? "rgba(235,202,119,.025)" : "rgba(164,139,255,.03)";
+    g.fillStyle = i % 2 ? "rgba(235,202,119,0.035)" : "rgba(164,139,255,0.035)";
     g.fill();
   }
   g.restore();
-  const rnd = rng(53);
-  for (let i = 0; i < 210; i++) {
-    const x = 150 + rnd() * (W - 300),
-      y = 130 + rnd() * (H - 260),
-      r = rnd() * 2.7 + 0.7;
+
+  // A deterministic field of gold and violet stars keeps every PDF consistent.
+  const rnd = rng(5305);
+  for (let i = 0; i < 280; i++) {
+    const x = 135 + rnd() * (W - 270);
+    const y = 120 + rnd() * (H - 240);
+    const radius = rnd() * 2.8 + 0.65;
+    const alpha = 0.16 + rnd() * 0.52;
     g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = `rgba(255,225,160,${0.12 + rnd() * 0.48})`;
+    g.arc(x, y, radius, 0, Math.PI * 2);
+    g.fillStyle = i % 4 === 0
+      ? "rgba(194,167,255," + alpha.toFixed(3) + ")"
+      : "rgba(255,225,160," + alpha.toFixed(3) + ")";
     g.fill();
+    if (i % 31 === 0) {
+      g.strokeStyle = "rgba(255,231,163,0.62)";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x - 12, y);
+      g.lineTo(x + 12, y);
+      g.moveTo(x, y - 12);
+      g.lineTo(x, y + 12);
+      g.stroke();
+    }
   }
+
   drawLaurel(g, W / 2, H / 2 + 26, 1110, 650);
-  const veil = g.createRadialGradient(W / 2, H * 0.52, 120, W / 2, H * 0.52, W * 0.58);
-  veil.addColorStop(0, "rgba(5,8,25,.82)");
-  veil.addColorStop(0.72, "rgba(5,8,25,.62)");
-  veil.addColorStop(1, "rgba(5,8,25,.1)");
-  g.fillStyle = veil;
-  g.fillRect(0, 0, W, H);
+
+  // A radiant medal beneath the logo distinguishes the legendary award.
+  g.save();
+  g.translate(W / 2, 510);
+  g.shadowColor = "rgba(244,212,122,0.78)";
+  g.shadowBlur = 34;
+  g.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 12;
+    const radius = i % 2 === 0 ? 58 : 41;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+  const medal = g.createLinearGradient(0, -58, 0, 58);
+  medal.addColorStop(0, "#FFF4C6");
+  medal.addColorStop(0.42, "#F4D47A");
+  medal.addColorStop(1, "#A87922");
+  g.fillStyle = medal;
+  g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = "#FFF0BA";
+  g.lineWidth = 4;
+  g.stroke();
+  g.beginPath();
+  g.arc(0, 0, 30, 0, Math.PI * 2);
+  g.fillStyle = "#211744";
+  g.fill();
+  g.strokeStyle = "#C7A9FF";
+  g.lineWidth = 3;
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0, -21);
+  g.lineTo(7, -7);
+  g.lineTo(22, 0);
+  g.lineTo(7, 7);
+  g.lineTo(0, 22);
+  g.lineTo(-7, 7);
+  g.lineTo(-22, 0);
+  g.lineTo(-7, -7);
+  g.closePath();
+  g.fillStyle = "#FFF0BA";
+  g.fill();
+  g.restore();
+
+  // Ornate double corner flourishes.
   for (const [x, y, sx, sy] of [
     [145, 145, 1, 1],
     [W - 145, 145, -1, 1],
@@ -275,27 +351,28 @@ function drawHard(g: CanvasRenderingContext2D, W: number, H: number) {
     g.save();
     g.translate(x, y);
     g.scale(sx, sy);
-    g.strokeStyle = "rgba(244,212,122,.9)";
-    g.lineWidth = 5;
+    g.strokeStyle = "rgba(244,212,122,0.96)";
+    g.lineWidth = 6;
     g.beginPath();
-    g.moveTo(0, 118);
+    g.moveTo(0, 128);
     g.lineTo(0, 30);
     g.quadraticCurveTo(0, 0, 30, 0);
-    g.lineTo(118, 0);
+    g.lineTo(128, 0);
     g.stroke();
+    g.strokeStyle = "rgba(185,154,250,0.9)";
     g.lineWidth = 3;
     g.beginPath();
-    g.moveTo(18, 88);
-    g.lineTo(18, 34);
-    g.quadraticCurveTo(18, 18, 34, 18);
-    g.lineTo(88, 18);
+    g.moveTo(20, 96);
+    g.lineTo(20, 40);
+    g.quadraticCurveTo(20, 20, 40, 20);
+    g.lineTo(96, 20);
     g.stroke();
     g.fillStyle = "#F4D47A";
     g.beginPath();
-    g.moveTo(59, 32);
-    g.lineTo(76, 49);
-    g.lineTo(59, 66);
-    g.lineTo(42, 49);
+    g.moveTo(64, 34);
+    g.lineTo(84, 54);
+    g.lineTo(64, 74);
+    g.lineTo(44, 54);
     g.closePath();
     g.fill();
     g.restore();
@@ -317,7 +394,6 @@ export type CertificateContent = {
   title?: string;
   score?: number;
   custom?: { heading: string; reason: string };
-  certificateId?: string;
   theme?: CertTheme;
   logo?: HTMLImageElement | null;
 };
@@ -386,11 +462,5 @@ export function renderCertificate(
   g.fillStyle = pal.brand;
   g.font = `700 54px ${FONT}`;
   g.fillText("Math Empire", W / 2, 1550);
-  if (opts.certificateId) {
-    g.direction = "rtl";
-    g.fillStyle = pal.meta;
-    g.font = `400 32px ${FONT}`;
-    g.fillText(`رقم الشهادة: ${opts.certificateId}`, W / 2, 1632);
-  }
   g.direction = "rtl";
 }
