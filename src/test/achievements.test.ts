@@ -9,21 +9,51 @@ const r = (difficulty: string, score: number, questions?: unknown) => ({
 const qs = (pattern: number[]) => pattern.map((c) => ({ answer: 0, selected: c ? 0 : 1 }));
 
 describe("certificates", () => {
-  it("easy: one certificate per 3 perfect tests", () => {
+  it("awards one easy certificate for every 3 perfect easy tests", () => {
     const rows = [r("المستوى السهل", 10), r("المستوى السهل", 10), r("المستوى السهل", 9)];
     expect(computeAchievements(rows).easyCerts).toBe(0);
     expect(computeAchievements([...rows, r("المستوى السهل", 10)]).easyCerts).toBe(1);
+    expect(
+      computeAchievements([
+        ...rows,
+        r("المستوى السهل", 10),
+        r("المستوى السهل", 10),
+        r("المستوى السهل", 10),
+        r("المستوى السهل", 10),
+      ]).easyCerts,
+    ).toBe(2);
   });
-  it("medium: one certificate per 2 perfect tests", () => {
+
+  it("awards one medium certificate for every 2 perfect medium tests", () => {
     expect(
       computeAchievements([r("المستوى المتوسط", 10), r("المستوى المتوسط", 10)]).mediumCerts,
     ).toBe(1);
     expect(computeAchievements([r("المستوى المتوسط", 10)]).mediumCerts).toBe(0);
-  });
-  it("hard: 5 consecutive correct inside one test", () => {
-    expect(maxStreak(qs([1, 1, 1, 1, 0, 1, 1, 1, 1, 0]))).toBe(4);
     expect(
-      computeAchievements([r("المستوى الصعب", 5, qs([0, 1, 1, 1, 1, 1, 0, 0, 0, 0]))]).hardCerts,
-    ).toBe(1);
+      computeAchievements([
+        r("المستوى المتوسط", 10),
+        r("المستوى المتوسط", 10),
+        r("المستوى المتوسط", 10),
+        r("المستوى المتوسط", 10),
+      ]).mediumCerts,
+    ).toBe(2);
+  });
+
+  it("awards a legendary certificate for every 5 correct answers across all levels", () => {
+    const rows = [r("المستوى السهل", 3, qs([1, 1, 1])), r("المستوى الصعب", 2, qs([1, 1]))];
+    expect(computeAchievements(rows).legendaryCerts).toBe(1);
+    expect(
+      computeAchievements([...rows, r("المستوى المتوسط", 5, qs([1, 1, 1, 1, 1]))]).legendaryCerts,
+    ).toBe(2);
+    expect(computeAchievements([r("المستوى السهل", 10)]).legendaryCerts).toBe(2);
+  });
+
+  it("uses saved correct answers instead of the score when a question snapshot exists", () => {
+    const row = r("المستوى السهل", 10, qs([1, 1, 0, 0]));
+    expect(computeAchievements([row]).correctAnswers).toBe(2);
+  });
+
+  it("keeps max-streak calculation available for result summaries", () => {
+    expect(maxStreak(qs([1, 1, 1, 1, 0, 1, 1, 1, 1, 0]))).toBe(4);
   });
 });

@@ -12,7 +12,6 @@ import {
   submitAnswer,
 } from "@/lib/points.functions";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK, type BankQuestion } from "@/lib/test-bank";
-import { maxStreak } from "@/lib/achievements";
 import { buildUnitTestPool } from "@/lib/test-question-pool";
 import { QuestionText } from "@/components/QuestionText";
 import { fmt, type TestQuestion } from "@/components/question-text.helpers";
@@ -610,6 +609,8 @@ export function TestsView() {
   const [mathFact, setMathFact] = useState<string | null>(null);
   const [badJoke, setBadJoke] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [resultSaved, setResultSaved] = useState(false);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const pendingAwardsRef = useRef<Promise<void>[]>([]);
@@ -721,6 +722,8 @@ export function TestsView() {
       setAttemptId(r.attemptId);
       setLevel(l);
       setDone(false);
+      setFinishing(false);
+      setResultSaved(false);
       setIndex(0);
       setChoice(null);
       setSubmitted(false);
@@ -780,6 +783,7 @@ export function TestsView() {
   }
 
   async function next() {
+    if (finishing) return;
     if (index < questions.length - 1) {
       setBadJoke(null);
       setMathFact(null);
@@ -788,31 +792,39 @@ export function TestsView() {
       setSubmitted(false);
       return;
     }
-    // Wait for every answer request so the final score and points are not left racing in the background.
-    await Promise.all(pendingAwardsRef.current);
-    pendingAwardsRef.current = [];
-    setDone(true);
-    const correct = questions.filter((q) => q.selected === q.answer).length;
-    const row = {
-      difficulty:
-        level === "medium"
-          ? "المستوى المتوسط"
-          : level === "hard"
-            ? "المستوى الصعب"
-            : "المستوى السهل",
-      unit: unitLabel,
-      score: correct,
-      correct_count: correct,
-      incorrect_count: questions.length - correct,
-    };
-    let { error } = await supabase.from("test_results").insert({ ...row, questions });
-    if (error) {
-      // Snapshot with diagram images can be too large; retry without the images so the result is never lost.
-      const lite = questions.map(({ diagrams, ...q }) => q);
-      ({ error } = await supabase.from("test_results").insert({ ...row, questions: lite }));
+    setFinishing(true);
+    try {
+      await Promise.all(pendingAwardsRef.current);
+      pendingAwardsRef.current = [];
+      const correct = questions.filter((q) => q.selected === q.answer).length;
+      const row = {
+        difficulty:
+          level === "medium"
+            ? "المستوى المتوسط"
+            : level === "hard"
+              ? "المستوى الصعب"
+              : "المستوى السهل",
+        unit: unitLabel,
+        score: correct,
+        correct_count: correct,
+        incorrect_count: questions.length - correct,
+      };
+      let { error } = await supabase.from("test_results").insert({ ...row, questions });
+      if (error) {
+        const lite = questions.map(({ diagrams, ...q }) => q);
+        ({ error } = await supabase.from("test_results").insert({ ...row, questions: lite }));
+      }
+      setResultSaved(!error);
+      if (error) toast.error("تعذّر حفظ النتيجة في السجل");
+      else await queryClient.invalidateQueries({ queryKey: ["test_results"] });
+      setDone(true);
+    } catch {
+      setResultSaved(false);
+      setDone(true);
+      toast.error("تعذّر إنهاء الاختبار وحفظ النتيجة");
+    } finally {
+      setFinishing(false);
     }
-    if (error) toast.error("تعذّر حفظ النتيجة في السجل");
-    else queryClient.invalidateQueries({ queryKey: ["test_results"] });
   }
 
   const unitLabel = UNITS.find((u) => u.id === unit)?.label ?? UNIT_LABEL;
@@ -968,7 +980,7 @@ export function TestsView() {
             {back}
           </div>
           <Suspense fallback={null}>
-            <JustEarned level={level} correct={correct} streak={maxStreak(questions)} />
+            <JustEarned level={level} correct={correct} resultSaved={resultSaved} />
           </Suspense>
         </div>
       </div>
@@ -1112,9 +1124,10 @@ export function TestsView() {
           ) : (
             <button
               onClick={next}
-              className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+              disabled={finishing}
+              className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
-              {last ? "إنهاء الاختبار" : "التالي"}
+              {finishing ? "جارٍ حفظ النتيجة..." : last ? "إنهاء الاختبار" : "التالي"}
             </button>
           )}
         </div>

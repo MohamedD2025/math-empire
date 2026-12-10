@@ -50,14 +50,14 @@ export const PALETTES: Record<CertTheme, Palette> = {
     brand: "#5C430B",
   },
   hard: {
-    outerBorder: "#FF6BC7",
-    innerBorder: "#C77DFF",
-    heading: "#FF8AD8",
-    body: "#F0DBFF",
+    outerBorder: "#F4D47A",
+    innerBorder: "#B99AFA",
+    heading: "#FFE7A3",
+    body: "#E8E4FF",
     name: "#FFFFFF",
-    bar: "#FF4FA3",
-    meta: "#C9A6E8",
-    brand: "#FFB86B",
+    bar: "#F4D47A",
+    meta: "#C9C1ED",
+    brand: "#FFE08A",
   },
 };
 
@@ -224,106 +224,82 @@ function drawMedium(g: CanvasRenderingContext2D, W: number, H: number) {
   }
 }
 
-function flame(
-  g: CanvasRenderingContext2D,
-  x: number,
-  baseY: number,
-  w: number,
-  h: number,
-  top: string,
-  bottom: string,
-) {
-  const grd = g.createLinearGradient(0, baseY - h, 0, baseY);
-  grd.addColorStop(0, top);
-  grd.addColorStop(1, bottom);
-  g.fillStyle = grd;
-  g.beginPath();
-  g.moveTo(x - w / 2, baseY);
-  g.bezierCurveTo(
-    x - w / 2,
-    baseY - h * 0.45,
-    x - w * 0.16,
-    baseY - h * 0.72,
-    x - w * 0.04,
-    baseY - h,
-  );
-  g.bezierCurveTo(x + w * 0.14, baseY - h * 0.68, x + w / 2, baseY - h * 0.4, x + w / 2, baseY);
-  g.closePath();
-  g.fill();
-}
-
 function drawHard(g: CanvasRenderingContext2D, W: number, H: number) {
-  const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#17042B");
-  bg.addColorStop(0.45, "#2B0745");
-  bg.addColorStop(1, "#4A0A34");
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#05091B");
+  bg.addColorStop(0.4, "#17113C");
+  bg.addColorStop(1, "#030817");
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-
-  const core = g.createRadialGradient(W / 2, H * 0.6, 60, W / 2, H * 0.6, W * 0.6);
-  core.addColorStop(0, "rgba(168,70,255,0.5)");
-  core.addColorStop(0.55, "rgba(110,20,160,0.28)");
-  core.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = core;
+  const aura = g.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, W * 0.7);
+  aura.addColorStop(0, "rgba(113,83,190,0.32)");
+  aura.addColorStop(1, "rgba(2,6,22,0.82)");
+  g.fillStyle = aura;
   g.fillRect(0, 0, W, H);
-
-  const rnd = rng(23);
-  const sideBoost = (x: number) => 0.45 + 0.85 * Math.pow(Math.abs(x - W / 2) / (W / 2), 1.15);
-
-  const layers: [number, number, number, string, string][] = [
-    [26, 620, 300, "rgba(124,32,200,0.75)", "rgba(60,8,90,0.9)"],
-    [34, 430, 210, "rgba(232,58,170,0.8)", "rgba(120,16,120,0.9)"],
-    [46, 260, 130, "rgba(255,110,90,0.85)", "rgba(200,40,120,0.9)"],
-    [60, 130, 70, "rgba(255,214,140,0.9)", "rgba(255,120,60,0.9)"],
-  ];
-  for (const [count, maxH, minH, top, bottom] of layers) {
-    for (let i = 0; i < count; i++) {
-      const x = ((i + rnd() * 0.9) / count) * W;
-      const h = (minH + rnd() * (maxH - minH)) * sideBoost(x);
-      flame(g, x, H + 20, 90 + rnd() * 150, h, top, bottom);
-    }
-  }
-
-  // burning rim along the top edge
-  for (let i = 0; i < 40; i++) {
-    const x = ((i + rnd()) / 40) * W;
-    g.save();
-    g.translate(x, -10);
-    g.rotate(Math.PI);
-    flame(
-      g,
-      0,
-      0,
-      70 + rnd() * 90,
-      90 + rnd() * 190 * sideBoost(x),
-      "rgba(190,80,255,0.55)",
-      "rgba(90,10,120,0.6)",
-    );
-    g.restore();
-  }
-
-  // embers
-  for (let i = 0; i < 140; i++) {
-    const x = rnd() * W;
-    const y = H - rnd() * rnd() * H * 0.85;
-    const r = rnd() * 5 + 1;
-    const e = g.createRadialGradient(x, y, 0, x, y, r * 4);
-    e.addColorStop(0, "rgba(255,190,120,0.9)");
-    e.addColorStop(0.4, "rgba(255,90,160,0.5)");
-    e.addColorStop(1, "rgba(255,90,160,0)");
-    g.fillStyle = e;
+  g.save();
+  g.translate(W / 2, H / 2);
+  for (let i = 0; i < 96; i++) {
+    g.rotate((Math.PI * 2) / 96);
     g.beginPath();
-    g.arc(x, y, r * 4, 0, Math.PI * 2);
+    g.moveTo(0, 0);
+    g.lineTo(W * 0.76, -11);
+    g.lineTo(W * 0.76, 11);
+    g.closePath();
+    g.fillStyle = i % 2 ? "rgba(235,202,119,.025)" : "rgba(164,139,255,.03)";
     g.fill();
   }
-
-  // keep the printed text readable over the fire
-  const veil = g.createRadialGradient(W / 2, H * 0.5, 120, W / 2, H * 0.5, W * 0.5);
-  veil.addColorStop(0, "rgba(14,2,26,0.62)");
-  veil.addColorStop(0.72, "rgba(14,2,26,0.4)");
-  veil.addColorStop(1, "rgba(14,2,26,0)");
+  g.restore();
+  const rnd = rng(53);
+  for (let i = 0; i < 210; i++) {
+    const x = 150 + rnd() * (W - 300),
+      y = 130 + rnd() * (H - 260),
+      r = rnd() * 2.7 + 0.7;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = `rgba(255,225,160,${0.12 + rnd() * 0.48})`;
+    g.fill();
+  }
+  drawLaurel(g, W / 2, H / 2 + 26, 1110, 650);
+  const veil = g.createRadialGradient(W / 2, H * 0.52, 120, W / 2, H * 0.52, W * 0.58);
+  veil.addColorStop(0, "rgba(5,8,25,.82)");
+  veil.addColorStop(0.72, "rgba(5,8,25,.62)");
+  veil.addColorStop(1, "rgba(5,8,25,.1)");
   g.fillStyle = veil;
   g.fillRect(0, 0, W, H);
+  for (const [x, y, sx, sy] of [
+    [145, 145, 1, 1],
+    [W - 145, 145, -1, 1],
+    [145, H - 145, 1, -1],
+    [W - 145, H - 145, -1, -1],
+  ] as const) {
+    g.save();
+    g.translate(x, y);
+    g.scale(sx, sy);
+    g.strokeStyle = "rgba(244,212,122,.9)";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(0, 118);
+    g.lineTo(0, 30);
+    g.quadraticCurveTo(0, 0, 30, 0);
+    g.lineTo(118, 0);
+    g.stroke();
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(18, 88);
+    g.lineTo(18, 34);
+    g.quadraticCurveTo(18, 18, 34, 18);
+    g.lineTo(88, 18);
+    g.stroke();
+    g.fillStyle = "#F4D47A";
+    g.beginPath();
+    g.moveTo(59, 32);
+    g.lineTo(76, 49);
+    g.lineTo(59, 66);
+    g.lineTo(42, 49);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
 }
 
 const BACKDROPS: Record<
@@ -341,6 +317,7 @@ export type CertificateContent = {
   title?: string;
   score?: number;
   custom?: { heading: string; reason: string };
+  certificateId?: string;
   theme?: CertTheme;
   logo?: HTMLImageElement | null;
 };
@@ -367,6 +344,17 @@ export function renderCertificate(
   g.strokeRect(60, 60, W - 120, H - 120);
   g.lineWidth = 4;
   g.strokeRect(100, 100, W - 200, H - 200);
+
+  if (theme === "hard") {
+    g.save();
+    g.strokeStyle = "rgba(244,212,122,0.92)";
+    g.lineWidth = 5;
+    g.strokeRect(128, 128, W - 256, H - 256);
+    g.strokeStyle = "rgba(185,154,250,0.72)";
+    g.lineWidth = 3;
+    g.strokeRect(148, 148, W - 296, H - 296);
+    g.restore();
+  }
 
   if (opts.logo) g.drawImage(opts.logo, W / 2 - 150, 160, 300, 300);
 
@@ -398,5 +386,11 @@ export function renderCertificate(
   g.fillStyle = pal.brand;
   g.font = `700 54px ${FONT}`;
   g.fillText("Math Empire", W / 2, 1550);
+  if (opts.certificateId) {
+    g.direction = "rtl";
+    g.fillStyle = pal.meta;
+    g.font = `400 32px ${FONT}`;
+    g.fillText(`رقم الشهادة: ${opts.certificateId}`, W / 2, 1632);
+  }
   g.direction = "rtl";
 }

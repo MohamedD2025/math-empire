@@ -7,7 +7,7 @@ export function useMyResults() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("test_results")
-        .select("*")
+        .select("difficulty,score,correct_count")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
