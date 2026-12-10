@@ -112,9 +112,7 @@ export function JustEarned({
           >
             <p
               className={
-                kind === "hard"
-                  ? "font-semibold text-[#FFE08A]"
-                  : "font-semibold text-[#C9A227]"
+                kind === "hard" ? "font-semibold text-[#FFE08A]" : "font-semibold text-[#C9A227]"
               }
             >
               {CERT_TEXT[kind].heading}
