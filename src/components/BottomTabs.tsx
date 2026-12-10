@@ -27,17 +27,17 @@ const mainTabs = [
   { to: "/lessons", label: "الدروس", icon: BookOpen },
   { to: "/mody", label: "MODY", icon: ModyIcon },
   { to: "/group-chat", label: "الدردشة", icon: MessagesSquare },
+  { to: "/profile", label: "بروفايل", icon: UserCircle },
+  { to: "/leaderboard", label: "المتصدرين", icon: Trophy },
+  { to: "/models", label: "النماذج", icon: FileText },
 ] as const;
 
 const moreTabs = [
   { to: "/tips", label: "تريكات", icon: Sparkles },
   { to: "/videos", label: "الفيديوهات", icon: Video },
-  { to: "/models", label: "النماذج الاسترشادية", icon: FileText },
   { to: "/important-points", label: "أهم 50 نقطة", icon: BookMarked },
   { to: "/community", label: "المجتمع", icon: Users },
-  { to: "/profile", label: "بروفايلي", icon: UserCircle },
   { to: "/history", label: "السجل", icon: History },
-  { to: "/leaderboard", label: "المتصدرين", icon: Trophy },
   { to: "/feedback", label: "ملاحظات", icon: Lightbulb },
   { to: "/teacher", label: "المدرس", icon: GraduationCap },
   { to: "/top-students", label: "ازاي تبقى من الأوائل", icon: Trophy },
@@ -46,6 +46,8 @@ const moreTabs = [
 
 const itemCls =
   "flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground [&.active]:bg-primary/15 [&.active]:text-primary";
+const mainItemCls =
+  "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[9px] text-muted-foreground transition-colors hover:text-foreground sm:text-[11px] [&.active]:bg-primary/15 [&.active]:text-primary";
 
 export function BottomTabs() {
   const [open, setOpen] = useState(false);
@@ -156,7 +158,12 @@ export function BottomTabs() {
       >
         <div className="mx-auto flex max-w-5xl gap-1 px-2 py-1.5">
           {mainTabs.map(({ to, label, icon: Icon, ...rest }) => (
-            <Link key={to} to={to} activeOptions={{ exact: "exact" in rest }} className={itemCls}>
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: "exact" in rest }}
+              className={mainItemCls}
+            >
               <span className="relative inline-flex">
                 <Icon className="h-5 w-5" />
                 {to === "/group-chat" && unreadCount > 0 ? (
@@ -168,7 +175,7 @@ export function BottomTabs() {
                   </span>
                 ) : null}
               </span>
-              <span className="whitespace-nowrap leading-none">{label}</span>
+              <span className="max-w-full truncate whitespace-nowrap leading-none">{label}</span>
             </Link>
           ))}
           <button
