@@ -17,20 +17,17 @@ export function MyCertificates() {
     {
       kind: "easy",
       count: a.easyCerts,
-      progress:
-        (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
+      progress: (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
     },
     {
       kind: "medium",
       count: a.mediumCerts,
-      progress:
-        (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
+      progress: (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
     },
     {
       kind: "hard",
       count: a.legendaryCerts,
-      progress:
-        (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
+      progress: (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
     },
   ];
   return (
@@ -113,7 +110,13 @@ export function JustEarned({
             key={kind + "-" + index}
             className={`rounded-xl border p-4 ${kind === "hard" ? "border-[#C9A227] bg-gradient-to-br from-[#17113C] to-[#080B1C] text-white shadow-lg shadow-[#C9A227]/10" : "border-[#C9A227]/70 bg-[#C9A227]/10"}`}
           >
-            <p className={kind === "hard" ? "font-semibold text-[#FFE08A]" : "font-semibold text-[#C9A227]"}>
+            <p
+              className={
+                kind === "hard"
+                  ? "font-semibold text-[#FFE08A]"
+                  : "font-semibold text-[#C9A227]"
+              }
+            >
               {CERT_TEXT[kind].heading}
             </p>
             <div className="mt-3">
