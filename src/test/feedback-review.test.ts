@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   FEEDBACK_AREAS,
+  FEEDBACK_PAGE_OPTIONS,
+  FEEDBACK_TYPE_OPTIONS,
+  getFeedbackCategoryLabel,
   parseAppReview,
   serializeAppReview,
   type FeedbackRatings,
@@ -10,6 +13,35 @@ describe("structured app feedback", () => {
   const ratings = Object.fromEntries(
     FEEDBACK_AREAS.map((area, index) => [area.id, index % 5 + 1]),
   ) as FeedbackRatings;
+
+  it("offers every user-facing app page in the feedback details options", () => {
+    expect(FEEDBACK_PAGE_OPTIONS.map((option) => option.value)).toEqual([
+      "page_tests",
+      "page_lessons",
+      "page_community",
+      "page_group_chat",
+      "page_videos",
+      "page_models",
+      "page_important_points",
+      "page_mody",
+      "page_profile",
+      "page_student_profile",
+      "page_history",
+      "page_leaderboard",
+      "page_feedback",
+      "page_teacher",
+      "page_top_students",
+      "page_about",
+      "page_auth",
+    ]);
+    expect(getFeedbackCategoryLabel("page_group_chat")).toBe("الدردشة الجماعية");
+  });
+
+  it("keeps existing feedback type labels compatible", () => {
+    expect(FEEDBACK_TYPE_OPTIONS.map((option) => option.value)).toContain("general");
+    expect(getFeedbackCategoryLabel("bug")).toBe("الإبلاغ عن مشكلة");
+    expect(getFeedbackCategoryLabel("unknown-value")).toBe("أخرى");
+  });
 
   it("round-trips all section ratings and the optional comment", () => {
     const serialized = serializeAppReview(ratings, "التطبيق ممتاز");
