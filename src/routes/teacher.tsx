@@ -124,15 +124,15 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
     queryFn: () => listFn({ data: { token } }),
     retry: false,
   });
-  if (error) {
-    onExpired();
-    return null;
-  }
   const feedbackQuery = useQuery({
     queryKey: ["teacher_feedback"],
     queryFn: () => listFeedbackFn({ data: { token } }),
     retry: false,
   });
+  if (error) {
+    onExpired();
+    return null;
+  }
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["teacher_students"] });
@@ -222,7 +222,6 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
         </table>
       </div>
 
-
       <section className="panel mt-8 p-5 sm:p-6" aria-labelledby="teacher-feedback-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -266,13 +265,10 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-{getFeedbackCategoryLabel(item.category)}
+                      {getFeedbackCategoryLabel(item.category)}
                     </span>
                     <span className="text-sm font-semibold">{item.username}</span>
-                    <time
-                      dateTime={item.created_at}
-                      className="text-xs text-muted-foreground"
-                    >
+                    <time dateTime={item.created_at} className="text-xs text-muted-foreground">
                       {new Date(item.created_at).toLocaleString("ar-EG", {
                         dateStyle: "medium",
                         timeStyle: "short",
