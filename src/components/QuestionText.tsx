@@ -56,7 +56,7 @@ function renderPlainText(value: string, keyPrefix: string): ReactNode[] {
       ? match[1].replace(/^\((.*)\)$/, "$1")
       : [...(match[2] ?? "")].map((char) => SUP[char]).join("");
     parts.push(
-      <sup key={`${keyPrefix}-sup-${start}`} className="text-[0.7em}`}>
+      <sup key={`${keyPrefix}-sup-${start}`} className="text-[0.7em]">
         {exponent}
       </sup>,
     );
