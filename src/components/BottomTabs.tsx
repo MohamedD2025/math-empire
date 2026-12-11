@@ -175,7 +175,9 @@ export function BottomTabs() {
                   </span>
                 ) : null}
               </span>
-              <span className="max-w-full overflow-visible whitespace-nowrap leading-[1.6] pb-1">{label}</span>
+              <span className="max-w-full overflow-visible whitespace-nowrap leading-[1.6] pb-1">
+                {label}
+              </span>
             </Link>
           ))}
           <button

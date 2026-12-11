@@ -693,7 +693,11 @@ export function TestsView() {
         import("@/lib/test-bank"),
       ]);
       const builtInBank =
-        l === "easy" ? testBank.EASY_BANK : l === "medium" ? testBank.MEDIUM_BANK : testBank.HARD_BANK;
+        l === "easy"
+          ? testBank.EASY_BANK
+          : l === "medium"
+            ? testBank.MEDIUM_BANK
+            : testBank.HARD_BANK;
       const pool = buildUnitTestPool(unit, builtInBank, teacherQuestions);
       if (pool.length < TEST_SIZE) {
         toast.error(
