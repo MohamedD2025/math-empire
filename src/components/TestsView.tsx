@@ -762,13 +762,24 @@ export function TestsView() {
       );
     }
     // A question sent to MODY is still answerable, but never earns points.
-    if (cq.modyUsed) return;
-
+    // Wrong answers still follow the level-based penalty rules.
     const awardTask: Promise<void> = submitAnswerFn({
-      data: { attemptId, questionId: cq.id, selected: cq.options[choice]! },
+      data: {
+        attemptId,
+        questionId: cq.id,
+        selected: cq.options[choice]!,
+        assisted: Boolean(cq.modyUsed),
+      },
     })
       .then((r) => {
-        if (r.correct && r.total !== null) queryClient.setQueryData(["my_points"], r.total);
+        if (r.total !== null) queryClient.setQueryData(["my_points"], r.total);
+        if (r.deducted && r.deducted > 0) {
+          toast.error(
+            r.deducted === 2
+              ? "إجابة خاطئة: تم خصم نقطتين من رصيدك."
+              : "إجابة خاطئة: تم خصم نقطة واحدة للحفاظ على الحد الأدنى 20 نقطة.",
+          );
+        }
         void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
       })
       .catch(() => {
