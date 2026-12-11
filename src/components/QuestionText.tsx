@@ -70,5 +70,7 @@ function renderPlainText(value: string, keyPrefix: string): ReactNode[] {
 export function QuestionText({ text }: { text: string }): ReactNode {
   return text
     .split(/`([^`]+)`/g)
-    .flatMap((part, i) => (i % 2 ? [<MathExpr key={i} value={part} />] : renderPlainText(part, String(i))));
+    .flatMap((part, i) =>
+      i % 2 ? [<MathExpr key={i} value={part} />] : renderPlainText(part, String(i)),
+    );
 }
