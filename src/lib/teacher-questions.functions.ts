@@ -515,7 +515,6 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     };
   });
 
-
 const TEXT_QUESTION_OUTPUT_SCHEMA = {
   type: "object",
   properties: {
