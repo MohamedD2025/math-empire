@@ -229,7 +229,9 @@ export function ManualQuestions({ token }: { token: string }) {
             className={inp}
           >
             {LEVELS.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}</option>
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
             ))}
           </select>
         </label>
@@ -336,8 +338,8 @@ export function ManualQuestions({ token }: { token: string }) {
                 مراجعة الأسئلة والاختيارات
               </h3>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                راجع الإجابة الصحيحة التي حددها الذكاء الاصطناعي؛ يمكنك تغييرها أو تعديل الاختيارات قبل
-                الحفظ.
+                راجع الإجابة الصحيحة التي حددها الذكاء الاصطناعي؛ يمكنك تغييرها أو تعديل الاختيارات
+                قبل الحفظ.
               </p>
             </div>
             <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
