@@ -1,3 +1,41 @@
+export const FEEDBACK_TYPE_OPTIONS = [
+  { value: "general", label: "ملاحظات عامة" },
+  { value: "feature", label: "طلب إضافة ميزة" },
+  { value: "bug", label: "الإبلاغ عن مشكلة" },
+  { value: "ai_mody", label: "الذكاء الاصطناعي / MODY" },
+  { value: "community", label: "المجتمع" },
+  { value: "other", label: "أخرى" },
+] as const;
+
+// Every user-facing route in the app, including account and teacher pages.
+// Profile detail pages are represented separately from the signed-in user's profile.
+export const FEEDBACK_PAGE_OPTIONS = [
+  { value: "page_tests", label: "الاختبارات" },
+  { value: "page_lessons", label: "الدرس في نقط" },
+  { value: "page_community", label: "المجتمع" },
+  { value: "page_group_chat", label: "الدردشة الجماعية" },
+  { value: "page_videos", label: "الفيديوهات" },
+  { value: "page_models", label: "النماذج الاسترشادية" },
+  { value: "page_important_points", label: "أهم 50 نقطة في المنهج" },
+  { value: "page_mody", label: "MODY" },
+  { value: "page_profile", label: "بروفايلي" },
+  { value: "page_student_profile", label: "الملفات الشخصية للطلاب" },
+  { value: "page_history", label: "السجل" },
+  { value: "page_leaderboard", label: "لوحة المتصدرين" },
+  { value: "page_feedback", label: "إرسال ملاحظات" },
+  { value: "page_teacher", label: "المدرس" },
+  { value: "page_top_students", label: "ازاي تبقى من الأوائل" },
+  { value: "page_about", label: "عن المنصة" },
+  { value: "page_auth", label: "تسجيل الدخول وإنشاء الحساب" },
+] as const;
+
+export function getFeedbackCategoryLabel(value: string): string {
+  const typeOption = FEEDBACK_TYPE_OPTIONS.find((option) => option.value === value);
+  if (typeOption) return typeOption.label;
+  const pageOption = FEEDBACK_PAGE_OPTIONS.find((option) => option.value === value);
+  return pageOption?.label ?? "أخرى";
+}
+
 export const FEEDBACK_AREAS = [
   { id: "tests", label: "الاختبارات والأسئلة" },
   { id: "mody", label: "MODY والشرح الذكي" },
