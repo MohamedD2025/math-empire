@@ -84,7 +84,10 @@ export function parseAppReview(value: string): AppReviewPayload | null {
     for (const area of FEEDBACK_AREAS) {
       const rating = rawRatings[area.id];
       if (!(area.id in rawRatings)) return null;
-      if (rating !== null && (!Number.isInteger(rating) || Number(rating) < 1 || Number(rating) > 5)) {
+      if (
+        rating !== null &&
+        (!Number.isInteger(rating) || Number(rating) < 1 || Number(rating) > 5)
+      ) {
         return null;
       }
       ratings[area.id] = rating as number | null;
