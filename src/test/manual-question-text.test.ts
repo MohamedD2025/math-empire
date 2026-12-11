@@ -9,8 +9,9 @@ describe("splitManualQuestionText", () => {
   });
 
   it("ignores blank blocks and accepts separators with extra hyphens", () => {
-    expect(splitManualQuestionText("\nالسؤال الأول\n\n------\n\n--------\nالسؤال الثاني\n"))
-      .toEqual(["السؤال الأول", "السؤال الثاني"]);
+    expect(
+      splitManualQuestionText("\nالسؤال الأول\n\n------\n\n--------\nالسؤال الثاني\n"),
+    ).toEqual(["السؤال الأول", "السؤال الثاني"]);
   });
 
   it("returns an empty list for empty input", () => {
