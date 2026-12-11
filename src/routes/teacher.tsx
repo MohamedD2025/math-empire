@@ -9,7 +9,7 @@ import { QuestionUpload } from "@/components/QuestionUpload";
 import { QuestionZipImport } from "@/components/QuestionZipImport";
 import { ManualQuestions } from "@/components/ManualQuestions";
 import { LessonManager } from "@/components/LessonManager";
-import { FEEDBACK_AREAS, parseAppReview } from "@/lib/feedback-review";
+import { FEEDBACK_AREAS, getFeedbackCategoryLabel, parseAppReview } from "@/lib/feedback-review";
 import {
   teacherLogin,
   teacherListStudents,
@@ -266,14 +266,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-                      {{
-                        general: "ملاحظات عامة",
-                        feature: "طلب إضافة ميزة",
-                        bug: "الإبلاغ عن مشكلة",
-                        ai_mody: "الذكاء الاصطناعي / MODY",
-                        community: "المجتمع",
-                        other: "أخرى",
-                      }[item.category] ?? "أخرى"}
+{getFeedbackCategoryLabel(item.category)}
                     </span>
                     <span className="text-sm font-semibold">{item.username}</span>
                     <time
