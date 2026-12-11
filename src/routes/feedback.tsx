@@ -6,6 +6,8 @@ import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
 import {
   FEEDBACK_AREAS,
+  FEEDBACK_PAGE_OPTIONS,
+  FEEDBACK_TYPE_OPTIONS,
   serializeAppReview,
   type FeedbackAreaId,
   type FeedbackRatings,
@@ -25,15 +27,6 @@ export const Route = createFileRoute("/feedback")({
   }),
   component: FeedbackPage,
 });
-
-const CATEGORIES = [
-  { value: "general", label: "ملاحظات عامة" },
-  { value: "feature", label: "طلب إضافة ميزة" },
-  { value: "bug", label: "الإبلاغ عن مشكلة" },
-  { value: "ai_mody", label: "الذكاء الاصطناعي / MODY" },
-  { value: "community", label: "المجتمع" },
-  { value: "other", label: "أخرى" },
-] as const;
 
 const RATING_LABELS = ["", "ضعيف جدًا", "ضعيف", "مقبول", "جيد", "ممتاز"];
 
@@ -269,7 +262,7 @@ function FeedbackPage() {
               <h2 className="font-semibold">تفاصيل إضافية</h2>
               <div className="mt-4">
                 <label htmlFor="fb-cat" className="text-sm font-medium">
-                  نوع الملاحظة الرئيسية
+                  نوع الملاحظة أو الصفحة المتعلقة بها
                   <span className="me-1 text-xs text-muted-foreground">(اختياري)</span>
                 </label>
                 <select
@@ -278,11 +271,20 @@ function FeedbackPage() {
                   onChange={(e) => setCategory(e.target.value)}
                   className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/50"
                 >
-                  {CATEGORIES.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
+                  <optgroup label="نوع الملاحظة">
+                    {FEEDBACK_TYPE_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="صفحات الموقع">
+                    {FEEDBACK_PAGE_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
               <div className="mt-4">
