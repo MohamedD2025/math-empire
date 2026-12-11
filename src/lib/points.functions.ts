@@ -171,7 +171,7 @@ export const submitAnswer = createServerFn({ method: "POST" })
       attempt.question_ids.length !== 10 ||
       !attempt.question_ids.includes(data.questionId)
     ) {
-      return { correct: false, awarded: 0, total: null as number | null };
+      return { correct: false, awarded: 0, deducted: 0, total: null as number | null };
     }
     const level = attempt.level as keyof typeof BANKS;
     const { data: registered, error: registerError } = await supabaseAdmin
@@ -220,5 +220,5 @@ export const submitAnswer = createServerFn({ method: "POST" })
       _username: username,
     });
     if (error) throw new Error("Could not award points");
-    return { correct: true, awarded: POINTS[level], total: total as number };
+    return { correct: true, awarded: POINTS[level], deducted: 0, total: total as number };
   });
