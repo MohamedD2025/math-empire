@@ -53,6 +53,51 @@ export const teacherListStudents = createServerFn({ method: "POST" })
     });
   });
 
+
+export const teacherListFeedback = createServerFn({ method: "POST" })
+  .validator((d) => tokenSchema.parse(d))
+  .handler(async ({ data }) => {
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const feedbackRows: {
+      id: string;
+      user_id: string;
+      rating: number;
+      feedback_text: string;
+      category: string;
+      created_at: string;
+    }[] = [];
+
+    // Read every page so older feedback is not silently omitted by Supabase's row limit.
+    for (let page = 0; page < 100; page++) {
+      const from = page * 1000;
+      const { data: batch, error } = await supabaseAdmin
+        .from("feedback")
+        .select("id, user_id, rating, feedback_text, category, created_at")
+        .order("created_at", { ascending: false })
+        .range(from, from + 999);
+      if (error) throw error;
+      feedbackRows.push(...(batch ?? []));
+      if (!batch || batch.length < 1000) break;
+    }
+
+    const users = await listAllUsers();
+    const usernames = new Map(
+      users.map((u) => [
+        u.id,
+        String(u.user_metadata?.["username"] || u.email?.split("@")[0] || "طالب"),
+      ]),
+    );
+
+    return feedbackRows.map((row) => ({
+      ...row,
+      username: usernames.get(row.user_id) ?? "حساب غير متاح",
+      feedback_text: row.feedback_text ?? "",
+    }));
+  });
+
 async function deleteStudent(uid: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const tables = [
