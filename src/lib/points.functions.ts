@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
 import { mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
+import { applyWrongAnswerPenalty } from "@/lib/point-rules";
 
 const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const;
 const POINTS = { easy: 3, medium: 4, hard: 7 } as const;
@@ -82,6 +83,42 @@ export const getTestQuestions = createServerFn({ method: "GET" })
     );
   });
 
+/**
+ * Atomically reduce the current balance using compare-and-set, so concurrent wrong answers
+ * cannot push an account below the 20-point floor.
+ */
+async function deductWrongAnswerPoints(userId: string, level: keyof typeof BANKS) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  for (let retry = 0; retry < 10; retry++) {
+    const { data: balance, error: readError } = await supabaseAdmin
+      .from("user_points")
+      .select("points")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (readError) throw new Error("تعذّر قراءة رصيد النقاط.");
+
+    const current = Number(balance?.points ?? 0);
+    const next = applyWrongAnswerPenalty(level, current);
+    if (next.deducted === 0) return next;
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("user_points")
+      .update({ points: next.total })
+      .eq("user_id", userId)
+      .eq("points", current)
+      .select("points")
+      .maybeSingle();
+    if (updateError) throw new Error("تعذّر تحديث رصيد النقاط.");
+    if (updated) {
+      return { total: Number(updated.points), deducted: current - Number(updated.points) };
+    }
+    // Another transaction changed the balance. Re-read and retry with the new value.
+  }
+
+  throw new Error("تعذّر تحديث رصيد النقاط بسبب تعدد العمليات. حاول مرة أخرى.");
+}
+
 /** Registers a test attempt server-side; points can only be earned for questions in it. */
 export const startAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -117,6 +154,7 @@ export const submitAnswer = createServerFn({ method: "POST" })
         attemptId: z.string().uuid(),
         questionId: z.number().int(),
         selected: z.string().max(500),
+        assisted: z.boolean().optional().default(false),
       })
       .parse(d),
   )
@@ -136,18 +174,42 @@ export const submitAnswer = createServerFn({ method: "POST" })
       return { correct: false, awarded: 0, total: null as number | null };
     }
     const level = attempt.level as keyof typeof BANKS;
-    await supabaseAdmin.from("answered_questions").upsert(
-      {
-        attempt_id: data.attemptId,
-        user_id: context.userId,
-        question_id: data.questionId,
-        level,
-      },
-      { onConflict: "attempt_id,question_id", ignoreDuplicates: true },
-    );
+    const { data: registered, error: registerError } = await supabaseAdmin
+      .from("answered_questions")
+      .upsert(
+        {
+          attempt_id: data.attemptId,
+          user_id: context.userId,
+          question_id: data.questionId,
+          level,
+        },
+        { onConflict: "attempt_id,question_id", ignoreDuplicates: true },
+      )
+      .select("question_id");
+    if (registerError) throw new Error("تعذّر تسجيل إجابة السؤال.");
+    const firstSubmission = (registered ?? []).length > 0;
+
     const q = (await questionsForIds(level, [data.questionId]))[0];
-    if (!q || q.options[q.answer] !== data.selected)
-      return { correct: false, awarded: 0, total: null as number | null };
+    if (!q) return { correct: false, awarded: 0, total: null as number | null };
+
+    if (q.options[q.answer] !== data.selected) {
+      if (firstSubmission && level !== "hard") {
+        const penalty = await deductWrongAnswerPoints(context.userId, level);
+        return {
+          correct: false,
+          awarded: 0,
+          deducted: penalty.deducted,
+          total: penalty.total,
+        };
+      }
+      return { correct: false, awarded: 0, deducted: 0, total: null as number | null };
+    }
+    // A question explained by MODY remains ineligible for a reward, but a wrong
+    // submitted answer still follows the normal penalty rules.
+    if (data.assisted) {
+      return { correct: true, awarded: 0, deducted: 0, total: null as number | null };
+    }
+
     const claims = context.claims as { email?: string; user_metadata?: { username?: string } };
     const username = claims.user_metadata?.username || claims.email?.split("@")[0] || "Member";
     const { data: total, error } = await supabaseAdmin.rpc("award_points", {
