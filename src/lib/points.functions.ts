@@ -190,7 +190,7 @@ export const submitAnswer = createServerFn({ method: "POST" })
     const firstSubmission = (registered ?? []).length > 0;
 
     const q = (await questionsForIds(level, [data.questionId]))[0];
-    if (!q) return { correct: false, awarded: 0, total: null as number | null };
+    if (!q) return { correct: false, awarded: 0, deducted: 0, total: null as number | null };
 
     if (q.options[q.answer] !== data.selected) {
       if (firstSubmission && level !== "hard") {
