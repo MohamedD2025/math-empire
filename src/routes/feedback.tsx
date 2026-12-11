@@ -151,7 +151,8 @@ function FeedbackPage() {
               تقييم شامل للتطبيق
             </h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              قيّم كل جزء في Math Empire؛ رأيك بيساعدنا نعرف إيه اللي شغال كويس وإيه اللي محتاج تطوير.
+              قيّم كل جزء في Math Empire؛ رأيك بيساعدنا نعرف إيه اللي شغال كويس وإيه اللي محتاج
+              تطوير.
             </p>
           </div>
         </div>
@@ -311,7 +312,10 @@ function FeedbackPage() {
             </section>
 
             {error && (
-              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              >
                 {error}
               </p>
             )}
