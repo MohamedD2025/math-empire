@@ -51,8 +51,11 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
         .select("id", { count: "exact", head: true })
         .eq("unit", data.unit)
         .eq("level", level);
-      if (error) throw new Error("تعذّر تحميل أعداد الأسئلة المضافة.");
-      return count ?? 0;
+      if (error) throw new Error("تعذّر تحميل أعداد الأسئلة.");
+      const builtInCount = BANKS[level].filter((question) =>
+        question.lesson.startsWith(`${data.unit}-`),
+      ).length;
+      return builtInCount + (count ?? 0);
     }
     const [easy, medium, hard] = await Promise.all([
       countFor("easy"),

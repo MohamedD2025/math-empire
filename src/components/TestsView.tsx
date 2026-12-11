@@ -11,7 +11,7 @@ import {
   startAttempt,
   submitAnswer,
 } from "@/lib/points.functions";
-import { EASY_BANK, MEDIUM_BANK, HARD_BANK, type BankQuestion } from "@/lib/test-bank";
+import type { BankQuestion } from "@/lib/test-bank";
 import { buildUnitTestPool } from "@/lib/test-question-pool";
 import { QuestionText } from "@/components/QuestionText";
 import { fmt, type TestQuestion } from "@/components/question-text.helpers";
@@ -30,14 +30,6 @@ const UNITS = [
   { id: 3, label: "الوحدة الثالثة: الهندسة" },
   { id: 4, label: "الوحدة الرابعة: الإحصاء" },
 ];
-const BANK_BY_LEVEL: Record<"easy" | "medium" | "hard", BankQuestion[]> = {
-  easy: EASY_BANK,
-  medium: MEDIUM_BANK,
-  hard: HARD_BANK,
-};
-/** Questions belong to a unit by their lesson number prefix (e.g. "2-3 ..." → unit 2). */
-const unitBank = (unit: number, l: "easy" | "medium" | "hard", extra: BankQuestion[] = []) =>
-  buildUnitTestPool(unit, BANK_BY_LEVEL[l], extra);
 const TEST_SIZE = 10;
 
 type Level = "easy" | "medium" | "hard";
@@ -616,7 +608,7 @@ export function TestsView() {
   const [userId, setUserId] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const {
-    data: teacherQuestionCounts,
+    data: questionCounts,
     isLoading: questionCountsLoading,
     error: questionCountsError,
   } = useQuery({
@@ -696,8 +688,13 @@ export function TestsView() {
     setStarting(true);
     try {
       // Read only this unit/level from the trusted server, including its saved diagrams.
-      const teacherQuestions = await getTestQuestionsFn({ data: { unit, level: l } });
-      const pool = unitBank(unit, l, teacherQuestions);
+      const [teacherQuestions, testBank] = await Promise.all([
+        getTestQuestionsFn({ data: { unit, level: l } }),
+        import("@/lib/test-bank"),
+      ]);
+      const builtInBank =
+        l === "easy" ? testBank.EASY_BANK : l === "medium" ? testBank.MEDIUM_BANK : testBank.HARD_BANK;
+      const pool = buildUnitTestPool(unit, builtInBank, teacherQuestions);
       if (pool.length < TEST_SIZE) {
         toast.error(
           `المتاح ${pool.length} أسئلة فقط في هذا المستوى. لازم يتوفر 10 أسئلة قبل بدء الاختبار.`,
@@ -879,19 +876,19 @@ export function TestsView() {
           </button>
         </div>
         {questionCountsLoading && (
-          <p className="mb-3 text-sm text-muted-foreground">جاري تحميل أعداد الأسئلة المضافة...</p>
+          <p className="mb-3 text-sm text-muted-foreground">جاري تحميل أعداد الأسئلة...</p>
         )}
         {questionCountsError && (
           <p
             role="alert"
             className="mb-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
           >
-            تعذّر تحميل بنك أسئلة المدرس. حدّث الصفحة وحاول مرة أخرى؛ لن يبدأ اختبار بعدد غير مكتمل.
+            تعذّر تحميل أعداد الأسئلة. حدّث الصفحة وحاول مرة أخرى؛ لن يبدأ اختبار بعدد غير مكتمل.
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-3">
           {LEVELS.map((l) => {
-            const available = unitBank(unit, l.id).length + (teacherQuestionCounts?.[l.id] ?? 0);
+            const available = questionCounts?.[l.id] ?? 0;
             const enoughQuestions = available >= TEST_SIZE;
             const cardDisabled = starting || questionCountsLoading || !!questionCountsError;
             return enoughQuestions ? (
