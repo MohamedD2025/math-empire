@@ -144,7 +144,7 @@ export function BottomTabs() {
             {moreTabs.map(({ to, label, icon: Icon }) => (
               <Link key={to} to={to} className={itemCls + " py-2.5"}>
                 <Icon className="h-5 w-5" />
-                <span className="whitespace-nowrap leading-none">{label}</span>
+                <span className="relative -top-1 whitespace-nowrap leading-none">{label}</span>
               </Link>
             ))}
           </div>
@@ -178,7 +178,7 @@ export function BottomTabs() {
                   </span>
                 ) : null}
               </span>
-              <span className="max-w-full truncate whitespace-nowrap leading-none">{label}</span>
+              <span className="relative -top-1 max-w-full truncate whitespace-nowrap leading-none">{label}</span>
             </Link>
           ))}
           <button
@@ -188,7 +188,7 @@ export function BottomTabs() {
             className={itemCls + (open || moreActive ? " bg-primary/15 text-primary" : "")}
           >
             {open ? <X className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}
-            <span className="whitespace-nowrap leading-none">المزيد</span>
+            <span className="relative -top-1 whitespace-nowrap leading-none">المزيد</span>
           </button>
         </div>
       </nav>
