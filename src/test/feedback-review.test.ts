@@ -11,7 +11,7 @@ import {
 
 describe("structured app feedback", () => {
   const ratings = Object.fromEntries(
-    FEEDBACK_AREAS.map((area, index) => [area.id, index % 5 + 1]),
+    FEEDBACK_AREAS.map((area, index) => [area.id, (index % 5) + 1]),
   ) as FeedbackRatings;
 
   it("offers every user-facing app page in the feedback details options", () => {
@@ -62,7 +62,9 @@ describe("structured app feedback", () => {
   });
 
   it("rejects invalid or incomplete rating payloads", () => {
-    expect(parseAppReview('{"format":"math-empire-app-review-v1","ratings":{},"comment":""}')).toBeNull();
+    expect(
+      parseAppReview('{"format":"math-empire-app-review-v1","ratings":{},"comment":""}'),
+    ).toBeNull();
     const invalid = { ...ratings, tests: 6 };
     expect(parseAppReview(serializeAppReview(invalid, ""))).toBeNull();
   });
