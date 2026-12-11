@@ -601,7 +601,9 @@ async function callGeminiForTextQuestionBatch(
           continue;
         }
         if (response.status === 401 || response.status === 403) {
-          throw new RetryableGeminiKeyError("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.");
+          throw new RetryableGeminiKeyError(
+            "مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.",
+          );
         }
         if (response.status === 429) {
           throw new RetryableGeminiKeyError("حصة Gemini ممتلئة حاليًا. جرّب مرة أخرى بعد قليل.");
@@ -622,7 +624,8 @@ async function callGeminiForTextQuestionBatch(
       } catch {
         throw new Error("أعاد Gemini استجابة غير مفهومة أثناء توليد الاختيارات.");
       }
-      const root = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+      const root =
+        payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
       const candidates = Array.isArray(root["candidates"]) ? root["candidates"] : [];
       const candidate =
         candidates[0] && typeof candidates[0] === "object"
@@ -695,20 +698,22 @@ export const teacherGenerateTextQuestions = createServerFn({ method: "POST" })
       "3. اجعل هناك اختيار صحيح واحد فقط، وثلاثة مشتتات معقولة وغير مكررة. لا تجعل الإجابات كلها متشابهة.",
       "4. حل السؤال بنفسك قبل تعيين answer. answer هو فهرس الإجابة الصحيحة ويبدأ من صفر: 0 أو 1 أو 2 أو 3.",
       "5. اختر اسم الدرس من القائمة التالية فقط واكتبه حرفيًا: " + lessons.join(" | "),
-      "6. المستوى المطلوب: " + LEVEL_AR[data.level] + ". اجعل المشتتات مناسبة للمستوى دون تغيير المطلوب العلمي.",
+      "6. المستوى المطلوب: " +
+        LEVEL_AR[data.level] +
+        ". اجعل المشتتات مناسبة للمستوى دون تغيير المطلوب العلمي.",
       "7. اكتب نصوص الاختيارات بوضوح وباختصار. استخدم × و ÷ و √، واكتب الأسس مثل x^2. لا تستخدم LaTeX ولا HTML.",
       "8. لا تضف تفسيرًا أو حلًا أو نصًا خارج JSON.",
       "الأسئلة الأصلية بالترتيب:",
       JSON.stringify(data.questions.map((text, index) => ({ number: index + 1, text }))),
-      "أعد JSON مطابقًا لهذا الشكل: {\"questions\":[{\"lesson\":\"اسم الدرس من القائمة\",\"text\":\"نص السؤال نفسه\",\"options\":[\"اختيار 1\",\"اختيار 2\",\"اختيار 3\",\"اختيار 4\"],\"answer\":0}]}",
+      'أعد JSON مطابقًا لهذا الشكل: {"questions":[{"lesson":"اسم الدرس من القائمة","text":"نص السؤال نفسه","options":["اختيار 1","اختيار 2","اختيار 3","اختيار 4"],"answer":0}]}',
       "يجب أن يحتوي questions على " + data.questions.length + " عناصر بالضبط.",
     ].join("\n");
 
     const raw = await callGeminiForTextQuestionBatch(apiKeys, model, prompt);
-    const parsed = z
-      .object({ questions: z.array(z.unknown()) })
-      .safeParse(parseJsonObject(raw));
-    if (!parsed.success) throw new Error("تنسيق الأسئلة والاختيارات المولدة غير صحيح. حاول مرة أخرى.");
+    const parsed = z.object({ questions: z.array(z.unknown()) }).safeParse(parseJsonObject(raw));
+    if (!parsed.success) {
+      throw new Error("تنسيق الأسئلة والاختيارات المولدة غير صحيح. حاول مرة أخرى.");
+    }
 
     const generated = parsed.data.questions.map((item) => GeneratedTextQuestion.safeParse(item));
     if (generated.some((item) => !item.success)) {
