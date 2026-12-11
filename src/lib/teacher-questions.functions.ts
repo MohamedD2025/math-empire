@@ -515,6 +515,226 @@ export const teacherExtractQuestions = createServerFn({ method: "POST" })
     };
   });
 
+
+const TEXT_QUESTION_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    questions: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          lesson: { type: "string" },
+          text: { type: "string" },
+          options: { type: "array", items: { type: "string" }, minItems: 4, maxItems: 4 },
+          answer: { type: "integer" },
+        },
+        required: ["lesson", "text", "options", "answer"],
+      },
+    },
+  },
+  required: ["questions"],
+};
+
+const GeneratedTextQuestion = z.object({
+  lesson: z.string().trim().min(1).max(200),
+  text: z.string().trim().min(1).max(2000),
+  options: z.array(z.string().trim().min(1).max(300)).length(4),
+  answer: z.number().int().min(0).max(3),
+});
+
+async function callGeminiForTextQuestionBatch(
+  apiKeys: string[],
+  model: string,
+  prompt: string,
+): Promise<string> {
+  return withGeminiKeyRotation(apiKeys, async (apiKey) => {
+    const models = [...new Set([model, "gemini-3.5-flash-lite"])];
+    for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
+      const currentModel = models[modelIndex]!;
+      let response: Response;
+      try {
+        response = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" +
+            encodeURIComponent(currentModel) +
+            ":generateContent",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                responseJsonSchema: TEXT_QUESTION_OUTPUT_SCHEMA,
+                maxOutputTokens: 10_000,
+                thinkingConfig: { thinkingLevel: "LOW" },
+              },
+            }),
+            signal: AbortSignal.timeout(90_000),
+          },
+        );
+      } catch (error) {
+        console.error("Gemini manual question generation connection error", currentModel, error);
+        if (modelIndex < models.length - 1) continue;
+        throw new RetryableGeminiKeyError("تعذّر الاتصال بخدمة توليد الأسئلة. حاول مرة أخرى.");
+      }
+
+      const responseText = await response.text();
+      if (!response.ok) {
+        let providerMessage = "";
+        try {
+          const payload = JSON.parse(responseText) as { error?: { message?: string } };
+          providerMessage = payload.error?.message ?? "";
+        } catch {
+          providerMessage = responseText.slice(0, 300);
+        }
+
+        if (
+          modelIndex < models.length - 1 &&
+          (response.status === 429 ||
+            response.status === 404 ||
+            [500, 502, 503, 504].includes(response.status))
+        ) {
+          continue;
+        }
+        if (response.status === 401 || response.status === 403) {
+          throw new RetryableGeminiKeyError("مفتاح Gemini غير صالح أو لا يملك صلاحية استخدام النموذج.");
+        }
+        if (response.status === 429) {
+          throw new RetryableGeminiKeyError("حصة Gemini ممتلئة حاليًا. جرّب مرة أخرى بعد قليل.");
+        }
+        if ([500, 502, 503, 504].includes(response.status)) {
+          throw new RetryableGeminiKeyError("خدمة Gemini مشغولة مؤقتًا. حاول مرة أخرى.");
+        }
+        throw new Error(
+          providerMessage
+            ? "رفض Gemini طلب توليد الاختيارات: " + providerMessage
+            : "تعذّر توليد الاختيارات (" + response.status + ").",
+        );
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(responseText);
+      } catch {
+        throw new Error("أعاد Gemini استجابة غير مفهومة أثناء توليد الاختيارات.");
+      }
+      const root = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+      const candidates = Array.isArray(root["candidates"]) ? root["candidates"] : [];
+      const candidate =
+        candidates[0] && typeof candidates[0] === "object"
+          ? (candidates[0] as Record<string, unknown>)
+          : {};
+      if (candidate["finishReason"] === "MAX_TOKENS") {
+        throw new Error("الرد طويل جدًا. قلّل عدد الأسئلة في هذه الدفعة وحاول مرة أخرى.");
+      }
+      const candidateContent =
+        candidate["content"] && typeof candidate["content"] === "object"
+          ? (candidate["content"] as Record<string, unknown>)
+          : {};
+      const parts = Array.isArray(candidateContent["parts"]) ? candidateContent["parts"] : [];
+      const output = parts
+        .flatMap((part) => {
+          if (!part || typeof part !== "object") return [];
+          const item = part as Record<string, unknown>;
+          return item["thought"] === true || typeof item["text"] !== "string" ? [] : [item["text"]];
+        })
+        .join("\n")
+        .trim();
+      if (!output) throw new Error("لم يُرجع Gemini اختيارات للأسئلة. حاول مرة أخرى.");
+      return output;
+    }
+    throw new RetryableGeminiKeyError("تعذّر استخدام نماذج Gemini المتاحة حاليًا.");
+  });
+}
+
+/**
+ * Generates four choices and identifies the correct answer for each supplied
+ * text-only question. Requests are deliberately limited to ten questions so
+ * the teacher UI can process arbitrarily large lists in small sequential batches.
+ */
+export const teacherGenerateTextQuestions = createServerFn({ method: "POST" })
+  .validator((d) =>
+    z
+      .object({
+        token: z.string().min(10).max(200),
+        unit: Unit,
+        level: Level,
+        questions: z.array(z.string().trim().min(1).max(2000)).min(1).max(10),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
+
+    const apiKeys = getConfiguredGeminiApiKeys(process.env);
+    if (apiKeys.length === 0) {
+      throw new Error("مفاتيح Gemini غير مضبوطة في إعدادات Vercel.");
+    }
+    const model = (
+      process.env["GEMINI_MODEL"] ||
+      process.env["AI_CHAT_MODEL"] ||
+      "gemini-flash-latest"
+    ).trim();
+    if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
+      throw new Error("قيمة GEMINI_MODEL غير صالحة في إعدادات Vercel.");
+    }
+
+    const lessons = UNIT_LESSONS[data.unit];
+    if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
+    const prompt = [
+      "أنت مدرس رياضيات خبير متخصص في منهج الرياضيات للصف الثالث الإعدادي في مصر.",
+      "ستصلك مجموعة أسئلة نصية. أنشئ لكل سؤال أربعة اختيارات فقط، وحدد رقم الاختيار الصحيح بعد حل السؤال والتحقق منه.",
+      "قواعد إلزامية:",
+      "1. أعد نفس عدد الأسئلة وبنفس الترتيب تمامًا. لا تحذف سؤالًا ولا تدمج سؤالين ولا تضف سؤالًا جديدًا.",
+      "2. حافظ على معنى ونص السؤال الأصلي، ولا تغيّر الأرقام أو المعطيات أو المطلوب.",
+      "3. اجعل هناك اختيار صحيح واحد فقط، وثلاثة مشتتات معقولة وغير مكررة. لا تجعل الإجابات كلها متشابهة.",
+      "4. حل السؤال بنفسك قبل تعيين answer. answer هو فهرس الإجابة الصحيحة ويبدأ من صفر: 0 أو 1 أو 2 أو 3.",
+      "5. اختر اسم الدرس من القائمة التالية فقط واكتبه حرفيًا: " + lessons.join(" | "),
+      "6. المستوى المطلوب: " + LEVEL_AR[data.level] + ". اجعل المشتتات مناسبة للمستوى دون تغيير المطلوب العلمي.",
+      "7. اكتب نصوص الاختيارات بوضوح وباختصار. استخدم × و ÷ و √، واكتب الأسس مثل x^2. لا تستخدم LaTeX ولا HTML.",
+      "8. لا تضف تفسيرًا أو حلًا أو نصًا خارج JSON.",
+      "الأسئلة الأصلية بالترتيب:",
+      JSON.stringify(data.questions.map((text, index) => ({ number: index + 1, text }))),
+      "أعد JSON مطابقًا لهذا الشكل: {\"questions\":[{\"lesson\":\"اسم الدرس من القائمة\",\"text\":\"نص السؤال نفسه\",\"options\":[\"اختيار 1\",\"اختيار 2\",\"اختيار 3\",\"اختيار 4\"],\"answer\":0}]}",
+      "يجب أن يحتوي questions على " + data.questions.length + " عناصر بالضبط.",
+    ].join("\n");
+
+    const raw = await callGeminiForTextQuestionBatch(apiKeys, model, prompt);
+    const parsed = z
+      .object({ questions: z.array(z.unknown()) })
+      .safeParse(parseJsonObject(raw));
+    if (!parsed.success) throw new Error("تنسيق الأسئلة والاختيارات المولدة غير صحيح. حاول مرة أخرى.");
+
+    const generated = parsed.data.questions.map((item) => GeneratedTextQuestion.safeParse(item));
+    if (generated.some((item) => !item.success)) {
+      throw new Error("بعض الاختيارات المولدة غير مكتملة. أعد توليد هذه الدفعة.");
+    }
+    if (generated.length !== data.questions.length) {
+      throw new Error("عدد الأسئلة التي جهزها Gemini لا يطابق عدد الأسئلة المدخلة. أعد المحاولة.");
+    }
+
+    return generated.map((result) => {
+      if (!result.success) throw new Error("تعذّر التحقق من أحد الأسئلة.");
+      const question = result.data;
+      const options = question.options.map((option) => clean(option));
+      if (new Set(options.map((option) => option.toLocaleLowerCase())).size !== 4) {
+        throw new Error("تم إنشاء اختيارات متكررة لأحد الأسئلة. أعد توليد الدفعة.");
+      }
+      return {
+        lesson: lessons.includes(question.lesson) ? question.lesson : lessons[0]!,
+        text: clean(question.text),
+        options,
+        answer: question.answer,
+        diagrams: [],
+      };
+    });
+  });
+
 /** Saves reviewed questions into the chosen unit and level. */
 export const teacherSaveQuestions = createServerFn({ method: "POST" })
   .validator((d) =>
