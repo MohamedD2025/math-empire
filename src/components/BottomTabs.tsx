@@ -144,7 +144,7 @@ export function BottomTabs() {
             {moreTabs.map(({ to, label, icon: Icon }) => (
               <Link key={to} to={to} className={itemCls + " py-2.5"}>
                 <Icon className="h-5 w-5" />
-                <span className="relative -top-1 whitespace-nowrap leading-none">{label}</span>
+                <span className="whitespace-nowrap leading-[1.6] pb-1">{label}</span>
               </Link>
             ))}
           </div>
@@ -154,10 +154,7 @@ export function BottomTabs() {
         dir="rtl"
         aria-label="التابات"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 backdrop-blur-md"
-        style={{
-          paddingBottom: "env(safe-area-inset-bottom)",
-          transform: "translateY(-3mm)",
-        }}
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 4px)" }}
       >
         <div className="mx-auto flex max-w-5xl gap-1 px-2 py-1.5">
           {mainTabs.map(({ to, label, icon: Icon, ...rest }) => (
@@ -178,7 +175,7 @@ export function BottomTabs() {
                   </span>
                 ) : null}
               </span>
-              <span className="relative -top-1 max-w-full truncate whitespace-nowrap leading-none">{label}</span>
+              <span className="max-w-full overflow-visible whitespace-nowrap leading-[1.6] pb-1">{label}</span>
             </Link>
           ))}
           <button
@@ -188,7 +185,7 @@ export function BottomTabs() {
             className={itemCls + (open || moreActive ? " bg-primary/15 text-primary" : "")}
           >
             {open ? <X className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}
-            <span className="relative -top-1 whitespace-nowrap leading-none">المزيد</span>
+            <span className="whitespace-nowrap leading-[1.6] pb-1">المزيد</span>
           </button>
         </div>
       </nav>
