@@ -155,7 +155,7 @@ function RootComponent() {
         </OnlinePresenceProvider>
         <footer className="border-t border-border px-5 py-6 text-center text-muted-foreground">
           <span className="gold-credit">
-            Created by Mohamed Dawaba F
+            Created By Mohamed Dawaba F
             <svg className="gold-heart" viewBox="0 0 32 29" aria-hidden="true">
               <path
                 d="M16 28.5C15.4 28.5 14.8 28.3 14.4 27.8 10.4 24.3 1 16.1 1 9.3 1 4.7 4.7 1 9.3 1 11.9 1 14.4 2.3 16 4.3 17.6 2.3 20.1 1 22.7 1 27.3 1 31 4.7 31 9.3 31 16.1 21.6 24.3 17.6 27.8 17.2 28.3 16.6 28.5 16 28.5Z"
