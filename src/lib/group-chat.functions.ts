@@ -73,20 +73,31 @@ export const sendGroupChatMessage = createServerFn({ method: "POST" })
         .maybeSingle();
       replyTo = orig?.id ?? null;
     }
-    const { error } = await supabaseAdmin.from("group_chat_messages").insert({
-      reply_to_id: replyTo,
-      user_id: context.userId,
-      body,
-      attachment_path: att?.path ?? null,
-      attachment_name: att?.name ?? null,
-      attachment_type: att
-        ? (MIME_BY_EXT[extOf(att.path)] ?? AUDIO_MIME[extOf(att.path)] ?? null)
-        : null,
-      attachment_size: att?.size ?? null,
-    });
-    if (error) {
+    const { data: savedMessage, error } = await supabaseAdmin
+      .from("group_chat_messages")
+      .insert({
+        reply_to_id: replyTo,
+        user_id: context.userId,
+        body,
+        attachment_path: att?.path ?? null,
+        attachment_name: att?.name ?? null,
+        attachment_type: att
+          ? (MIME_BY_EXT[extOf(att.path)] ?? AUDIO_MIME[extOf(att.path)] ?? null)
+          : null,
+        attachment_size: att?.size ?? null,
+      })
+      .select("id, user_id, body, attachment_name")
+      .single();
+    if (error || !savedMessage) {
       console.error(error);
       return { ok: false as const, error: "save_failed" };
+    }
+    try {
+      const { sendGroupChatPushNotifications } = await import("./web-push.server");
+      await sendGroupChatPushNotifications(savedMessage);
+    } catch (pushError) {
+      // Push delivery is best-effort and must never undo a successfully saved chat message.
+      console.error("[Group Chat] Push notification delivery failed:", pushError);
     }
     return { ok: true as const };
   });

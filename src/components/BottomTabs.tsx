@@ -21,6 +21,7 @@ import {
   BookMarked,
 } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
+import { syncApplicationBadge } from "@/lib/push-notifications";
 
 const mainTabs = [
   { to: "/", label: "الاختبارات", icon: FileCheck, exact: true },
@@ -113,6 +114,10 @@ export function BottomTabs() {
       void supabase.removeChannel(channel);
     };
   }, [session?.user.id, pathname]);
+  useEffect(() => {
+    syncApplicationBadge(session?.user.id ? unreadCount : 0);
+  }, [session?.user.id, unreadCount]);
+
   const moreActive = moreTabs.some((t) => pathname.startsWith(t.to));
 
   useEffect(() => {
