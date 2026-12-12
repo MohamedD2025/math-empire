@@ -225,22 +225,18 @@ function StudentChat({ userId }: { userId: string }) {
   useEffect(() => {
     const ch = supabase
       .channel("group-chat", { config: { presence: { key: userId } } })
-      .on(
-        "presence",
-        { event: "sync" },
-        () => {
-          const state = ch.presenceState<TypingPresence>();
-          const typingUsers = [
-            ...new Set(
-              Object.values(state)
-                .flat()
-                .filter((presence) => presence.user_id !== userId && presence.is_typing)
-                .map((presence) => presence.user_id),
-            ),
-          ];
-          setTypingUserIds(typingUsers);
-        },
-      )
+      .on("presence", { event: "sync" }, () => {
+        const state = ch.presenceState<TypingPresence>();
+        const typingUsers = [
+          ...new Set(
+            Object.values(state)
+              .flat()
+              .filter((presence) => presence.user_id !== userId && presence.is_typing)
+              .map((presence) => presence.user_id),
+          ),
+        ];
+        setTypingUserIds(typingUsers);
+      })
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "group_chat_messages" },
