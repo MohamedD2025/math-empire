@@ -120,9 +120,7 @@ export function PushNotificationsButton() {
         return;
       }
 
-      const activeRegistration =
-        registration ??
-        (await getPushServiceWorkerRegistration());
+      const activeRegistration = registration ?? (await getPushServiceWorkerRegistration());
       setRegistration(activeRegistration);
       const current = await activeRegistration.pushManager.getSubscription();
       const nextSubscription =
