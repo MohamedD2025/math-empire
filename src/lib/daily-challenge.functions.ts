@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { HARD_BANK, type BankQuestion } from "@/lib/test-bank";
+import { HARD_BANK } from "@/lib/test-bank";
 import { mapTeacherQuestionForTest } from "@/lib/test-question-pool";
 
 function cairoDateKey() {
@@ -63,28 +63,6 @@ async function getHardQuestions() {
   );
 }
 
-async function getHardQuestionById(questionId: number): Promise<BankQuestion | null> {
-  const builtInQuestion = HARD_BANK.find((question) => question.id === questionId);
-  if (builtInQuestion) return builtInQuestion;
-  if (questionId >= 0) return null;
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("teacher_questions")
-    .select("id, lesson, text, options, answer, diagrams")
-    .eq("level", "hard")
-    .eq("id", Math.abs(questionId))
-    .maybeSingle();
-  if (error) throw new Error("تعذّر تحميل سؤال التحدي اليومي.");
-  if (!data) return null;
-
-  return mapTeacherQuestionForTest({
-    ...data,
-    options: data.options as string[],
-    diagrams: Array.isArray(data.diagrams) ? data.diagrams : [],
-  });
-}
-
 async function getOrCreateDailyChallenge(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const date = cairoDateKey();
@@ -96,12 +74,10 @@ async function getOrCreateDailyChallenge(userId: string) {
     .maybeSingle();
   if (error) throw new Error("تعذّر تحميل التحدي اليومي.");
 
-  let newlySelectedQuestion: BankQuestion | null = null;
   if (!attempt) {
     const candidates = await getHardQuestions();
     if (!candidates.length) throw new Error("لا توجد أسئلة صعبة متاحة حاليًا.");
     const chosen = candidates[Math.floor(Math.random() * candidates.length)]!;
-    newlySelectedQuestion = chosen;
     const { error: insertError } = await supabaseAdmin.from("test_attempts").insert({
       id: attemptId,
       user_id: userId,
@@ -126,10 +102,8 @@ async function getOrCreateDailyChallenge(userId: string) {
     throw new Error("بيانات التحدي اليومي غير صالحة.");
   }
   const questionId = attempt.question_ids[0]!;
-  const question =
-    newlySelectedQuestion?.id === questionId
-      ? newlySelectedQuestion
-      : await getHardQuestionById(questionId);
+  const questions = await getHardQuestions();
+  const question = questions.find((item) => item.id === questionId);
   if (!question) throw new Error("السؤال اليومي لم يعد متاحًا. حاول تحديث الصفحة.");
 
   const { data: completedRow, error: completedError } = await supabaseAdmin

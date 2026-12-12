@@ -29,21 +29,6 @@ function isIOSDevice() {
   );
 }
 
-// AppHeader mounts on each route. Reuse one registration promise for this app session.
-let pushRegistrationPromise: Promise<ServiceWorkerRegistration> | null = null;
-
-function getPushServiceWorkerRegistration() {
-  if (!pushRegistrationPromise) {
-    pushRegistrationPromise = navigator.serviceWorker
-      .register(PUSH_SERVICE_WORKER_URL, { scope: "/" })
-      .catch((error: unknown) => {
-        pushRegistrationPromise = null;
-        throw error;
-      });
-  }
-  return pushRegistrationPromise;
-}
-
 export function PushNotificationsButton() {
   const { session } = useSession();
   const userId = session?.user.id;
@@ -58,7 +43,8 @@ export function PushNotificationsButton() {
     let active = true;
     setRegistration(null);
     setSubscription(null);
-    void getPushServiceWorkerRegistration()
+    void navigator.serviceWorker
+      .register(PUSH_SERVICE_WORKER_URL, { scope: "/" })
       .then(async (nextRegistration) => {
         if (!active) return;
         setRegistration(nextRegistration);
@@ -120,7 +106,9 @@ export function PushNotificationsButton() {
         return;
       }
 
-      const activeRegistration = registration ?? (await getPushServiceWorkerRegistration());
+      const activeRegistration =
+        registration ??
+        (await navigator.serviceWorker.register(PUSH_SERVICE_WORKER_URL, { scope: "/" }));
       setRegistration(activeRegistration);
       const current = await activeRegistration.pushManager.getSubscription();
       const nextSubscription =
