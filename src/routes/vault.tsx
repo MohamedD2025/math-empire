@@ -97,9 +97,7 @@ function VaultPage() {
   async function handleAnswer() {
     const game = data;
     if (!game?.attemptId || game.status !== "ready" || submitting) return;
-    const question = game.questions.find(
-      (item) => !game.answeredQuestionIds.includes(item.id),
-    );
+    const question = game.questions.find((item) => !game.answeredQuestionIds.includes(item.id));
     const selected = question?.options[selectedIndex ?? -1];
     if (!question || selected === undefined) return;
 
@@ -229,8 +227,7 @@ function VaultPage() {
               </p>
             </div>
             <div className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm font-bold text-amber-300">
-              <Gift className="me-1 inline h-4 w-4" />
-              +{VAULT_REWARD_POINTS} نقطة
+              <Gift className="me-1 inline h-4 w-4" /> +{VAULT_REWARD_POINTS} نقطة
             </div>
           </div>
 
@@ -264,7 +261,10 @@ function VaultPage() {
               {remainingMilliseconds > 0 ? (
                 <div className="mx-auto mt-5 max-w-xs rounded-2xl border border-rose-300/20 bg-black/25 px-4 py-4">
                   <p className="text-xs text-rose-100/70">الوقت المتبقي</p>
-                  <p className="mt-2 font-mono text-3xl font-black tracking-wider text-white" dir="ltr">
+                  <p
+                    className="mt-2 font-mono text-3xl font-black tracking-wider text-white"
+                    dir="ltr"
+                  >
                     {formatRemaining(remainingMilliseconds)}
                   </p>
                 </div>
@@ -290,7 +290,9 @@ function VaultPage() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <h3 className="mt-2 text-2xl font-black text-white">مبروك! فتحت الخزنة</h3>
-              <p className="mt-2 text-sm text-blue-100/75">أثبت إنك قدّ التحدي وحصلت على مكافأتك.</p>
+              <p className="mt-2 text-sm text-blue-100/75">
+                أثبت إنك قدّ التحدي وحصلت على مكافأتك.
+              </p>
               <p className="mt-5 text-4xl font-black text-amber-300">+300</p>
               <p className="mt-1 text-sm font-semibold text-amber-100">نقطة أُضيفت لرصيدك</p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-2 text-xs font-semibold text-emerald-300">
