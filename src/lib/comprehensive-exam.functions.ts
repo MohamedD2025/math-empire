@@ -11,9 +11,7 @@ import {
 
 const LEVELS: ComprehensiveExamLevel[] = ["easy", "medium", "hard"];
 const TEACHER_QUESTION_CACHE_TTL_MS = 60_000;
-let teacherQuestionCache:
-  | { expiresAt: number; questions: ComprehensiveExamQuestion[] }
-  | undefined;
+let teacherQuestionCache: { expiresAt: number; questions: ComprehensiveExamQuestion[] } | undefined;
 let teacherQuestionLoad: Promise<ComprehensiveExamQuestion[]> | undefined;
 
 function getUnitFromLesson(lesson: string) {
