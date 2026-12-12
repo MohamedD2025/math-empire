@@ -295,10 +295,7 @@ function StudentChat({ userId }: { userId: string }) {
     [userId],
   );
 
-  const { data: identities } = useIdentities([
-    ...msgs.map((m) => m.user_id),
-    ...typingUserIds,
-  ]);
+  const { data: identities } = useIdentities([...msgs.map((m) => m.user_id), ...typingUserIds]);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const { data: reactions = [] } = useQuery({
     queryKey: ["group_chat_reactions"],
