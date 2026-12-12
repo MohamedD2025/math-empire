@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -76,6 +76,7 @@ type Msg = {
   attachment_url?: string | null;
 };
 type Reaction = { message_id: string; user_id: string; emoji: string };
+type TypingPresence = { user_id: string; is_typing: boolean };
 const EMOJIS = ["❤️", "👍", "😂", "😮", "😢", "🔥"];
 
 const BUCKET = "group-chat-files";
@@ -217,9 +218,29 @@ function StudentChat({ userId }: { userId: string }) {
     },
   });
 
+  const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const channelReadyRef = useRef(false);
+  const [typingUserIds, setTypingUserIds] = useState<string[]>([]);
+
   useEffect(() => {
     const ch = supabase
-      .channel("group-chat")
+      .channel("group-chat", { config: { presence: { key: userId } } })
+      .on(
+        "presence",
+        { event: "sync" },
+        () => {
+          const state = ch.presenceState<TypingPresence>();
+          const typingUsers = [
+            ...new Set(
+              Object.values(state)
+                .flat()
+                .filter((presence) => presence.user_id !== userId && presence.is_typing)
+                .map((presence) => presence.user_id),
+            ),
+          ];
+          setTypingUserIds(typingUsers);
+        },
+      )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "group_chat_messages" },
@@ -253,13 +274,35 @@ function StudentChat({ userId }: { userId: string }) {
           void qc.invalidateQueries({ queryKey: ["group_chat_reactions"] });
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        channelReadyRef.current = status === "SUBSCRIBED";
+      });
+    typingChannelRef.current = ch;
     return () => {
+      channelReadyRef.current = false;
+      typingChannelRef.current = null;
+      setTypingUserIds([]);
       void supabase.removeChannel(ch);
     };
-  }, [qc]);
+  }, [qc, userId]);
 
-  const { data: identities } = useIdentities(msgs.map((m) => m.user_id));
+  const publishTyping = useCallback(
+    (isTyping: boolean) => {
+      const channel = typingChannelRef.current;
+      if (!channel || !channelReadyRef.current) return;
+      if (isTyping) {
+        void channel.track({ user_id: userId, is_typing: true });
+      } else {
+        void channel.untrack();
+      }
+    },
+    [userId],
+  );
+
+  const { data: identities } = useIdentities([
+    ...msgs.map((m) => m.user_id),
+    ...typingUserIds,
+  ]);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const { data: reactions = [] } = useQuery({
     queryKey: ["group_chat_reactions"],
@@ -322,10 +365,12 @@ function StudentChat({ userId }: { userId: string }) {
         onReact={react}
         onReply={setReplyTo}
       />
+      <TypingIndicator userIds={typingUserIds} identities={identities} />
       <Composer
         userId={userId}
         replyTo={replyTo}
         identities={identities}
+        onTypingChange={publishTyping}
         onCancelReply={() => setReplyTo(null)}
         onSent={() => {
           setReplyTo(null);
@@ -759,17 +804,55 @@ function Attachment({ m }: { m: Msg }) {
   );
 }
 
+function TypingIndicator({
+  userIds,
+  identities,
+}: {
+  userIds: string[];
+  identities: Map<string, Identity> | undefined;
+}) {
+  if (!userIds.length) return <div className="min-h-6" aria-live="polite" />;
+
+  const names = userIds.map((id) => {
+    const identity = identities?.get(id);
+    return identity?.display_name?.trim() || identity?.username || "طالب";
+  });
+  const label =
+    names.length === 1
+      ? `${names[0]} بيكتب...`
+      : names.length === 2
+        ? `${names[0]} و ${names[1]} بيكتبوا...`
+        : `${names[0]} و ${names[1]} و ${names.length - 2} آخرين بيكتبون...`;
+
+  return (
+    <div
+      className="flex min-h-6 items-center gap-2 px-2 text-xs text-muted-foreground"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+        <span className="h-1 w-1 animate-bounce rounded-full bg-primary [animation-delay:-0.2s]" />
+        <span className="h-1 w-1 animate-bounce rounded-full bg-primary [animation-delay:-0.1s]" />
+        <span className="h-1 w-1 animate-bounce rounded-full bg-primary" />
+      </span>
+      <span>{label}</span>
+    </div>
+  );
+}
+
 function Composer({
   userId,
   onSent,
   replyTo,
   identities,
+  onTypingChange,
   onCancelReply,
 }: {
   userId: string;
   onSent: () => void;
   replyTo: Msg | null;
   identities: Map<string, Identity> | undefined;
+  onTypingChange: (isTyping: boolean) => void;
   onCancelReply: () => void;
 }) {
   const send = useServerFn(sendGroupChatMessage);
@@ -777,6 +860,38 @@ function Composer({
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingActiveRef = useRef(false);
+  const onTypingChangeRef = useRef(onTypingChange);
+
+  useEffect(() => {
+    onTypingChangeRef.current = onTypingChange;
+  }, [onTypingChange]);
+
+  const stopTyping = useCallback(() => {
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
+    if (typingActiveRef.current) {
+      typingActiveRef.current = false;
+      onTypingChangeRef.current(false);
+    }
+  }, []);
+
+  useEffect(() => () => stopTyping(), [stopTyping]);
+
+  function handleTextChange(value: string) {
+    setText(value);
+    if (!value.trim() || busy) {
+      stopTyping();
+      return;
+    }
+    if (!typingActiveRef.current) {
+      typingActiveRef.current = true;
+      onTypingChangeRef.current(true);
+    }
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(stopTyping, 2200);
+  }
 
   async function pick(f: File | undefined) {
     if (!f) return;
@@ -843,6 +958,7 @@ function Composer({
     e?.preventDefault();
     const body = text.trim();
     if ((!body && !file) || busy) return;
+    stopTyping();
     setBusy(true);
     let path: string | null = null;
     try {
@@ -932,7 +1048,7 @@ function Composer({
         />
         <textarea
           value={text}
-          onChange={(e) => setText(e.target.value.slice(0, 2000))}
+          onChange={(e) => handleTextChange(e.target.value.slice(0, 2000))}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
