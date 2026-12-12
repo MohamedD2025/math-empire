@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -58,35 +58,69 @@ export function BottomTabs() {
   const { session } = useSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  const pathnameRef = useRef(pathname);
+  const lastReadRef = useRef<string | null>(null);
+  const refreshUnreadRef = useRef<(() => Promise<void>) | null>(null);
+
+  // Keep the unread listener mounted while navigating; only refresh the count
+  // when entering or leaving the chat instead of reconnecting on every route.
+  useEffect(() => {
+    const previousPath = pathnameRef.current;
+    pathnameRef.current = pathname;
+
+    if (pathname === "/group-chat") {
+      const userId = session?.user.id;
+      const readAt = new Date().toISOString();
+      if (userId) {
+        const storageKey = `group-chat-last-read:${userId}`;
+        lastReadRef.current = readAt;
+        try {
+          localStorage.setItem(storageKey, readAt);
+        } catch {
+          // The in-memory read cursor still works if storage is unavailable.
+        }
+      }
+      setUnreadCount(0);
+    } else if (previousPath === "/group-chat") {
+      void refreshUnreadRef.current?.();
+    }
+  }, [pathname, session?.user.id]);
+
   useEffect(() => {
     const userId = session?.user.id;
     if (!userId) {
+      lastReadRef.current = null;
+      refreshUnreadRef.current = null;
       setUnreadCount(0);
       return;
     }
+
     const storageKey = `group-chat-last-read:${userId}`;
-    let lastRead = localStorage.getItem(storageKey);
-    if (!lastRead) {
-      lastRead = new Date().toISOString();
-      localStorage.setItem(storageKey, lastRead);
+    try {
+      lastReadRef.current = localStorage.getItem(storageKey);
+      if (!lastReadRef.current) {
+        lastReadRef.current = new Date().toISOString();
+        localStorage.setItem(storageKey, lastReadRef.current);
+      }
+    } catch {
+      lastReadRef.current = new Date().toISOString();
     }
-    const chatIsOpen = pathname === "/group-chat";
-    if (chatIsOpen) {
-      lastRead = new Date().toISOString();
-      localStorage.setItem(storageKey, lastRead);
-      setUnreadCount(0);
-    }
+
     let active = true;
     const refreshUnread = async () => {
-      if (chatIsOpen) return;
+      if (pathnameRef.current === "/group-chat") return;
+      const lastRead = lastReadRef.current;
+      if (!lastRead) return;
       const { count, error } = await supabase
         .from("group_chat_messages")
         .select("id", { count: "exact", head: true })
-        .gt("created_at", lastRead!)
+        .gt("created_at", lastRead)
         .neq("user_id", userId);
       if (!error && active) setUnreadCount(count ?? 0);
     };
+    refreshUnreadRef.current = refreshUnread;
     void refreshUnread();
+
     const channel = supabase
       .channel(`group-chat-unread:${userId}`)
       .on(
@@ -95,27 +129,37 @@ export function BottomTabs() {
         (payload) => {
           const message = payload.new as { user_id?: string; created_at?: string };
           if (!message.created_at || message.user_id === userId) return;
-          if (chatIsOpen) {
-            localStorage.setItem(storageKey, message.created_at);
+          if (pathnameRef.current === "/group-chat") {
+            lastReadRef.current = message.created_at;
+            try {
+              localStorage.setItem(storageKey, message.created_at);
+            } catch {
+              // Keep the latest read cursor in memory.
+            }
+            setUnreadCount(0);
             return;
           }
-          if (message.created_at > lastRead!) setUnreadCount((count) => count + 1);
+          if (message.created_at > (lastReadRef.current ?? "")) {
+            setUnreadCount((count) => count + 1);
+          }
         },
       )
       .subscribe();
+
     const syncReadState = (event: StorageEvent) => {
-      if (event.key === storageKey && event.newValue && active) {
-        lastRead = event.newValue;
-        void refreshUnread();
-      }
+      if (event.key !== storageKey || !event.newValue || !active) return;
+      lastReadRef.current = event.newValue;
+      void refreshUnread();
     };
     window.addEventListener("storage", syncReadState);
+
     return () => {
       active = false;
       window.removeEventListener("storage", syncReadState);
+      if (refreshUnreadRef.current === refreshUnread) refreshUnreadRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [session?.user.id, pathname]);
+  }, [session?.user.id]);
   useEffect(() => {
     syncApplicationBadge(session?.user.id ? unreadCount : 0);
   }, [session?.user.id, unreadCount]);

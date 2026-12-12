@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2, Target } from "lucide-react";
@@ -15,29 +15,66 @@ import {
 } from "@/components/ui/dialog";
 import { getDailyHardChallenge, submitDailyHardChallenge } from "@/lib/daily-challenge.functions";
 
+function cairoDateKey() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
 export function DailyChallengeButton() {
   const { session } = useSession();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [wrongAnswer, setWrongAnswer] = useState(false);
+  const [completedHint, setCompletedHint] = useState(false);
   const queryClient = useQueryClient();
+  const userId = session?.user.id;
+  const dateKey = cairoDateKey();
+  const completionStorageKey = userId ? `daily-hard-challenge-completed:${userId}` : null;
+  const queryKey = ["daily-hard-challenge", userId, dateKey] as const;
+
+  useEffect(() => {
+    if (!completionStorageKey) {
+      setCompletedHint(false);
+      return;
+    }
+    try {
+      setCompletedHint(localStorage.getItem(completionStorageKey) === dateKey);
+    } catch {
+      setCompletedHint(false);
+    }
+  }, [completionStorageKey, dateKey]);
+
+  useEffect(() => {
+    if (!data?.completed || !completionStorageKey) return;
+    setCompletedHint(true);
+    try {
+      localStorage.setItem(completionStorageKey, dateKey);
+    } catch {
+      // The server remains the source of truth if storage is unavailable.
+    }
+  }, [data?.completed, completionStorageKey, dateKey]);
   const loadChallenge = useServerFn(getDailyHardChallenge);
   const submitAnswer = useServerFn(submitDailyHardChallenge);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["daily-hard-challenge", session?.user.id],
+    queryKey,
     queryFn: () => loadChallenge(),
-    enabled: Boolean(session),
+    enabled: Boolean(session && open),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
 
-  async function openChallenge() {
+  function openChallenge() {
     setSelected(null);
     setWrongAnswer(false);
     setOpen(true);
-    await refetch();
   }
 
   async function submit() {
@@ -52,10 +89,18 @@ export function DailyChallengeButton() {
         },
       });
       if (result.correct && result.completed) {
-        queryClient.setQueryData(["daily-hard-challenge", session?.user.id], {
+        queryClient.setQueryData(queryKey, {
           ...data,
           completed: true,
         });
+        setCompletedHint(true);
+        if (completionStorageKey) {
+          try {
+            localStorage.setItem(completionStorageKey, dateKey);
+          } catch {
+            // The server remains the source of truth if storage is unavailable.
+          }
+        }
         await queryClient.invalidateQueries({ queryKey: ["my_points"] });
         if (result.awarded > 0) {
           toast.success("برافو! كسبت 20 نقطة من التحدي اليومي.");
@@ -74,12 +119,12 @@ export function DailyChallengeButton() {
     <>
       <button
         type="button"
-        aria-label={data?.completed ? "التحدي اليومي مكتمل" : "التحدي اليومي"}
-        title={data?.completed ? "أكملت التحدي اليومي" : "التحدي اليومي"}
+        aria-label={data?.completed || completedHint ? "التحدي اليومي مكتمل" : "التحدي اليومي"}
+        title={data?.completed || completedHint ? "أكملت التحدي اليومي" : "التحدي اليومي"}
         onClick={() => void openChallenge()}
         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/70 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
       >
-        {data?.completed ? (
+        {data?.completed || completedHint ? (
           <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
         ) : (
           <Target className="h-4 w-4" aria-hidden="true" />
