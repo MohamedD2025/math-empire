@@ -77,9 +77,6 @@ export const getComprehensiveExamQuestions = createServerFn({ method: "GET" })
       }
     }
 
-    const questions = selectComprehensiveExamQuestions(
-      pool,
-      COMPREHENSIVE_EXAM_QUESTION_COUNT,
-    );
+    const questions = selectComprehensiveExamQuestions(pool, COMPREHENSIVE_EXAM_QUESTION_COUNT);
     return { questions, totalAvailable: pool.length };
   });
