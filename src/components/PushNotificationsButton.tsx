@@ -63,7 +63,11 @@ export function PushNotificationsButton() {
     if (busy || !userId) return;
     setBusy(true);
     try {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      if (
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window) ||
+        !("Notification" in window)
+      ) {
         toast.error("المتصفح ده لا يدعم إشعارات التطبيقات. جرّب تثبيت Math Empire من متصفح حديث.");
         return;
       }
