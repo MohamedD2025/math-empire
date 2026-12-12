@@ -8,6 +8,8 @@ import {
   getVaultProgress,
   isVaultLocked,
   isVaultLockMarker,
+  isVaultCompletedMarker,
+  VAULT_COMPLETED_QUESTION_ID,
   VAULT_LOCKOUT_QUESTION_ID,
   VAULT_QUESTION_COUNT,
   VAULT_REWARD_POINTS,
@@ -278,6 +280,16 @@ export const getVaultGameState = createServerFn({ method: "GET" })
         rewardedNow: false,
       };
     }
+    if (isVaultCompletedMarker(remainingIds)) {
+      return {
+        status: "completed" as const,
+        attemptId: attempt.id,
+        questions: [],
+        progress: VAULT_QUESTION_COUNT,
+        lockedUntil: null,
+        rewardedNow: false,
+      };
+    }
     const questions = await questionsForIds(remainingIds);
     if (questions.length !== remainingIds.length) {
       throw new Error("بعض أسئلة الخزنة لم تعد متاحة. حاول تحديث الصفحة.");
@@ -338,8 +350,14 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
         awarded: 0,
       };
     }
-    if (attempt.question_ids.length === 0) {
-      return { correct: true, lockedUntil: null, progress: VAULT_QUESTION_COUNT, completed: true, awarded: 0 };
+    if (isVaultCompletedMarker(attempt.question_ids) || attempt.question_ids.length === 0) {
+      return {
+        correct: true,
+        lockedUntil: null,
+        progress: VAULT_QUESTION_COUNT,
+        completed: true,
+        awarded: 0,
+      };
     }
 
     if (!attempt.question_ids.includes(data.questionId)) {
@@ -383,7 +401,8 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
           correct: true,
           lockedUntil: null,
           progress: getVaultProgress(attempt.question_ids),
-          completed: attempt.question_ids.length === 0,
+          completed:
+        isVaultCompletedMarker(attempt.question_ids) || attempt.question_ids.length === 0,
           awarded: 0,
         };
       }
@@ -393,6 +412,15 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
     for (let retry = 0; retry < 3; retry++) {
       attempt = await readVaultAttempt(context.userId, expectedAttemptId);
       const currentIds = attempt.question_ids;
+      if (isVaultCompletedMarker(currentIds)) {
+        return {
+          correct: true,
+          lockedUntil: null,
+          progress: VAULT_QUESTION_COUNT,
+          completed: true,
+          awarded: 0,
+        };
+      }
       if (isVaultLockMarker(currentIds)) {
         return {
           correct: false,
@@ -421,8 +449,7 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
           email?: string;
           user_metadata?: { username?: string };
         };
-        const username =
-          claims.user_metadata?.username || claims.email?.split("@")[0] || "Member";
+        const username = claims.user_metadata?.username || claims.email?.split("@")[0] || "Member";
         const { data: points, error: awardError } = await (
           await import("@/integrations/supabase/client.server")
         ).supabaseAdmin.rpc("award_points", {
@@ -440,7 +467,7 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
         await import("@/integrations/supabase/client.server")
       ).supabaseAdmin
         .from("test_attempts")
-        .update({ question_ids: remainingIds })
+        .update({ question_ids: isFinalAnswer ? [VAULT_COMPLETED_QUESTION_ID] : remainingIds })
         .eq("id", attempt.id)
         .eq("user_id", context.userId)
         .eq("level", VAULT_DATABASE_LEVEL)
@@ -454,7 +481,7 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
           correct: true,
           lockedUntil: null,
           progress: getVaultProgress(updated.question_ids),
-          completed: updated.question_ids.length === 0,
+          completed: isVaultCompletedMarker(updated.question_ids),
           awarded: isFinalAnswer ? VAULT_REWARD_POINTS : 0,
           total,
         };
@@ -472,11 +499,7 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
     };
   });
 
-async function supabaseAdminUpdateLock(
-  userId: string,
-  attemptId: string,
-  questionIds: number[],
-) {
+async function supabaseAdminUpdateLock(userId: string, attemptId: string, questionIds: number[]) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("test_attempts")

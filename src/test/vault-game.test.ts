@@ -4,6 +4,8 @@ import {
   getVaultProgress,
   isVaultLocked,
   isVaultLockMarker,
+  isVaultCompletedMarker,
+  VAULT_COMPLETED_QUESTION_ID,
   VAULT_LOCKOUT_MS,
   VAULT_LOCKOUT_QUESTION_ID,
   VAULT_QUESTION_COUNT,
@@ -27,6 +29,8 @@ describe("vault game rules", () => {
     expect(isVaultLockMarker([VAULT_LOCKOUT_QUESTION_ID])).toBe(true);
     expect(isVaultLockMarker([1, VAULT_LOCKOUT_QUESTION_ID])).toBe(false);
     expect(isVaultLockMarker([])).toBe(false);
+    expect(isVaultCompletedMarker([VAULT_COMPLETED_QUESTION_ID])).toBe(true);
+    expect(isVaultCompletedMarker([1, VAULT_COMPLETED_QUESTION_ID])).toBe(false);
   });
 
   it("locks for exactly 24 hours after a wrong answer", () => {
