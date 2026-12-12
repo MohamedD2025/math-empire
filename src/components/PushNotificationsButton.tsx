@@ -4,10 +4,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/useSession";
 import { PUSH_SERVICE_WORKER_URL, VAPID_PUBLIC_KEY } from "@/lib/push-config";
-import {
-  removePushSubscription,
-  savePushSubscription,
-} from "@/lib/push-notifications.functions";
+import { removePushSubscription, savePushSubscription } from "@/lib/push-notifications.functions";
 
 function applicationServerKey(value: string): ArrayBuffer {
   const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
@@ -26,24 +23,32 @@ function isInstalledApp() {
 }
 
 function isIOSDevice() {
-  return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Mac") && "ontouchend" in document);
+  return (
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.userAgent.includes("Mac") && "ontouchend" in document)
+  );
 }
 
 export function PushNotificationsButton() {
   const { session } = useSession();
+  const userId = session?.user.id;
   const saveSubscription = useServerFn(savePushSubscription);
   const deleteSubscription = useServerFn(removePushSubscription);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+  const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!session || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    if (!userId || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
     let active = true;
+    setRegistration(null);
+    setSubscription(null);
     void navigator.serviceWorker
       .register(PUSH_SERVICE_WORKER_URL, { scope: "/" })
-      .then((registration) => registration.pushManager.getSubscription())
-      .then((current) => {
+      .then(async (nextRegistration) => {
+        if (!active) return;
+        setRegistration(nextRegistration);
+        const current = await nextRegistration.pushManager.getSubscription();
         if (active) setSubscription(current);
       })
       .catch((error) => {
@@ -52,10 +57,10 @@ export function PushNotificationsButton() {
     return () => {
       active = false;
     };
-  }, [session?.user.id]);
+  }, [userId]);
 
   async function toggleNotifications() {
-    if (busy || !session) return;
+    if (busy || !userId) return;
     setBusy(true);
     try {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
@@ -63,28 +68,31 @@ export function PushNotificationsButton() {
         return;
       }
 
-      const registration = await navigator.serviceWorker.register(PUSH_SERVICE_WORKER_URL, {
-        scope: "/",
-      });
-      const current = await registration.pushManager.getSubscription();
-
-      if (current) {
-        await deleteSubscription({ data: { endpoint: current.endpoint } });
-        await current.unsubscribe();
+      if (subscription) {
+        const activeRegistration =
+          registration ?? (await navigator.serviceWorker.getRegistration("/"));
+        if (!activeRegistration) {
+          setSubscription(null);
+          toast.error("تعذّر العثور على تسجيل الإشعارات لهذا الجهاز. حدّث الصفحة وحاول تاني.");
+          return;
+        }
+        await deleteSubscription({ data: { endpoint: subscription.endpoint } });
+        await subscription.unsubscribe();
         setSubscription(null);
         toast.success("تم إيقاف إشعارات Math Empire على هذا الجهاز.");
         return;
       }
 
       if (isIOSDevice() && !isInstalledApp()) {
-        toast.error("على iPhone وiPad لازم تضيف Math Empire إلى الشاشة الرئيسية أولًا، ثم تفعّل الإشعارات من داخل التطبيق.");
+        toast.error(
+          "على iPhone وiPad لازم تضيف Math Empire إلى الشاشة الرئيسية أولًا، ثم تفعّل الإشعارات من داخل التطبيق.",
+        );
         return;
       }
 
+      // Request permission directly from the user's tap, before awaiting registration or network work.
       const permission =
-        Notification.permission === "granted"
-          ? "granted"
-          : await Notification.requestPermission();
+        Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
       if (permission !== "granted") {
         toast.error(
           permission === "denied"
@@ -94,9 +102,14 @@ export function PushNotificationsButton() {
         return;
       }
 
+      const activeRegistration =
+        registration ??
+        (await navigator.serviceWorker.register(PUSH_SERVICE_WORKER_URL, { scope: "/" }));
+      setRegistration(activeRegistration);
+      const current = await activeRegistration.pushManager.getSubscription();
       const nextSubscription =
         current ??
-        (await registration.pushManager.subscribe({
+        (await activeRegistration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: applicationServerKey(VAPID_PUBLIC_KEY),
         }));

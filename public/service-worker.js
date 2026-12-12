@@ -144,7 +144,9 @@ self.addEventListener("notificationclick", (event) => {
       let target = "/";
       try {
         const requested = new URL(event.notification.data?.url || "/", self.location.origin);
-        if (requested.origin === self.location.origin) target = requested.pathname + requested.search + requested.hash;
+        if (requested.origin === self.location.origin) {
+          target = requested.pathname + requested.search + requested.hash;
+        }
       } catch {
         target = "/";
       }

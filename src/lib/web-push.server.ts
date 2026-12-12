@@ -109,9 +109,7 @@ function encryptPushPayload(subscription: StoredSubscription, payload: unknown):
     client.raw,
     serverPublic,
   ]);
-  const inputKeyMaterial = Buffer.from(
-    hkdfSync("sha256", sharedSecret, authSecret, authInfo, 32),
-  );
+  const inputKeyMaterial = Buffer.from(hkdfSync("sha256", sharedSecret, authSecret, authInfo, 32));
 
   const salt = randomBytes(16);
   const contentKey = Buffer.from(
@@ -134,10 +132,7 @@ function encryptPushPayload(subscription: StoredSubscription, payload: unknown):
   );
 
   const cipher = createCipheriv("aes-128-gcm", contentKey, nonce);
-  const plaintext = Buffer.concat([
-    Buffer.from(JSON.stringify(payload), "utf8"),
-    Buffer.from([2]),
-  ]);
+  const plaintext = Buffer.concat([Buffer.from(JSON.stringify(payload), "utf8"), Buffer.from([2])]);
   const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
 
   const header = Buffer.alloc(21 + serverPublic.length);
@@ -217,7 +212,11 @@ export async function sendGroupChatPushNotifications(message: ChatMessage) {
   const messagePreview = Array.from(message.body.trim()).slice(0, 140).join("");
   const notification = {
     title: `رسالة جديدة من ${senderName}`,
-    body: messagePreview || (message.attachment_name ? "أرسل ملفًا في الدردشة الجماعية." : "أرسل رسالة جديدة في الدردشة الجماعية."),
+    body:
+      messagePreview ||
+      (message.attachment_name
+        ? "أرسل ملفًا في الدردشة الجماعية."
+        : "أرسل رسالة جديدة في الدردشة الجماعية."),
     url: "/group-chat",
     tag: `group-chat-${message.id}`,
     messageId: message.id,
