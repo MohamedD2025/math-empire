@@ -44,14 +44,20 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// Baseline security headers. Framing is left allowed so the editor preview keeps working.
+// Security headers are also configured in vercel.json so static responses receive them.
 function withSecurityHeaders(response: Response): Response {
   try {
     const h = response.headers;
     h.set("X-Content-Type-Options", "nosniff");
+    h.set("X-Frame-Options", "DENY");
     h.set("Referrer-Policy", "strict-origin-when-cross-origin");
     h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     h.set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)");
+    h.set("X-DNS-Prefetch-Control", "off");
+    h.set(
+      "Content-Security-Policy",
+      "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
+    );
     return response;
   } catch {
     return response; // immutable headers (e.g. passthrough responses)
@@ -68,7 +74,15 @@ export default {
       console.error(error);
       return new Response(renderErrorPage(), {
         status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "Content-Security-Policy":
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
+        },
       });
     }
   },
