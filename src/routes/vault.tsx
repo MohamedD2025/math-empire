@@ -97,7 +97,7 @@ function VaultPage() {
   async function handleAnswer() {
     const game = data;
     if (!game?.attemptId || game.status !== "ready" || submitting) return;
-    const question = game.questions.find((item) => !game.answeredQuestionIds.includes(item.id));
+    const question = game.questions[0];
     const selected = question?.options[selectedIndex ?? -1];
     if (!question || selected === undefined) return;
 
@@ -123,19 +123,6 @@ function VaultPage() {
         return;
       }
 
-      queryClient.setQueryData(queryKey, (previous) =>
-        previous
-          ? {
-              ...previous,
-              status: result.completed ? ("completed" as const) : ("ready" as const),
-              progress: result.progress,
-              answeredQuestionIds: result.answeredQuestionIds,
-              rewardedNow: result.awarded > 0,
-              lockedUntil: null,
-            }
-          : previous,
-      );
-
       if (result.awarded > 0) {
         toast.success("مبروك! فتحت الخزنة وكسبت 300 نقطة.");
         await queryClient.invalidateQueries({ queryKey: ["my_points"] });
@@ -144,6 +131,7 @@ function VaultPage() {
         toast.success(result.completed ? "الخزنة مفتوحة بالفعل!" : "إجابة صحيحة! كمل.");
       }
       setSelectedIndex(null);
+      await queryClient.invalidateQueries({ queryKey });
     } catch {
       toast.error("حصلت مشكلة أثناء تسجيل الإجابة. حاول مرة أخرى.");
     } finally {
@@ -157,9 +145,7 @@ function VaultPage() {
     data?.status === "locked" && data.lockedUntil
       ? Math.max(0, Date.parse(data.lockedUntil) - now)
       : 0;
-  const currentQuestion = data
-    ? data.questions.find((item) => !data.answeredQuestionIds.includes(item.id))
-    : undefined;
+  const currentQuestion = data?.questions[0];
 
   return (
     <div className="hero-surface min-h-screen overflow-x-hidden">

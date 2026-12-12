@@ -3,7 +3,9 @@ import {
   getVaultLockUntil,
   getVaultProgress,
   isVaultLocked,
+  isVaultLockMarker,
   VAULT_LOCKOUT_MS,
+  VAULT_LOCKOUT_QUESTION_ID,
   VAULT_QUESTION_COUNT,
   VAULT_REWARD_POINTS,
 } from "@/lib/vault-game.rules";
@@ -14,9 +16,17 @@ describe("vault game rules", () => {
     expect(VAULT_REWARD_POINTS).toBe(300);
   });
 
-  it("counts only distinct answered questions from the attempt", () => {
-    expect(getVaultProgress([1, 2, 3, 4, 5], [1, 2, 2, 9])).toBe(2);
-    expect(getVaultProgress([1, 2, 3, 4, 5], [1, 2, 3, 4, 5])).toBe(5);
+  it("calculates progress from the remaining unique questions", () => {
+    expect(getVaultProgress([1, 2, 3, 4, 5])).toBe(0);
+    expect(getVaultProgress([3, 4, 5])).toBe(2);
+    expect(getVaultProgress([5])).toBe(4);
+    expect(getVaultProgress([])).toBe(5);
+  });
+
+  it("recognizes only the dedicated lock marker", () => {
+    expect(isVaultLockMarker([VAULT_LOCKOUT_QUESTION_ID])).toBe(true);
+    expect(isVaultLockMarker([1, VAULT_LOCKOUT_QUESTION_ID])).toBe(false);
+    expect(isVaultLockMarker([])).toBe(false);
   });
 
   it("locks for exactly 24 hours after a wrong answer", () => {

@@ -2,13 +2,14 @@ export const VAULT_QUESTION_COUNT = 5;
 export const VAULT_REWARD_POINTS = 300;
 export const VAULT_LOCKOUT_MS = 24 * 60 * 60 * 1000;
 
-// Reserved only inside vault-game records.
+// A private marker stored only in test_attempts.question_ids.
 export const VAULT_LOCKOUT_QUESTION_ID = -2147483648;
-export const VAULT_REWARD_QUESTION_ID = -2147483647;
 
-export function getVaultProgress(questionIds: number[], answeredIds: number[]) {
-  const answered = new Set(answeredIds);
-  return [...new Set(questionIds)].filter((id) => answered.has(id)).length;
+export function getVaultProgress(remainingQuestionIds: number[]) {
+  const remaining = [...new Set(remainingQuestionIds)].filter(
+    (id) => id !== VAULT_LOCKOUT_QUESTION_ID,
+  ).length;
+  return Math.max(0, VAULT_QUESTION_COUNT - Math.min(VAULT_QUESTION_COUNT, remaining));
 }
 
 export function getVaultLockUntil(createdAt: string): string | null {
@@ -20,4 +21,8 @@ export function getVaultLockUntil(createdAt: string): string | null {
 export function isVaultLocked(createdAt: string, now = Date.now()) {
   const lockedUntil = getVaultLockUntil(createdAt);
   return lockedUntil !== null && Date.parse(lockedUntil) > now;
+}
+
+export function isVaultLockMarker(questionIds: number[]) {
+  return questionIds.length === 1 && questionIds[0] === VAULT_LOCKOUT_QUESTION_ID;
 }
