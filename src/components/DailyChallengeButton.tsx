@@ -105,8 +105,8 @@ export function DailyChallengeButton() {
               التحدي اليومي
             </DialogTitle>
             <DialogDescription>
-              سؤال واحد من المستوى الصعب من أي وحدة في المنهج. الإجابة الصحيحة تكسبك 20 نقطة.
-              مسموح بمحاولتين خاطئتين فقط في اليوم.
+              سؤال واحد من المستوى الصعب من أي وحدة في المنهج. الإجابة الصحيحة تكسبك 20 نقطة. مسموح
+              بمحاولتين خاطئتين فقط في اليوم.
             </DialogDescription>
           </DialogHeader>
 
@@ -141,7 +141,9 @@ export function DailyChallengeButton() {
               </div>
 
               <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-                <span className="font-medium text-muted-foreground">المحاولات الخاطئة المتبقية</span>
+                <span className="font-medium text-muted-foreground">
+                  المحاولات الخاطئة المتبقية
+                </span>
                 <span className="font-black tabular-nums text-primary">
                   {data.attemptsRemaining}/2
                 </span>
@@ -182,7 +184,10 @@ export function DailyChallengeButton() {
               </div>
 
               {wrongAnswer && (
-                <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                <p
+                  role="alert"
+                  className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
                   {data.locked
                     ? "إجابتان غير صحيحتين! انتهت محاولاتك في تحدي النهارده. جرّب سؤال جديد بكرة."
                     : "إجابة غير صحيحة! فاضلك محاولة واحدة بس."}

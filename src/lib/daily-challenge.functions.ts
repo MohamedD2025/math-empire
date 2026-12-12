@@ -71,10 +71,7 @@ async function getHardQuestions() {
       diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
     }),
   );
-  const reservedIds = new Set<number>([
-    DAILY_LOCKED_MARKER,
-    ...DAILY_WRONG_ATTEMPT_MARKERS,
-  ]);
+  const reservedIds = new Set<number>([DAILY_LOCKED_MARKER, ...DAILY_WRONG_ATTEMPT_MARKERS]);
   return [...HARD_BANK, ...teacherQuestions].filter(
     (question) =>
       !reservedIds.has(question.id) &&
@@ -89,11 +86,7 @@ function exactArrayFilter(ids: number[]) {
   return "{" + ids.join(",") + "}";
 }
 
-async function ensureDailyAttemptMarkers(
-  userId: string,
-  attemptId: string,
-  currentIds: number[],
-) {
+async function ensureDailyAttemptMarkers(userId: string, attemptId: string, currentIds: number[]) {
   let ids = currentIds;
   for (let retry = 0; retry < 3; retry += 1) {
     const normalized = addDailyAttemptMarkers(ids);
@@ -201,8 +194,9 @@ async function getOrCreateDailyChallenge(userId: string) {
 export const getDailyHardChallenge = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { question, completed, locked, attemptsRemaining } =
-      await getOrCreateDailyChallenge(context.userId);
+    const { question, completed, locked, attemptsRemaining } = await getOrCreateDailyChallenge(
+      context.userId,
+    );
     return {
       question: {
         id: question.id,
@@ -268,15 +262,19 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
 
     const question = challenge.question;
     if (question.options[question.answer] !== data.selected) {
+      const { data: currentAttempt, error: currentAttemptError } = await supabaseAdmin
+        .from("test_attempts")
+        .select("question_ids")
+        .eq("id", attemptId)
+        .eq("user_id", context.userId)
+        .single();
+      if (currentAttemptError || !currentAttempt) {
+        throw new Error("تعذّر تحميل حالة محاولاتك.");
+      }
       let currentIds = await ensureDailyAttemptMarkers(
         context.userId,
         attemptId,
-        (await supabaseAdmin
-          .from("test_attempts")
-          .select("question_ids")
-          .eq("id", attemptId)
-          .eq("user_id", context.userId)
-          .single()).data?.question_ids ?? [],
+        currentAttempt.question_ids,
       );
 
       for (let retry = 0; retry < 3; retry += 1) {

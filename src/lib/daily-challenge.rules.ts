@@ -2,10 +2,7 @@ export const DAILY_CHALLENGE_MAX_WRONG_ATTEMPTS = 2;
 export const DAILY_WRONG_ATTEMPT_MARKERS = [-2147483646, -2147483645] as const;
 export const DAILY_LOCKED_MARKER = -2147483644;
 
-const RESERVED_MARKERS = new Set<number>([
-  ...DAILY_WRONG_ATTEMPT_MARKERS,
-  DAILY_LOCKED_MARKER,
-]);
+const RESERVED_MARKERS = new Set<number>([...DAILY_WRONG_ATTEMPT_MARKERS, DAILY_LOCKED_MARKER]);
 
 export function addDailyAttemptMarkers(questionIds: number[]) {
   if (questionIds.length !== 1 || RESERVED_MARKERS.has(questionIds[0]!)) {
@@ -38,10 +35,7 @@ export function consumeDailyWrongAttempt(questionIds: number[]) {
   );
 
   if (remainingMarkers.length > 1) {
-    const updatedQuestionIds = [
-      questionId,
-      ...remainingMarkers.slice(1),
-    ];
+    const updatedQuestionIds = [questionId, ...remainingMarkers.slice(1)];
     return {
       questionIds: updatedQuestionIds,
       attemptsRemaining: remainingMarkers.length - 1,
