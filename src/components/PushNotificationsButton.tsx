@@ -4,10 +4,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/useSession";
 import { PUSH_SERVICE_WORKER_URL, VAPID_PUBLIC_KEY } from "@/lib/push-config";
-import {
-  removePushSubscription,
-  savePushSubscription,
-} from "@/lib/push-notifications.functions";
+import { removePushSubscription, savePushSubscription } from "@/lib/push-notifications.functions";
 import {
   Dialog,
   DialogContent,
@@ -90,10 +87,9 @@ export function PushNotificationsButton() {
 
     void (async () => {
       try {
-        const nextRegistration = await navigator.serviceWorker.register(
-          PUSH_SERVICE_WORKER_URL,
-          { scope: "/" },
-        );
+        const nextRegistration = await navigator.serviceWorker.register(PUSH_SERVICE_WORKER_URL, {
+          scope: "/",
+        });
         if (!active) return;
         setRegistration(nextRegistration);
 
@@ -136,7 +132,7 @@ export function PushNotificationsButton() {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, saveSubscription]);
 
   function closePrompt(status: "dismissed" | "denied" = "dismissed") {
     if (userId && !wasPromptHandled(userId)) rememberPrompt(userId, status);
@@ -166,9 +162,7 @@ export function PushNotificationsButton() {
 
       // Browser permission must be requested directly inside this user gesture.
       const permission =
-        Notification.permission === "granted"
-          ? "granted"
-          : await Notification.requestPermission();
+        Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
       if (permission !== "granted") {
         closePrompt("denied");
         toast.error(
