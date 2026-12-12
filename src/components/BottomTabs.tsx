@@ -19,12 +19,14 @@ import {
   Sparkles,
   FileText,
   BookMarked,
+  LockKeyhole,
 } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
 import { syncApplicationBadge } from "@/lib/push-notifications";
 
 const mainTabs = [
   { to: "/", label: "الاختبارات", icon: FileCheck, exact: true },
+  { to: "/vault", label: "الخزنة", icon: LockKeyhole },
   { to: "/lessons", label: "الدروس", icon: BookOpen },
   { to: "/mody", label: "MODY", icon: ModyIcon },
   { to: "/group-chat", label: "الدردشة", icon: MessagesSquare },

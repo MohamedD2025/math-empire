@@ -25,6 +25,7 @@ import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as TipsRouteImport } from './routes/tips'
 import { Route as TopStudentsRouteImport } from './routes/top-students'
 import { Route as VideosRouteImport } from './routes/videos'
+import { Route as VaultRouteImport } from './routes/vault'
 import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as ApiPublicCommunityAssistantRouteImport } from './routes/api/public/community-assistant'
@@ -109,6 +110,11 @@ const VideosRoute = VideosRouteImport.update({
   path: '/videos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VaultRoute = VaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileIndexRoute = ProfileIndexRouteImport.update({
   id: '/profile/',
   path: '/profile/',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/tips': typeof TipsRoute
   '/top-students': typeof TopStudentsRoute
   '/videos': typeof VideosRoute
+  '/vault': typeof VaultRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/tips': typeof TipsRoute
   '/top-students': typeof TopStudentsRoute
   '/videos': typeof VideosRoute
+  '/vault': typeof VaultRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/tips': typeof TipsRoute
   '/top-students': typeof TopStudentsRoute
   '/videos': typeof VideosRoute
+  '/vault': typeof VaultRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/profile/': typeof ProfileIndexRoute
   '/api/public/community-assistant': typeof ApiPublicCommunityAssistantRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/tips'
     | '/top-students'
     | '/videos'
+    | '/vault'
     | '/profile/$userId'
     | '/profile/'
     | '/api/public/community-assistant'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/tips'
     | '/top-students'
     | '/videos'
+    | '/vault'
     | '/profile/$userId'
     | '/profile'
     | '/api/public/community-assistant'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/tips'
     | '/top-students'
     | '/videos'
+    | '/vault'
     | '/profile/$userId'
     | '/profile/'
     | '/api/public/community-assistant'
@@ -273,6 +285,7 @@ export interface RootRouteChildren {
   TipsRoute: typeof TipsRoute
   TopStudentsRoute: typeof TopStudentsRoute
   VideosRoute: typeof VideosRoute
+  VaultRoute: typeof VaultRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   ApiPublicCommunityAssistantRoute: typeof ApiPublicCommunityAssistantRoute
@@ -392,6 +405,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VideosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vault': {
+      id: '/vault'
+      path: '/vault'
+      fullPath: '/vault'
+      preLoaderRoute: typeof VaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/': {
       id: '/profile/'
       path: '/profile'
@@ -433,6 +453,7 @@ const rootRouteChildren: RootRouteChildren = {
   TipsRoute: TipsRoute,
   TopStudentsRoute: TopStudentsRoute,
   VideosRoute: VideosRoute,
+  VaultRoute: VaultRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   ApiPublicCommunityAssistantRoute: ApiPublicCommunityAssistantRoute,
