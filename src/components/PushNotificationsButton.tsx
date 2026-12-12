@@ -241,14 +241,8 @@ export function PushNotificationsButton() {
           title="تفعيل إشعارات الجهاز"
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary disabled:opacity-50 sm:px-3"
         >
-          {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Bell className="h-4 w-4" />
-          )}
-          <span className="hidden sm:inline">
-            {busy ? "..." : "تفعيل الإشعارات"}
-          </span>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+          <span className="hidden sm:inline">{busy ? "..." : "تفعيل الإشعارات"}</span>
         </button>
       ) : null}
 
@@ -279,11 +273,7 @@ export function PushNotificationsButton() {
             disabled={busy}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-md transition-opacity disabled:opacity-60"
           >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Bell className="h-4 w-4" />
-            )}
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
             {busy ? "جارٍ التفعيل..." : "تفعيل الإشعارات"}
           </button>
           <button
