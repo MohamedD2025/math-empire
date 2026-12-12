@@ -296,8 +296,8 @@ function ExamPage() {
               </div>
               <div className="sm:col-span-3">
                 <p className="text-center text-xs leading-6 text-blue-100/70">
-                  الوقت يبدأ مع بدء الامتحان، ويتوقف الحل تلقائيًا عند وصول العداد إلى صفر.
-                  تقدر تتنقل بين الأسئلة، وإجاباتك بتتحفظ على نفس الجهاز.
+                  الوقت يبدأ مع بدء الامتحان، ويتوقف الحل تلقائيًا عند وصول العداد إلى صفر. تقدر
+                  تتنقل بين الأسئلة، وإجاباتك بتتحفظ على نفس الجهاز.
                 </p>
                 <button
                   type="button"
@@ -525,8 +525,7 @@ function ExamPage() {
               <p className="mt-3 text-xs text-muted-foreground">
                 {exam.finishReason === "time"
                   ? "انتهى الوقت وتم إغلاق الامتحان تلقائيًا."
-                  : "تم تسليم الامتحان بنجاح."}
-                {" "}
+                  : "تم تسليم الامتحان بنجاح."}{" "}
                 مدة الحل (دقيقة:ثانية): {formatClock(elapsedSeconds)}.
               </p>
               <div className="mt-6 grid grid-cols-3 gap-2">
