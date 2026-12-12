@@ -3,6 +3,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { HARD_BANK } from "@/lib/test-bank";
 import { mapTeacherQuestionForTest } from "@/lib/test-question-pool";
+import {
+  addDailyAttemptMarkers,
+  consumeDailyWrongAttempt,
+  getDailyAttemptsRemaining,
+  isDailyChallengeLocked,
+  DAILY_LOCKED_MARKER,
+  DAILY_WRONG_ATTEMPT_MARKERS,
+} from "@/lib/daily-challenge.rules";
 
 function cairoDateKey() {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -12,10 +20,9 @@ function cairoDateKey() {
     day: "2-digit",
   }).formatToParts(new Date());
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  return part("year") + "-" + part("month") + "-" + part("day");
 }
 
-/** A stable, private attempt ID makes opening the challenge idempotent across tabs/devices. */
 async function dailyAttemptId(userId: string, date: string) {
   const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!secret) throw new Error("تعذّر تجهيز التحدي اليومي حاليًا.");
@@ -30,14 +37,24 @@ async function dailyAttemptId(userId: string, date: string) {
     await crypto.subtle.sign(
       "HMAC",
       key,
-      new TextEncoder().encode(`daily-hard-v1:${userId}:${date}`),
+      new TextEncoder().encode("daily-hard-v1:" + userId + ":" + date),
     ),
   );
   const bytes = signature.slice(0, 16);
   bytes[6] = (bytes[6]! & 0x0f) | 0x50;
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return (
+    hex.slice(0, 8) +
+    "-" +
+    hex.slice(8, 12) +
+    "-" +
+    hex.slice(12, 16) +
+    "-" +
+    hex.slice(16, 20) +
+    "-" +
+    hex.slice(20)
+  );
 }
 
 async function getHardQuestions() {
@@ -54,8 +71,13 @@ async function getHardQuestions() {
       diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
     }),
   );
+  const reservedIds = new Set<number>([
+    DAILY_LOCKED_MARKER,
+    ...DAILY_WRONG_ATTEMPT_MARKERS,
+  ]);
   return [...HARD_BANK, ...teacherQuestions].filter(
     (question) =>
+      !reservedIds.has(question.id) &&
       question.options.length >= 2 &&
       Number.isInteger(question.answer) &&
       question.answer >= 0 &&
@@ -63,10 +85,52 @@ async function getHardQuestions() {
   );
 }
 
+function exactArrayFilter(ids: number[]) {
+  return "{" + ids.join(",") + "}";
+}
+
+async function ensureDailyAttemptMarkers(
+  userId: string,
+  attemptId: string,
+  currentIds: number[],
+) {
+  let ids = currentIds;
+  for (let retry = 0; retry < 3; retry += 1) {
+    const normalized = addDailyAttemptMarkers(ids);
+    if (normalized.length === ids.length) return ids;
+
+    const { data: updated, error } = await (
+      await import("@/integrations/supabase/client.server")
+    ).supabaseAdmin
+      .from("test_attempts")
+      .update({ question_ids: normalized })
+      .eq("id", attemptId)
+      .eq("user_id", userId)
+      .eq("level", "hard")
+      .filter("question_ids", "eq", exactArrayFilter(ids))
+      .select("question_ids")
+      .maybeSingle();
+
+    if (error) throw new Error("تعذّر تجهيز محاولات التحدي اليومي.");
+    if (updated) return updated.question_ids;
+
+    const { data: latest, error: latestError } = await (
+      await import("@/integrations/supabase/client.server")
+    ).supabaseAdmin
+      .from("test_attempts")
+      .select("question_ids")
+      .eq("id", attemptId)
+      .eq("user_id", userId)
+      .single();
+    if (latestError || !latest) throw new Error("تعذّر تحديث حالة التحدي اليومي.");
+    ids = latest.question_ids;
+  }
+  throw new Error("تعذّر مزامنة محاولات التحدي. حدّث الصفحة وحاول مرة أخرى.");
+}
+
 async function getOrCreateDailyChallenge(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const date = cairoDateKey();
-  const attemptId = await dailyAttemptId(userId, date);
+  const attemptId = await dailyAttemptId(userId, cairoDateKey());
   let { data: attempt, error } = await supabaseAdmin
     .from("test_attempts")
     .select("id, user_id, level, question_ids")
@@ -84,7 +148,6 @@ async function getOrCreateDailyChallenge(userId: string) {
       level: "hard",
       question_ids: [chosen.id],
     });
-    // A simultaneous request for the same user/day may have created the row first.
     if (insertError && insertError.code !== "23505") {
       throw new Error("تعذّر إنشاء التحدي اليومي.");
     }
@@ -98,10 +161,21 @@ async function getOrCreateDailyChallenge(userId: string) {
     if (error || !attempt) throw new Error("تعذّر تجهيز سؤال التحدي اليومي.");
   }
 
-  if (attempt.user_id !== userId || attempt.level !== "hard" || attempt.question_ids.length !== 1) {
+  if (
+    attempt.user_id !== userId ||
+    attempt.level !== "hard" ||
+    attempt.question_ids.length < 1 ||
+    attempt.question_ids.length > 3
+  ) {
     throw new Error("بيانات التحدي اليومي غير صالحة.");
   }
+
   const questionId = attempt.question_ids[0]!;
+  const questionIds = await ensureDailyAttemptMarkers(userId, attemptId, attempt.question_ids);
+  if (questionIds[0] !== questionId || questionIds.length > 3) {
+    throw new Error("بيانات محاولات التحدي اليومي غير صالحة.");
+  }
+
   const questions = await getHardQuestions();
   const question = questions.find((item) => item.id === questionId);
   if (!question) throw new Error("السؤال اليومي لم يعد متاحًا. حاول تحديث الصفحة.");
@@ -114,17 +188,21 @@ async function getOrCreateDailyChallenge(userId: string) {
     .maybeSingle();
   if (completedError) throw new Error("تعذّر التحقق من حالة التحدي.");
 
+  const locked = isDailyChallengeLocked(questionIds);
   return {
     attemptId,
     question,
     completed: Boolean(completedRow),
+    locked,
+    attemptsRemaining: getDailyAttemptsRemaining(questionIds),
   };
 }
 
 export const getDailyHardChallenge = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { question, completed } = await getOrCreateDailyChallenge(context.userId);
+    const { question, completed, locked, attemptsRemaining } =
+      await getOrCreateDailyChallenge(context.userId);
     return {
       question: {
         id: question.id,
@@ -134,6 +212,8 @@ export const getDailyHardChallenge = createServerFn({ method: "GET" })
         diagrams: question.diagrams ?? [],
       },
       completed,
+      locked,
+      attemptsRemaining,
       reward: 20,
     };
   });
@@ -150,29 +230,108 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const attemptId = await dailyAttemptId(context.userId, cairoDateKey());
-    const { data: attempt, error: attemptError } = await supabaseAdmin
-      .from("test_attempts")
-      .select("id, user_id, level, question_ids")
-      .eq("id", attemptId)
-      .maybeSingle();
+    const challenge = await getOrCreateDailyChallenge(context.userId);
+    const attemptId = challenge.attemptId;
 
-    if (
-      attemptError ||
-      !attempt ||
-      attempt.user_id !== context.userId ||
-      attempt.level !== "hard" ||
-      attempt.question_ids.length !== 1 ||
-      attempt.question_ids[0] !== data.questionId
-    ) {
-      return { correct: false, completed: false, awarded: 0, total: null as number | null };
+    if (challenge.question.id !== data.questionId) {
+      return {
+        correct: false,
+        completed: false,
+        locked: challenge.locked,
+        attemptsRemaining: challenge.attemptsRemaining,
+        awarded: 0,
+        total: null as number | null,
+      };
     }
 
-    const questions = await getHardQuestions();
-    const question = questions.find((item) => item.id === data.questionId);
-    if (!question) throw new Error("السؤال لم يعد متاحًا.");
+    if (challenge.completed) {
+      return {
+        correct: true,
+        completed: true,
+        locked: false,
+        attemptsRemaining: challenge.attemptsRemaining,
+        awarded: 0,
+        total: null as number | null,
+      };
+    }
+
+    if (challenge.locked) {
+      return {
+        correct: false,
+        completed: false,
+        locked: true,
+        attemptsRemaining: 0,
+        awarded: 0,
+        total: null as number | null,
+      };
+    }
+
+    const question = challenge.question;
     if (question.options[question.answer] !== data.selected) {
-      return { correct: false, completed: false, awarded: 0, total: null as number | null };
+      let currentIds = await ensureDailyAttemptMarkers(
+        context.userId,
+        attemptId,
+        (await supabaseAdmin
+          .from("test_attempts")
+          .select("question_ids")
+          .eq("id", attemptId)
+          .eq("user_id", context.userId)
+          .single()).data?.question_ids ?? [],
+      );
+
+      for (let retry = 0; retry < 3; retry += 1) {
+        if (currentIds[0] !== data.questionId || isDailyChallengeLocked(currentIds)) {
+          return {
+            correct: false,
+            completed: false,
+            locked: isDailyChallengeLocked(currentIds),
+            attemptsRemaining: getDailyAttemptsRemaining(currentIds),
+            awarded: 0,
+            total: null as number | null,
+          };
+        }
+
+        const next = consumeDailyWrongAttempt(currentIds);
+        const { data: updated, error } = await supabaseAdmin
+          .from("test_attempts")
+          .update({ question_ids: next.questionIds })
+          .eq("id", attemptId)
+          .eq("user_id", context.userId)
+          .eq("level", "hard")
+          .filter("question_ids", "eq", exactArrayFilter(currentIds))
+          .select("question_ids")
+          .maybeSingle();
+
+        if (error) throw new Error("تعذّر تسجيل المحاولة الخاطئة.");
+        if (updated) {
+          return {
+            correct: false,
+            completed: false,
+            locked: next.locked,
+            attemptsRemaining: next.attemptsRemaining,
+            awarded: 0,
+            total: null as number | null,
+          };
+        }
+
+        const { data: latest, error: latestError } = await supabaseAdmin
+          .from("test_attempts")
+          .select("question_ids")
+          .eq("id", attemptId)
+          .eq("user_id", context.userId)
+          .single();
+        if (latestError || !latest) throw new Error("تعذّر تحديث حالة محاولاتك.");
+        currentIds = latest.question_ids;
+      }
+
+      return {
+        correct: false,
+        completed: false,
+        locked: isDailyChallengeLocked(currentIds),
+        attemptsRemaining: getDailyAttemptsRemaining(currentIds),
+        awarded: 0,
+        total: null as number | null,
+      };
     }
 
     const { data: existing, error: existingError } = await supabaseAdmin
@@ -183,7 +342,14 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existingError) throw new Error("تعذّر التحقق من إجابتك.");
     if (existing) {
-      return { correct: true, completed: true, awarded: 0, total: null as number | null };
+      return {
+        correct: true,
+        completed: true,
+        locked: false,
+        attemptsRemaining: challenge.attemptsRemaining,
+        awarded: 0,
+        total: null as number | null,
+      };
     }
 
     const { error: insertError } = await supabaseAdmin.from("answered_questions").insert({
@@ -193,11 +359,21 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
       level: "hard",
     });
     if (insertError?.code === "23505") {
-      return { correct: true, completed: true, awarded: 0, total: null as number | null };
+      return {
+        correct: true,
+        completed: true,
+        locked: false,
+        attemptsRemaining: challenge.attemptsRemaining,
+        awarded: 0,
+        total: null as number | null,
+      };
     }
     if (insertError) throw new Error("تعذّر تسجيل إكمال التحدي.");
 
-    const claims = context.claims as { email?: string; user_metadata?: { username?: string } };
+    const claims = context.claims as {
+      email?: string;
+      user_metadata?: { username?: string };
+    };
     const username = claims.user_metadata?.username || claims.email?.split("@")[0] || "Member";
     const { data: total, error: awardError } = await supabaseAdmin.rpc("award_points", {
       _attempt_id: attemptId,
@@ -207,7 +383,6 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
       _username: username,
     });
     if (awardError) {
-      // Allow a retry if the points operation failed before it was committed.
       await supabaseAdmin
         .from("answered_questions")
         .delete()
@@ -217,5 +392,12 @@ export const submitDailyHardChallenge = createServerFn({ method: "POST" })
       throw new Error("تعذّر إضافة نقاط التحدي. حاول مرة أخرى.");
     }
 
-    return { correct: true, completed: true, awarded: 20, total: total as number };
+    return {
+      correct: true,
+      completed: true,
+      locked: false,
+      attemptsRemaining: challenge.attemptsRemaining,
+      awarded: 20,
+      total: total as number,
+    };
   });

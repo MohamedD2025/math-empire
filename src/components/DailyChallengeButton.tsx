@@ -24,9 +24,10 @@ export function DailyChallengeButton() {
   const queryClient = useQueryClient();
   const loadChallenge = useServerFn(getDailyHardChallenge);
   const submitAnswer = useServerFn(submitDailyHardChallenge);
+  const queryKey = ["daily-hard-challenge", session?.user.id] as const;
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["daily-hard-challenge", session?.user.id],
+    queryKey,
     queryFn: () => loadChallenge(),
     enabled: Boolean(session),
     staleTime: 60_000,
@@ -41,7 +42,7 @@ export function DailyChallengeButton() {
   }
 
   async function submit() {
-    if (!data?.question || selected === null || submitting || data.completed) return;
+    if (!data?.question || selected === null || submitting || data.completed || data.locked) return;
     setSubmitting(true);
     setWrongAnswer(false);
     try {
@@ -51,16 +52,22 @@ export function DailyChallengeButton() {
           selected: data.question.options[selected] ?? "",
         },
       });
+
+      queryClient.setQueryData(queryKey, {
+        ...data,
+        completed: result.completed,
+        locked: result.locked,
+        attemptsRemaining: result.attemptsRemaining,
+      });
+
       if (result.correct && result.completed) {
-        queryClient.setQueryData(["daily-hard-challenge", session?.user.id], {
-          ...data,
-          completed: true,
-        });
+        setSelected(null);
         await queryClient.invalidateQueries({ queryKey: ["my_points"] });
         if (result.awarded > 0) {
           toast.success("برافو! كسبت 20 نقطة من التحدي اليومي.");
         }
       } else {
+        setSelected(null);
         setWrongAnswer(true);
       }
     } catch {
@@ -99,6 +106,7 @@ export function DailyChallengeButton() {
             </DialogTitle>
             <DialogDescription>
               سؤال واحد من المستوى الصعب من أي وحدة في المنهج. الإجابة الصحيحة تكسبك 20 نقطة.
+              مسموح بمحاولتين خاطئتين فقط في اليوم.
             </DialogDescription>
           </DialogHeader>
 
@@ -132,6 +140,13 @@ export function DailyChallengeButton() {
                 </span>
               </div>
 
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+                <span className="font-medium text-muted-foreground">المحاولات الخاطئة المتبقية</span>
+                <span className="font-black tabular-nums text-primary">
+                  {data.attemptsRemaining}/2
+                </span>
+              </div>
+
               <div className="rounded-xl border border-border bg-card/70 p-4 text-base leading-8">
                 <QuestionText text={data.question.text} />
                 <QuestionDiagrams diagrams={data.question.diagrams} />
@@ -144,16 +159,17 @@ export function DailyChallengeButton() {
                     type="button"
                     role="radio"
                     aria-checked={selected === index}
-                    disabled={data.completed || submitting}
+                    disabled={data.completed || data.locked || submitting}
                     onClick={() => {
                       setSelected(index);
                       setWrongAnswer(false);
                     }}
-                    className={`flex w-full items-start gap-3 rounded-lg border p-3 text-start text-sm transition-colors disabled:cursor-default ${
-                      selected === index
+                    className={
+                      "flex w-full items-start gap-3 rounded-lg border p-3 text-start text-sm transition-colors disabled:cursor-default " +
+                      (selected === index
                         ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
+                        : "border-border bg-background hover:border-primary/50")
+                    }
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current text-xs font-semibold">
                       {String.fromCharCode(65 + index)}
@@ -166,11 +182,10 @@ export function DailyChallengeButton() {
               </div>
 
               {wrongAnswer && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                >
-                  إجابة غير صحيحة، حاول مرة تانية.
+                <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {data.locked
+                    ? "إجابتان غير صحيحتين! انتهت محاولاتك في تحدي النهارده. جرّب سؤال جديد بكرة."
+                    : "إجابة غير صحيحة! فاضلك محاولة واحدة بس."}
                 </p>
               )}
 
@@ -178,6 +193,10 @@ export function DailyChallengeButton() {
                 <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-500">
                   <CheckCircle2 className="h-5 w-5" />
                   <span>أكملت تحدي النهارده وحصلت على مكافأتك. التحدي الجديد بكرة!</span>
+                </div>
+              ) : data.locked ? (
+                <div className="rounded-lg bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive">
+                  استهلكت المحاولتين المتاحتين. التحدي الجديد متاح بكرة.
                 </div>
               ) : (
                 <button
