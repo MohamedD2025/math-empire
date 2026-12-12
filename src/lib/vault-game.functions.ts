@@ -402,7 +402,7 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
           lockedUntil: null,
           progress: getVaultProgress(attempt.question_ids),
           completed:
-        isVaultCompletedMarker(attempt.question_ids) || attempt.question_ids.length === 0,
+            isVaultCompletedMarker(attempt.question_ids) || attempt.question_ids.length === 0,
           awarded: 0,
         };
       }
