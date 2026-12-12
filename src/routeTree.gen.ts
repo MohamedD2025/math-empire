@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CommunityRouteImport } from './routes/community'
+import { Route as ComprehensiveExamRouteImport } from './routes/comprehensive-exam'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as GroupChatRouteImport } from './routes/group-chat'
 import { Route as HistoryRouteImport } from './routes/history'
@@ -48,6 +49,11 @@ const AuthRoute = AuthRouteImport.update({
 const CommunityRoute = CommunityRouteImport.update({
   id: '/community',
   path: '/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComprehensiveExamRoute = ComprehensiveExamRouteImport.update({
+  id: '/comprehensive-exam',
+  path: '/comprehensive-exam',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeedbackRoute = FeedbackRouteImport.update({
@@ -137,6 +143,8 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/community': typeof CommunityRoute
+  '/comprehensive-exam': typeof ComprehensiveExamRoute
+  '/comprehensive-exam': typeof ComprehensiveExamRoute
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
@@ -273,6 +281,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   CommunityRoute: typeof CommunityRoute
+  ComprehensiveExamRoute: typeof ComprehensiveExamRoute
   FeedbackRoute: typeof FeedbackRoute
   GroupChatRoute: typeof GroupChatRoute
   HistoryRoute: typeof HistoryRoute
@@ -312,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comprehensive-exam': {
+      id: '/comprehensive-exam'
+      path: '/comprehensive-exam'
+      fullPath: '/comprehensive-exam'
+      preLoaderRoute: typeof ComprehensiveExamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/community': {

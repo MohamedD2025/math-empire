@@ -49,6 +49,16 @@ describe("App routing", () => {
     expect(router.routesByPath["/vault"]).toBeDefined();
   });
 
+  it("registers the comprehensive exam beside the main app routes", () => {
+    const router = createRouter({
+      routeTree,
+      context: { queryClient: new QueryClient() },
+      history: createMemoryHistory({ initialEntries: ["/comprehensive-exam"] }),
+    });
+
+    expect(router.routesByPath["/comprehensive-exam"]).toBeDefined();
+  });
+
   it("renders the not-found route", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 

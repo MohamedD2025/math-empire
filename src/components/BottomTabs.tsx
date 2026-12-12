@@ -20,6 +20,7 @@ import {
   FileText,
   BookMarked,
   Landmark,
+  Timer,
 } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
 import { syncApplicationBadge } from "@/lib/push-notifications";
@@ -40,6 +41,7 @@ const moreTabs = [
   { to: "/videos", label: "الفيديوهات", icon: Video },
   { to: "/important-points", label: "أهم 50 نقطة", icon: BookMarked },
   { to: "/community", label: "المجتمع", icon: Users },
+  { to: "/comprehensive-exam", label: "الامتحان الشامل", icon: Timer },
   { to: "/history", label: "السجل", icon: History },
   { to: "/feedback", label: "ملاحظات", icon: Lightbulb },
   { to: "/teacher", label: "المدرس", icon: GraduationCap },
