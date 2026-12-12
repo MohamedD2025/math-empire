@@ -25,13 +25,13 @@ import { VAULT_QUESTION_COUNT, VAULT_REWARD_POINTS } from "@/lib/vault-game.rule
 export const Route = createFileRoute("/vault")({
   head: () => ({
     meta: [
-      { title: "فك شفرة الخزنة | Math Empire" },
+      { title: "البنك | Math Empire" },
       {
         name: "description",
-        content: "حل خمسة أسئلة رياضيات صعبة وافتح الخزنة لتحصل على 300 نقطة.",
+        content: "حل خمسة أسئلة رياضيات صعبة وافتح البنك لتحصل على 300 نقطة.",
       },
-      { property: "og:title", content: "فك شفرة الخزنة | Math Empire" },
-      { property: "og:description", content: "خمسة أسئلة صعبة تفصلك عن مكافأة 300 نقطة." },
+      { property: "og:title", content: "البنك | Math Empire" },
+      { property: "og:description", content: "خمسة أسئلة صعبة تفصلك عن مكافأة 300 نقطة من البنك." },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex, nofollow" },
     ],
@@ -89,7 +89,7 @@ function VaultPage() {
 
   useEffect(() => {
     if (!data?.rewardedNow) return;
-    toast.success("الخزنة اتفتحت! كسبت 300 نقطة هدية.");
+    toast.success("البنك اتفتح! كسبت 300 نقطة هدية.");
     void queryClient.invalidateQueries({ queryKey: ["my_points"] });
     void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
   }, [data?.rewardedNow, queryClient]);
@@ -113,7 +113,7 @@ function VaultPage() {
             ? { ...previous, status: "locked" as const, lockedUntil: result.lockedUntil }
             : previous,
         );
-        toast.error("إجابة غير صحيحة! الخزنة اتقفلت لمدة 24 ساعة.");
+        toast.error("إجابة غير صحيحة! البنك اتقفل لمدة 24 ساعة.");
         setSelectedIndex(null);
         return;
       }
@@ -124,11 +124,11 @@ function VaultPage() {
       }
 
       if (result.awarded > 0) {
-        toast.success("مبروك! فتحت الخزنة وكسبت 300 نقطة.");
+        toast.success("مبروك! فتحت البنك وكسبت 300 نقطة.");
         await queryClient.invalidateQueries({ queryKey: ["my_points"] });
         await queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
       } else {
-        toast.success(result.completed ? "الخزنة مفتوحة بالفعل!" : "إجابة صحيحة! كمل.");
+        toast.success(result.completed ? "البنك مفتوح بالفعل!" : "إجابة صحيحة! كمل.");
       }
       setSelectedIndex(null);
       await queryClient.invalidateQueries({ queryKey });
@@ -161,13 +161,13 @@ function VaultPage() {
                 تحدي Math Empire
               </div>
               <h1 className="mt-4 text-3xl font-black leading-tight text-white sm:text-4xl">
-                فك شفرة الخزنة
+                افتح البنك
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-7 text-blue-100/85 sm:text-base">
-                خمس مسائل من المستوى الصعب. جاوب صح وافتح الخزنة وخد مكافأة 300 نقطة.
+                خمس مسائل من المستوى الصعب. جاوب صح وافتح البنك وخد مكافأة 300 نقطة.
               </p>
               <p className="mt-2 text-xs text-blue-100/65">
-                الأسئلة بتتجدد يوميًا، وأي إجابة غلط تقفل الخزنة لمدة 24 ساعة.
+                الأسئلة بتتجدد يوميًا، وأي إجابة غلط تقفل البنك لمدة 24 ساعة.
               </p>
 
               <div className="mt-6 grid grid-cols-3 gap-2">
@@ -192,7 +192,7 @@ function VaultPage() {
             <div className="order-1 relative mx-auto flex w-full max-w-[420px] items-center justify-center px-3 pt-3 md:order-2 md:max-w-none md:px-3 md:py-4">
               <img
                 src="/vault-hero.webp"
-                alt="خزنة ملكية ذهبية تنتظر فتحها"
+                alt="باب البنك الذهبي ينتظر فتحه"
                 width={320}
                 height={268}
                 fetchPriority="high"
@@ -207,7 +207,7 @@ function VaultPage() {
         <section className="mt-6 rounded-3xl border border-border/80 bg-card/75 p-4 shadow-lg backdrop-blur sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold sm:text-xl">مهمتك لفتح الخزنة</h2>
+              <h2 className="text-lg font-bold sm:text-xl">مهمتك لفتح البنك</h2>
               <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
                 لازم تجاوب عن الخمسة أسئلة صح من غير أي خطأ.
               </p>
@@ -220,12 +220,12 @@ function VaultPage() {
           {isLoading || (!data && !isError) ? (
             <div className="flex min-h-56 flex-col items-center justify-center gap-3 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-amber-400" />
-              <p className="text-sm text-muted-foreground">بنجهّز أسئلة الخزنة...</p>
+              <p className="text-sm text-muted-foreground">بنجهّز أسئلة البنك...</p>
             </div>
           ) : isError || !data ? (
             <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
               <LockKeyhole className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm text-destructive">تعذّر تحميل لعبة الخزنة.</p>
+              <p className="text-sm text-destructive">تعذّر تحميل البنك.</p>
               <button
                 type="button"
                 onClick={() => void refetch()}
@@ -240,9 +240,9 @@ function VaultPage() {
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-300/25 bg-rose-400/10 text-rose-300">
                 <LockKeyhole className="h-8 w-8" />
               </div>
-              <h3 className="mt-4 text-xl font-bold text-rose-100">الخزنة اتقفلت مؤقتًا</h3>
+              <h3 className="mt-4 text-xl font-bold text-rose-100">البنك اتقفل مؤقتًا</h3>
               <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-rose-100/75">
-                حصلت إجابة غير صحيحة. تقدر تحاول تفتح الخزنة مرة تانية بعد انتهاء مدة القفل.
+                حصلت إجابة غير صحيحة. تقدر تحاول تفتح البنك مرة تانية بعد انتهاء مدة القفل.
               </p>
               {remainingMilliseconds > 0 ? (
                 <div className="mx-auto mt-5 max-w-xs rounded-2xl border border-rose-300/20 bg-black/25 px-4 py-4">
@@ -275,7 +275,7 @@ function VaultPage() {
                 <span className="text-xs font-bold tracking-wide">MISSION COMPLETE</span>
                 <Sparkles className="h-4 w-4" />
               </div>
-              <h3 className="mt-2 text-2xl font-black text-white">مبروك! فتحت الخزنة</h3>
+              <h3 className="mt-2 text-2xl font-black text-white">مبروك! فتحت البنك</h3>
               <p className="mt-2 text-sm text-blue-100/75">
                 أثبت إنك قدّ التحدي وحصلت على مكافأتك.
               </p>
@@ -296,7 +296,7 @@ function VaultPage() {
                   {data.progress}/{VAULT_QUESTION_COUNT} مكتمل
                 </span>
               </div>
-              <div className="mt-3 flex gap-2" aria-label="تقدمك في الخزنة">
+              <div className="mt-3 flex gap-2" aria-label="تقدمك في البنك">
                 {Array.from({ length: VAULT_QUESTION_COUNT }, (_, index) => (
                   <div
                     key={index}
