@@ -51,11 +51,6 @@ const CommunityRoute = CommunityRouteImport.update({
   path: '/community',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ComprehensiveExamRoute = ComprehensiveExamRouteImport.update({
-  id: '/comprehensive-exam',
-  path: '/comprehensive-exam',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const FeedbackRoute = FeedbackRouteImport.update({
   id: '/feedback',
   path: '/feedback',
@@ -121,6 +116,11 @@ const VaultRoute = VaultRouteImport.update({
   path: '/vault',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComprehensiveExamRoute = ComprehensiveExamRouteImport.update({
+  id: '/comprehensive-exam',
+  path: '/comprehensive-exam',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileIndexRoute = ProfileIndexRouteImport.update({
   id: '/profile/',
   path: '/profile/',
@@ -144,7 +144,6 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/community': typeof CommunityRoute
   '/comprehensive-exam': typeof ComprehensiveExamRoute
-  '/comprehensive-exam': typeof ComprehensiveExamRoute
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
@@ -167,6 +166,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/community': typeof CommunityRoute
+  '/comprehensive-exam': typeof ComprehensiveExamRoute
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
@@ -190,6 +190,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/community': typeof CommunityRoute
+  '/comprehensive-exam': typeof ComprehensiveExamRoute
   '/feedback': typeof FeedbackRoute
   '/group-chat': typeof GroupChatRoute
   '/history': typeof HistoryRoute
@@ -214,6 +215,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/community'
+    | '/comprehensive-exam'
     | '/feedback'
     | '/group-chat'
     | '/history'
@@ -236,6 +238,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/community'
+    | '/comprehensive-exam'
     | '/feedback'
     | '/group-chat'
     | '/history'
@@ -258,6 +261,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/community'
+    | '/comprehensive-exam'
     | '/feedback'
     | '/group-chat'
     | '/history'
@@ -323,18 +327,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/comprehensive-exam': {
-      id: '/comprehensive-exam'
-      path: '/comprehensive-exam'
-      fullPath: '/comprehensive-exam'
-      preLoaderRoute: typeof ComprehensiveExamRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/community': {
       id: '/community'
       path: '/community'
       fullPath: '/community'
       preLoaderRoute: typeof CommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comprehensive-exam': {
+      id: '/comprehensive-exam'
+      path: '/comprehensive-exam'
+      fullPath: '/comprehensive-exam'
+      preLoaderRoute: typeof ComprehensiveExamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feedback': {
