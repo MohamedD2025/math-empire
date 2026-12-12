@@ -27,6 +27,7 @@ import { syncApplicationBadge } from "@/lib/push-notifications";
 
 const mainTabs = [
   { to: "/", label: "الاختبارات", icon: FileCheck, exact: true },
+  { to: "/comprehensive-exam", label: "امتحان بمؤقت", icon: Timer },
   { to: "/vault", label: "البنك", icon: Landmark },
   { to: "/lessons", label: "الدروس", icon: BookOpen },
   { to: "/mody", label: "MODY", icon: ModyIcon },
@@ -41,7 +42,6 @@ const moreTabs = [
   { to: "/videos", label: "الفيديوهات", icon: Video },
   { to: "/important-points", label: "أهم 50 نقطة", icon: BookMarked },
   { to: "/community", label: "المجتمع", icon: Users },
-  { to: "/comprehensive-exam", label: "الامتحان الشامل", icon: Timer },
   { to: "/history", label: "السجل", icon: History },
   { to: "/feedback", label: "ملاحظات", icon: Lightbulb },
   { to: "/teacher", label: "المدرس", icon: GraduationCap },
@@ -184,7 +184,13 @@ export function BottomTabs() {
                   </span>
                 ) : null}
               </span>
-              <span className="max-w-full overflow-visible whitespace-nowrap leading-[1.6] pb-1">
+              <span
+                className={
+                  to === "/comprehensive-exam"
+                    ? "max-w-full whitespace-normal text-center text-[8px] leading-tight sm:text-[11px] sm:leading-[1.6]"
+                    : "max-w-full overflow-visible whitespace-nowrap leading-[1.6] pb-1"
+                }
+              >
                 {label}
               </span>
             </Link>

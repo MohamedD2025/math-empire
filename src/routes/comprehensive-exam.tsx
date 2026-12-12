@@ -190,7 +190,7 @@ function ExamPage() {
       setRemainingSeconds(COMPREHENSIVE_EXAM_DURATION_SECONDS);
       setConfirmFinish(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذّر تجهيز الامتحان الشامل.");
+      toast.error(error instanceof Error ? error.message : "تعذّر تجهيز امتحان بمؤقت.");
     } finally {
       setStarting(false);
     }
@@ -250,7 +250,7 @@ function ExamPage() {
   if (loading || !session || restoredUserId !== userId) {
     return (
       <main className="hero-surface flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-8 w-8 animate-spin text-amber-300" />
       </main>
     );
   }
@@ -259,20 +259,20 @@ function ExamPage() {
     <div className="hero-surface min-h-screen overflow-x-hidden">
       <AppHeader />
       <main dir="rtl" className="mx-auto max-w-5xl px-4 py-6 text-start sm:px-5 sm:py-10">
-        <section className="relative isolate overflow-hidden rounded-[28px] border border-primary/20 bg-[radial-gradient(ellipse_at_85%_10%,rgba(59,130,246,0.28),transparent_46%),linear-gradient(135deg,#07112f_0%,#101c4a_55%,#101a35_100%)] p-5 shadow-[0_24px_70px_rgba(3,8,30,0.38)] sm:p-8">
-          <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-cyan-400/10 blur-3xl" />
+        <section className="relative isolate overflow-hidden rounded-[28px] border border-amber-400/25 bg-[radial-gradient(ellipse_at_85%_10%,rgba(218,165,32,0.28),transparent_46%),linear-gradient(135deg,#07112f_0%,#101c4a_55%,#101a35_100%)] p-5 shadow-[0_24px_70px_rgba(3,8,30,0.38)] sm:p-8">
+          <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
           <div className="relative flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-blue-300/10 px-3 py-1.5 text-xs font-bold text-blue-100">
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/25 bg-amber-300/10 px-3 py-1.5 text-xs font-bold text-amber-100">
                 <BookOpenCheck className="h-4 w-4" />
                 مراجعة من بنك الأسئلة بالكامل
               </div>
-              <h1 className="mt-4 text-3xl font-black text-white sm:text-4xl">الامتحان الشامل</h1>
-              <p className="mt-3 text-sm leading-7 text-blue-100/80 sm:text-base">
+              <h1 className="mt-4 text-3xl font-black text-white sm:text-4xl">امتحان بمؤقت</h1>
+              <p className="mt-3 text-sm leading-7 text-amber-100/85 sm:text-base">
                 24 سؤالًا متنوعًا من الوحدات الأربعة والمستويات الثلاثة، في 30 دقيقة.
               </p>
             </div>
-            <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-blue-200/20 bg-blue-300/10 text-blue-100">
+            <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-amber-200/25 bg-amber-300/10 text-amber-100">
               <Timer className="h-10 w-10" />
             </div>
           </div>
@@ -280,22 +280,22 @@ function ExamPage() {
           {!exam ? (
             <div className="relative mt-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-center">
-                <FileCheck2 className="mx-auto h-5 w-5 text-blue-200" />
+                <FileCheck2 className="mx-auto h-5 w-5 text-amber-200" />
                 <p className="mt-2 text-2xl font-black text-white">24</p>
-                <p className="text-xs text-blue-100/70">سؤالًا متنوعًا</p>
+                <p className="text-xs text-amber-100/70">سؤالًا متنوعًا</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-center">
-                <Clock3 className="mx-auto h-5 w-5 text-blue-200" />
+                <Clock3 className="mx-auto h-5 w-5 text-amber-200" />
                 <p className="mt-2 text-2xl font-black text-white">30</p>
-                <p className="text-xs text-blue-100/70">دقيقة كاملة</p>
+                <p className="text-xs text-amber-100/70">دقيقة كاملة</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-center">
-                <Award className="mx-auto h-5 w-5 text-blue-200" />
+                <Award className="mx-auto h-5 w-5 text-amber-200" />
                 <p className="mt-2 text-2xl font-black text-white">3</p>
-                <p className="text-xs text-blue-100/70">مستويات مختلفة</p>
+                <p className="text-xs text-amber-100/70">مستويات مختلفة</p>
               </div>
               <div className="sm:col-span-3">
-                <p className="text-center text-xs leading-6 text-blue-100/70">
+                <p className="text-center text-xs leading-6 text-amber-100/70">
                   الوقت يبدأ مع بدء الامتحان، ويتوقف الحل تلقائيًا عند وصول العداد إلى صفر. تقدر
                   تتنقل بين الأسئلة، وإجاباتك بتتحفظ على نفس الجهاز.
                 </p>
@@ -303,7 +303,7 @@ function ExamPage() {
                   type="button"
                   disabled={starting}
                   onClick={() => void startExam()}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-400 to-cyan-300 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-blue-500/10 transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 sm:mx-auto sm:max-w-sm"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-500 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/15 transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 sm:mx-auto sm:max-w-sm"
                 >
                   {starting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -317,7 +317,7 @@ function ExamPage() {
           ) : exam.status === "active" ? (
             <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
               <div>
-                <p className="text-xs text-blue-100/70">الوقت المتبقي</p>
+                <p className="text-xs text-amber-100/70">الوقت المتبقي</p>
                 <p
                   className={
                     "mt-1 font-mono text-3xl font-black tracking-wider " +
@@ -330,14 +330,14 @@ function ExamPage() {
                 </p>
               </div>
               <div className="text-end">
-                <p className="text-xs text-blue-100/70">الإجابات المسجلة</p>
+                <p className="text-xs text-amber-100/70">الإجابات المسجلة</p>
                 <p className="mt-1 text-2xl font-black text-white">
                   {answeredCount} / {COMPREHENSIVE_EXAM_QUESTION_COUNT}
                 </p>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-blue-400 to-cyan-300 transition-[width]"
+                  className="h-full rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 transition-[width]"
                   style={{ width: (answeredCount / COMPREHENSIVE_EXAM_QUESTION_COUNT) * 100 + "%" }}
                 />
               </div>
@@ -349,7 +349,7 @@ function ExamPage() {
           <section className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
             <div className="rounded-3xl border border-border/80 bg-card/80 p-4 shadow-lg sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                <span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
                   السؤال {exam.currentIndex + 1} من {COMPREHENSIVE_EXAM_QUESTION_COUNT}
                 </span>
                 <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
@@ -375,15 +375,15 @@ function ExamPage() {
                       className={
                         "flex w-full items-start gap-3 rounded-xl border p-3.5 text-start transition-colors sm:p-4 " +
                         (selected
-                          ? "border-primary bg-primary/10 ring-1 ring-primary/30"
-                          : "border-border bg-background/70 hover:border-primary/50 hover:bg-primary/5")
+                          ? "border-amber-400/40 bg-amber-400/10 ring-1 ring-amber-400/30"
+                          : "border-border bg-background/70 hover:border-amber-400/50 hover:bg-amber-400/5")
                       }
                     >
                       <span
                         className={
                           "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold " +
                           (selected
-                            ? "border-primary bg-primary text-primary-foreground"
+                            ? "border-amber-400/40 bg-amber-400 text-slate-950"
                             : "border-border text-muted-foreground")
                         }
                       >
@@ -393,7 +393,7 @@ function ExamPage() {
                         <QuestionText text={option} />
                       </span>
                       {selected ? (
-                        <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" />
+                        <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-amber-300" />
                       ) : null}
                     </button>
                   );
@@ -405,7 +405,7 @@ function ExamPage() {
                   type="button"
                   disabled={exam.currentIndex === 0}
                   onClick={() => goToQuestion(exam.currentIndex - 1)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold hover:border-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ArrowRight className="h-4 w-4" />
                   السابق
@@ -414,7 +414,7 @@ function ExamPage() {
                   <button
                     type="button"
                     onClick={() => goToQuestion(exam.currentIndex + 1)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-yellow-500/90"
                   >
                     التالي
                     <ArrowLeft className="h-4 w-4" />
@@ -423,7 +423,7 @@ function ExamPage() {
                   <button
                     type="button"
                     onClick={() => setConfirmFinish(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-yellow-500/90"
                   >
                     <Send className="h-4 w-4" />
                     إنهاء وتسليم
@@ -441,7 +441,7 @@ function ExamPage() {
                     <button
                       type="button"
                       onClick={() => finishExam("manual")}
-                      className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+                      className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950"
                     >
                       أيوه، سلّم الامتحان
                     </button>
@@ -473,10 +473,10 @@ function ExamPage() {
                       className={
                         "flex aspect-square items-center justify-center rounded-lg border text-xs font-bold transition-colors " +
                         (current
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-amber-400/40 bg-amber-400 text-slate-950"
                           : answered
                             ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
-                            : "border-border bg-background text-muted-foreground hover:border-primary/50")
+                            : "border-border bg-background text-muted-foreground hover:border-amber-400/50")
                       }
                     >
                       {index + 1}
@@ -501,7 +501,7 @@ function ExamPage() {
               <button
                 type="button"
                 onClick={() => setConfirmFinish(true)}
-                className="mt-5 w-full rounded-xl border border-primary/40 px-4 py-2.5 text-sm font-bold text-primary hover:bg-primary/5"
+                className="mt-5 w-full rounded-xl border border-amber-400/40 px-4 py-2.5 text-sm font-bold text-amber-300 hover:bg-amber-400/5"
               >
                 إنهاء الامتحان
               </button>
@@ -511,11 +511,11 @@ function ExamPage() {
 
         {exam?.status === "finished" && score ? (
           <section className="mt-5">
-            <div className="rounded-3xl border border-primary/20 bg-card/85 p-5 text-center shadow-lg sm:p-8">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+            <div className="rounded-3xl border border-amber-400/25 bg-card/85 p-5 text-center shadow-lg sm:p-8">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-300">
                 <Trophy className="h-8 w-8" />
               </div>
-              <p className="mt-4 text-xs font-bold text-primary">نتيجة الامتحان الشامل</p>
+              <p className="mt-4 text-xs font-bold text-amber-300">نتيجة امتحان بمؤقت</p>
               <h2 className="mt-2 text-3xl font-black">
                 {score.correct} / {score.total}
               </h2>
@@ -551,7 +551,7 @@ function ExamPage() {
                   setExam(null);
                   setConfirmFinish(false);
                 }}
-                className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+                className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-yellow-500/90"
               >
                 <RotateCcw className="h-4 w-4" />
                 امتحان جديد
@@ -571,7 +571,7 @@ function ExamPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-black">السؤال {index + 1}</p>
-                        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">
+                        <span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs text-amber-300">
                           {levelLabel(question.level)} · {question.lesson}
                         </span>
                       </div>
@@ -638,7 +638,7 @@ function ExamPage() {
 export const Route = createFileRoute("/comprehensive-exam")({
   head: () => ({
     meta: [
-      { title: "الامتحان الشامل | Math Empire" },
+      { title: "امتحان بمؤقت | Math Empire" },
       {
         name: "description",
         content: "امتحان شامل من بنك أسئلة Math Empire مع مؤقت ومراجعة كاملة للإجابات.",

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/useSession";
 import { PUSH_SERVICE_WORKER_URL, VAPID_PUBLIC_KEY } from "@/lib/push-config";
-import { removePushSubscription, savePushSubscription } from "@/lib/push-notifications.functions";
+import { savePushSubscription } from "@/lib/push-notifications.functions";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +48,14 @@ function wasPromptHandled(userId: string) {
   }
 }
 
+function wasNotificationsEnabled(userId: string) {
+  try {
+    return localStorage.getItem(promptStorageKey(userId)) === "enabled";
+  } catch {
+    return false;
+  }
+}
+
 function rememberPrompt(userId: string, status: "enabled" | "dismissed" | "denied") {
   try {
     localStorage.setItem(promptStorageKey(userId), status);
@@ -60,30 +68,35 @@ export function PushNotificationsButton() {
   const { session } = useSession();
   const userId = session?.user.id;
   const saveSubscription = useServerFn(savePushSubscription);
-  const deleteSubscription = useServerFn(removePushSubscription);
-  const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [busy, setBusy] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [enabledPermanently, setEnabledPermanently] = useState(false);
+  const [statusResolved, setStatusResolved] = useState(false);
 
   useEffect(() => {
     if (!userId) {
       setRegistration(null);
-      setSubscription(null);
       setPromptOpen(false);
+      setEnabledPermanently(false);
+      setStatusResolved(false);
       return;
     }
+
+    let active = true;
+    setStatusResolved(false);
+    setPromptOpen(false);
+    setRegistration(null);
+    setEnabledPermanently(wasNotificationsEnabled(userId));
+
     if (
       !("serviceWorker" in navigator) ||
       !("PushManager" in window) ||
       !("Notification" in window)
     ) {
+      setStatusResolved(true);
       return;
     }
-
-    let active = true;
-    setRegistration(null);
-    setSubscription(null);
 
     void (async () => {
       try {
@@ -96,36 +109,43 @@ export function PushNotificationsButton() {
         const current = await nextRegistration.pushManager.getSubscription();
         if (!active) return;
         if (current) {
-          setSubscription(current);
           rememberPrompt(userId, "enabled");
+          setEnabledPermanently(true);
           return;
         }
 
-        // Permission was granted previously: finish subscription setup quietly.
-        // No permission prompt is shown unless the user taps the onboarding button.
+        // Permission was granted previously: quietly recreate a missing subscription.
+        // The browser permission dialog is only requested from a direct user click.
         if (Notification.permission === "granted") {
           const restored = await nextRegistration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: applicationServerKey(VAPID_PUBLIC_KEY),
           });
-          await saveSubscription({ data: { subscription: restored.toJSON() } });
+          try {
+            await saveSubscription({ data: { subscription: restored.toJSON() } });
+          } catch (error) {
+            await restored.unsubscribe();
+            throw error;
+          }
           if (!active) {
             await restored.unsubscribe();
             return;
           }
-          setSubscription(restored);
           rememberPrompt(userId, "enabled");
+          setEnabledPermanently(true);
           return;
         }
 
         if (Notification.permission === "denied") {
-          rememberPrompt(userId, "denied");
+          if (!wasNotificationsEnabled(userId)) rememberPrompt(userId, "denied");
           return;
         }
 
         if (!wasPromptHandled(userId)) setPromptOpen(true);
       } catch (error) {
         console.warn("[Push] Notification setup failed:", error);
+      } finally {
+        if (active) setStatusResolved(true);
       }
     })();
 
@@ -184,11 +204,17 @@ export function PushNotificationsButton() {
           userVisibleOnly: true,
           applicationServerKey: applicationServerKey(VAPID_PUBLIC_KEY),
         }));
-      await saveSubscription({
-        data: { subscription: nextSubscription.toJSON() },
-      });
-      setSubscription(nextSubscription);
+      try {
+        await saveSubscription({
+          data: { subscription: nextSubscription.toJSON() },
+        });
+      } catch (error) {
+        if (!current) await nextSubscription.unsubscribe();
+        throw error;
+      }
+
       rememberPrompt(userId, "enabled");
+      setEnabledPermanently(true);
       setPromptOpen(false);
       toast.success("تم تفعيل إشعارات Math Empire على هذا الجهاز.");
     } catch (error) {
@@ -202,61 +228,29 @@ export function PushNotificationsButton() {
     }
   }
 
-  async function toggleNotifications() {
-    if (busy || !userId) return;
-    if (!subscription) {
-      await enableNotifications();
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const activeRegistration =
-        registration ?? (await navigator.serviceWorker.getRegistration("/"));
-      if (!activeRegistration) {
-        setSubscription(null);
-        toast.error("تعذّر العثور على تسجيل الإشعارات لهذا الجهاز. حدّث الصفحة وحاول تاني.");
-        return;
-      }
-      await deleteSubscription({ data: { endpoint: subscription.endpoint } });
-      await subscription.unsubscribe();
-      setSubscription(null);
-      toast.success("تم إيقاف إشعارات Math Empire على هذا الجهاز.");
-    } catch (error) {
-      toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : "تعذّر إيقاف الإشعارات. حاول مرة أخرى.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (!session) return null;
 
-  const enabled = subscription !== null;
   return (
     <>
-      <button
-        type="button"
-        onClick={() => void toggleNotifications()}
-        disabled={busy}
-        aria-label={enabled ? "إيقاف إشعارات الجهاز" : "تفعيل إشعارات الجهاز"}
-        title={enabled ? "إشعارات الجهاز مفعّلة" : "تفعيل إشعارات الجهاز"}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary disabled:opacity-50 sm:px-3"
-      >
-        {busy ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : enabled ? (
-          <BellRing className="h-4 w-4 text-primary" />
-        ) : (
-          <Bell className="h-4 w-4" />
-        )}
-        <span className="hidden sm:inline">
-          {busy ? "..." : enabled ? "الإشعارات مفعّلة" : "تفعيل الإشعارات"}
-        </span>
-      </button>
+      {!enabledPermanently && statusResolved ? (
+        <button
+          type="button"
+          onClick={() => void enableNotifications()}
+          disabled={busy}
+          aria-label="تفعيل إشعارات الجهاز"
+          title="تفعيل إشعارات الجهاز"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary disabled:opacity-50 sm:px-3"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Bell className="h-4 w-4" />
+          )}
+          <span className="hidden sm:inline">
+            {busy ? "..." : "تفعيل الإشعارات"}
+          </span>
+        </button>
+      ) : null}
 
       <Dialog
         open={promptOpen}
@@ -285,7 +279,11 @@ export function PushNotificationsButton() {
             disabled={busy}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-md transition-opacity disabled:opacity-60"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Bell className="h-4 w-4" />
+            )}
             {busy ? "جارٍ التفعيل..." : "تفعيل الإشعارات"}
           </button>
           <button
