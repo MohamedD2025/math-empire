@@ -64,7 +64,7 @@ describe("comprehensive exam setup", () => {
     ];
     const result = scoreComprehensiveExam(questions, {
       "easy:1": 1,
-      "medium:2": 2,
+      "medium:2": 0,
     });
 
     expect(result).toEqual({

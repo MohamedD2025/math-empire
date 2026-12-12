@@ -144,11 +144,13 @@ function ExamPage() {
     }
   }, [exam, storeKey, restoredUserId, userId]);
 
+  const activeEndsAt = exam?.status === "active" ? exam.endsAt : null;
+
   useEffect(() => {
-    if (!exam || exam.status !== "active") return;
+    if (activeEndsAt === null) return;
 
     const updateTimer = () => {
-      const left = Math.max(0, Math.ceil((exam.endsAt - Date.now()) / 1000));
+      const left = Math.max(0, Math.ceil((activeEndsAt - Date.now()) / 1000));
       setRemainingSeconds(left);
       if (left <= 0) {
         setExam((current) =>
@@ -167,7 +169,7 @@ function ExamPage() {
     updateTimer();
     const interval = window.setInterval(updateTimer, 1000);
     return () => window.clearInterval(interval);
-  }, [exam?.status, exam?.endsAt]);
+  }, [activeEndsAt]);
 
   async function startExam() {
     if (starting) return;
@@ -506,7 +508,7 @@ function ExamPage() {
                 {exam.finishReason === "time"
                   ? "انتهى الوقت وتم إغلاق الامتحان تلقائيًا."
                   : "تم تسليم الامتحان بنجاح."}
-                {" "}مدة الحل: {formatClock(elapsedSeconds)} دقيقة.
+                {" "}مدة الحل (دقيقة:ثانية): {formatClock(elapsedSeconds)}.
               </p>
               <div className="mt-6 grid grid-cols-3 gap-2">
                 <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">

@@ -461,6 +461,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   CommunityRoute: CommunityRoute,
+  ComprehensiveExamRoute: ComprehensiveExamRoute,
   FeedbackRoute: FeedbackRoute,
   GroupChatRoute: GroupChatRoute,
   HistoryRoute: HistoryRoute,
