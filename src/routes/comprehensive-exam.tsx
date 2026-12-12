@@ -486,7 +486,7 @@ function ExamPage() {
               </div>
               <div className="mt-4 space-y-2 text-xs text-muted-foreground">
                 <p>
-                  <span className="me-2 inline-block h-2.5 w-2.5 rounded-sm bg-primary" />
+                  <span className="me-2 inline-block h-2.5 w-2.5 rounded-sm bg-amber-400" />
                   السؤال الحالي
                 </p>
                 <p>
