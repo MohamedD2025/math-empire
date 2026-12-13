@@ -281,7 +281,7 @@ export function ProfileView({ userId }: { userId?: string }) {
                 </div>
               ))}
             </section>
-            {isOwn && <MyCertificates />}
+            {isOwn && <MyCertificates isAdmin={p?.username?.trim().toLowerCase() === "admin"} />}
             {isOwn && <DeleteAccount />}
           </>
         )}
