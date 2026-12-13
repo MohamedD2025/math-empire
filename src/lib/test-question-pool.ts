@@ -31,15 +31,49 @@ export function mapTeacherQuestionForTest(question: TeacherQuestionTestRow): Ban
   };
 }
 
+function normalizeQuestionPart(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[^\\p{L}\\p{N}]+/gu, "");
+}
+
+function questionKey(question: Pick<BankQuestion, "text" | "options">): string {
+  return (
+    normalizeQuestionPart(question.text) +
+    "::" +
+    question.options.map(normalizeQuestionPart).sort().join("|")
+  );
+}
+
 /** Builds the exact unit pool used by the level picker and the test itself. */
 export function buildUnitTestPool(
   unit: number,
   builtIn: BankQuestion[],
   teacherQuestions: BankQuestion[] = [],
 ) {
+  // Prefer the saved teacher row for a question that also exists in the built-in
+  // bank. This lets ZIP imports enrich an existing question with its diagrams
+  // without showing that same question twice in a test.
+  const uniqueTeacherQuestions = new Map<string, BankQuestion>();
+  for (const question of teacherQuestions) {
+    const key = questionKey(question);
+    const previous = uniqueTeacherQuestions.get(key);
+    const previousImages = previous?.diagrams?.length ?? 0;
+    const currentImages = question.diagrams?.length ?? 0;
+    if (!previous || currentImages > previousImages) uniqueTeacherQuestions.set(key, question);
+  }
+  const teacherKeys = new Set(uniqueTeacherQuestions.keys());
   return [
-    ...builtIn.filter((question) => question.lesson.startsWith(`${unit}-`)),
-    ...teacherQuestions,
+    ...builtIn.filter(
+      (question) =>
+        question.lesson.startsWith(`${unit}-`) && !teacherKeys.has(questionKey(question)),
+    ),
+    ...uniqueTeacherQuestions.values(),
   ];
 }
 
