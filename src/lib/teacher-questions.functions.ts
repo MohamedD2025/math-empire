@@ -327,6 +327,12 @@ function normalizeQuestionForDuplicateCheck(value: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
+function questionDuplicateKey(question: { text: string; options: string[] }): string {
+  const textKey = normalizeQuestionForDuplicateCheck(question.text);
+  const optionsKey = question.options.map(normalizeQuestionForDuplicateCheck).sort().join("|");
+  return textKey + "::" + optionsKey;
+}
+
 function deduplicateModelQuestions<T extends { text: string; options: string[] }>(items: T[]) {
   const seen = new Set<string>();
   const questions: T[] = [];
@@ -771,6 +777,121 @@ export const teacherSaveQuestions = createServerFn({ method: "POST" })
     return { added: rows.length };
   });
 
+/** Imports ZIP questions by adding new rows or enriching matching saved rows with images and the verified answer. */
+export const teacherImportZipQuestions = createServerFn({ method: "POST" })
+  .validator((d) =>
+    z
+      .object({
+        token: z.string().min(10).max(200),
+        unit: Unit,
+        level: Level,
+        questions: z.array(Question).min(1).max(5),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { verifyToken } = await import("./teacher-auth.server");
+    verifyToken(data.token, process.env["TEACHER_TOKEN_SECRET"]);
+    const lessons = UNIT_LESSONS[data.unit];
+    if (!lessons?.length) throw new Error("الوحدة غير متاحة.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existingRows, error: readError } = await supabaseAdmin
+      .from("teacher_questions")
+      .select("id, lesson, text, options, answer, diagrams")
+      .eq("unit", data.unit)
+      .eq("level", data.level);
+    if (readError) throw new Error("تعذّر فحص الأسئلة المحفوظة قبل الاستيراد.");
+
+    const existingByKey = new Map<
+      string,
+      {
+        id: number;
+        lesson: string;
+        text: string;
+        options: string[];
+        answer: number;
+        diagrams: unknown;
+      }
+    >();
+    for (const row of existingRows ?? []) {
+      const question = {
+        id: Number(row.id),
+        lesson: row.lesson,
+        text: row.text,
+        options: Array.isArray(row.options) ? (row.options as string[]) : [],
+        answer: Number(row.answer),
+        diagrams: row.diagrams,
+      };
+      const key = questionDuplicateKey(question);
+      const previous = existingByKey.get(key);
+      const imageCount = Array.isArray(question.diagrams) ? question.diagrams.length : 0;
+      const previousImageCount =
+        previous && Array.isArray(previous.diagrams) ? previous.diagrams.length : 0;
+      if (!previous || imageCount > previousImageCount) existingByKey.set(key, question);
+    }
+
+    let added = 0;
+    let updated = 0;
+    let unchanged = 0;
+    for (const question of data.questions) {
+      const lesson = lessons.includes(question.lesson) ? question.lesson : lessons[0]!;
+      const key = questionDuplicateKey(question);
+      const existing = existingByKey.get(key);
+      const diagrams = question.diagrams;
+      if (existing) {
+        const sameAnswer = existing.answer === question.answer;
+        const sameLesson = existing.lesson === lesson;
+        const sameDiagrams = JSON.stringify(existing.diagrams ?? []) === JSON.stringify(diagrams);
+        if (sameAnswer && sameLesson && sameDiagrams) {
+          unchanged += 1;
+          continue;
+        }
+
+        const { data: updatedRow, error: updateError } = await supabaseAdmin
+          .from("teacher_questions")
+          .update({ lesson, answer: question.answer, diagrams })
+          .eq("id", existing.id)
+          .select("id")
+          .maybeSingle();
+        if (updateError || !updatedRow) {
+          throw new Error("تعذّر تحديث سؤال محفوظ بصورته وإجابته.");
+        }
+        existingByKey.set(key, { ...existing, lesson, answer: question.answer, diagrams });
+        updated += 1;
+        continue;
+      }
+
+      const { data: insertedRow, error: insertError } = await supabaseAdmin
+        .from("teacher_questions")
+        .insert({
+          unit: data.unit,
+          level: data.level,
+          lesson,
+          text: question.text,
+          options: question.options,
+          answer: question.answer,
+          diagrams,
+        })
+        .select("id")
+        .single();
+      if (insertError || !insertedRow) {
+        throw new Error("تعذّر إضافة أحد أسئلة ZIP.");
+      }
+      existingByKey.set(key, {
+        id: Number(insertedRow.id),
+        lesson,
+        text: question.text,
+        options: question.options,
+        answer: question.answer,
+        diagrams,
+      });
+      added += 1;
+    }
+
+    return { added, updated, unchanged };
+  });
+
 export const teacherListQuestions = createServerFn({ method: "POST" })
   .validator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }) => {
@@ -779,7 +900,7 @@ export const teacherListQuestions = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("teacher_questions")
-      .select("id, unit, level, lesson, text, options, diagrams")
+      .select("id, unit, level, lesson, text, options, answer, diagrams")
       .order("id", { ascending: false });
     if (error) throw new Error(error.message);
     return rows ?? [];
