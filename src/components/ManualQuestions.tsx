@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Trash2 } from "lucide-react";
+import { CheckCircle2, Sparkles, Trash2 } from "lucide-react";
 import {
   teacherGenerateTextQuestions,
   teacherSaveQuestions,
