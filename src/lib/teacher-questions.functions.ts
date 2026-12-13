@@ -850,7 +850,13 @@ export const teacherImportZipQuestions = createServerFn({ method: "POST" })
 
         const { data: updatedRow, error: updateError } = await supabaseAdmin
           .from("teacher_questions")
-          .update({ lesson, text: question.text, options: question.options, answer: question.answer, diagrams })
+          .update({
+            lesson,
+            text: question.text,
+            options: question.options,
+            answer: question.answer,
+            diagrams,
+          })
           .eq("id", existing.id)
           .select("id")
           .maybeSingle();
