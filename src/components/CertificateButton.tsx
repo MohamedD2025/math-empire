@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Award, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import logoAsset from "@/assets/math-empire-site-logo.png.asset.json";
 import type { CertKind } from "@/lib/achievements";
 import { renderCertificate, type CertificateContent } from "@/lib/certificate-themes";
 
@@ -23,23 +22,38 @@ async function loadImg(src: string) {
   return img;
 }
 
-async function buildPdf(content: Omit<CertificateContent, "logo">) {
-  const W = 2480,
-    H = 1754;
+const CERTIFICATE_TEMPLATES: Record<CertKind, string> = {
+  easy: "/certificates/easy.svg",
+  medium: "/certificates/medium.svg",
+  hard: "/certificates/hard.svg",
+};
+
+async function buildPdf(content: Omit<CertificateContent, "logo" | "template">) {
+  const W = 1920;
+  const H = 1080;
+  const templateUrl = CERTIFICATE_TEMPLATES[content.theme as CertKind];
+  if (!templateUrl) throw new Error("قالب الشهادة غير متاح لهذا المستوى.");
+
+  const recipientName = content.name.trim();
+  if (!recipientName) throw new Error("تعذّر تحديد اسم صاحب الشهادة.");
+  const template = await loadImg(templateUrl);
+
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
-  const g = c.getContext("2d")!;
-  let logo: HTMLImageElement | null = null;
-  try {
-    logo = await loadImg(logoAsset.url);
-  } catch {
-    /* logo optional */
-  }
-  renderCertificate(g, W, H, { ...content, logo });
+  const g = c.getContext("2d");
+  if (!g) throw new Error("تعذّر تجهيز تصميم الشهادة.");
+  renderCertificate(g, W, H, { ...content, name: recipientName, template });
+
   const { jsPDF } = await import("jspdf");
-  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 297, 210);
+  const pageWidth = 297;
+  const pageHeight = (pageWidth * 9) / 16;
+  const pdf = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: [pageWidth, pageHeight],
+  });
+  pdf.addImage(c.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, pageWidth, pageHeight);
   return pdf.output("blob");
 }
 
@@ -48,7 +62,7 @@ async function download(blobP: Promise<Blob>) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "Math-Empire-Certificate.pdf";
+  a.download = "Math-Empire-Certificate-16x9.pdf";
   document.body.appendChild(a);
   a.click();
   a.remove();

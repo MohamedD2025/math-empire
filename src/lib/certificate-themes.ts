@@ -397,6 +397,7 @@ export type CertificateContent = {
   custom?: { heading: string; reason: string };
   theme?: CertTheme;
   logo?: HTMLImageElement | null;
+  template?: HTMLImageElement | null;
 };
 
 /** Paints the whole certificate (background, frame, logo and Arabic text). */
@@ -407,6 +408,39 @@ export function renderCertificate(
   opts: CertificateContent,
 ) {
   const theme: CertTheme = opts.theme ?? "classic";
+
+  // The level-specific 16:9 artwork stays fixed. Only the recipient name changes.
+  if (opts.template) {
+    g.drawImage(opts.template, 0, 0, W, H);
+    const recipient = opts.name.trim();
+    const placements: Record<"easy" | "medium" | "hard", { color: string; fontSize: number }> = {
+      easy: { color: "#FFE9AA", fontSize: 94 },
+      medium: { color: "#FFFFFF", fontSize: 94 },
+      hard: { color: "#FFF0D0", fontSize: 94 },
+    };
+    if (theme !== "easy" && theme !== "medium" && theme !== "hard") {
+      throw new Error("A level-specific certificate template is required.");
+    }
+    const placement = placements[theme];
+    let fontSize = placement.fontSize;
+    g.save();
+    g.direction = /[\u0600-\u06FF]/.test(recipient) ? "rtl" : "ltr";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `700 ${fontSize}px ${FONT}`;
+    while (g.measureText(recipient).width > W * 0.43 && fontSize > 42) {
+      fontSize -= 2;
+      g.font = `700 ${fontSize}px ${FONT}`;
+    }
+    g.shadowColor = "rgba(0,0,0,0.35)";
+    g.shadowBlur = 6;
+    g.shadowOffsetY = 2;
+    g.fillStyle = placement.color;
+    g.fillText(recipient, W / 2, H * 0.523, W * 0.43);
+    g.restore();
+    return;
+  }
+
   const pal = PALETTES[theme];
   const custom = opts.custom;
   const title = opts.title ?? "";
