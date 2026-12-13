@@ -36,10 +36,10 @@ function normalizeQuestionPart(value: string): string {
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replace(/ى/g, "ي")
-    .replace(/[^\\p{L}\\p{N}]+/gu, "");
+    .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 function questionKey(question: Pick<BankQuestion, "text" | "options">): string {
