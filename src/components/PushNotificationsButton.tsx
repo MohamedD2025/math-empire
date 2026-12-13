@@ -36,6 +36,21 @@ function isIOSDevice() {
   );
 }
 
+// AppHeader remounts on route changes. Share one registration operation for this tab.
+let pushRegistrationPromise: Promise<ServiceWorkerRegistration> | null = null;
+
+function getPushServiceWorkerRegistration() {
+  if (!pushRegistrationPromise) {
+    pushRegistrationPromise = navigator.serviceWorker
+      .register(PUSH_SERVICE_WORKER_URL, { scope: "/" })
+      .catch((error: unknown) => {
+        pushRegistrationPromise = null;
+        throw error;
+      });
+  }
+  return pushRegistrationPromise;
+}
+
 function promptStorageKey(userId: string) {
   return "math-empire:push-prompt:" + userId;
 }
@@ -100,9 +115,7 @@ export function PushNotificationsButton() {
 
     void (async () => {
       try {
-        const nextRegistration = await navigator.serviceWorker.register(PUSH_SERVICE_WORKER_URL, {
-          scope: "/",
-        });
+        const nextRegistration = await getPushServiceWorkerRegistration();
         if (!active) return;
         setRegistration(nextRegistration);
 
@@ -193,9 +206,7 @@ export function PushNotificationsButton() {
         return;
       }
 
-      const activeRegistration =
-        registration ??
-        (await navigator.serviceWorker.register(PUSH_SERVICE_WORKER_URL, { scope: "/" }));
+      const activeRegistration = registration ?? (await getPushServiceWorkerRegistration());
       setRegistration(activeRegistration);
       const current = await activeRegistration.pushManager.getSubscription();
       const nextSubscription =

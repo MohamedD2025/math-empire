@@ -9,7 +9,7 @@ export const getRouter = () => {
     defaultOptions: {
       queries: {
         staleTime: 5 * 60_000,
-        gcTime: 30 * 60_000,
+        gcTime: 10 * 60_000,
         refetchOnWindowFocus: false,
         retry: 1,
       },

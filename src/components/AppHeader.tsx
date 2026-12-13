@@ -14,9 +14,6 @@ const mItem =
 const TipOfTheDay = lazy(() =>
   import("@/components/TipOfTheDay").then((module) => ({ default: module.TipOfTheDay })),
 );
-const BottomTabs = lazy(() =>
-  import("@/components/BottomTabs").then((module) => ({ default: module.BottomTabs })),
-);
 
 export function AppHeader() {
   const { session } = useSession();
@@ -309,11 +306,6 @@ export function AppHeader() {
       <Suspense fallback={null}>
         <TipOfTheDay />
       </Suspense>
-      {session ? (
-        <Suspense fallback={null}>
-          <BottomTabs />
-        </Suspense>
-      ) : null}
     </>
   );
 }
