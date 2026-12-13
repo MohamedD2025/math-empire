@@ -14,6 +14,7 @@ import { QuestionText } from "@/components/QuestionText";
 import { fmt } from "@/components/question-text.helpers";
 import { QuestionDiagrams } from "@/components/QuestionDiagrams";
 import { questionPages, cropQuestionDiagrams, splitQuestionPage } from "@/lib/question-pages";
+import { TeacherCollapsibleSection } from "@/components/TeacherCollapsibleSection";
 
 const UNITS = [
   { id: 1, label: "الوحدة الأولى: الأعداد والعمليات عليها" },
@@ -279,12 +280,10 @@ export function QuestionUpload({ token }: { token: string }) {
   }
 
   return (
-    <div className="panel mt-8 p-5">
-      <h2 className="font-semibold text-primary">إضافة أسئلة من صورة أو ملف</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        ارفع صورة أو ملف PDF فيه الأسئلة، واختر الوحدة والمستوى، وراجع الأسئلة المستخرجة قبل
-        إضافتها.
-      </p>
+    <TeacherCollapsibleSection
+      title="إضافة أسئلة من صورة أو ملف"
+      description="ارفع صورة أو ملف PDF فيه الأسئلة، واختر الوحدة والمستوى، وراجع الأسئلة المستخرجة قبل إضافتها."
+    >
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           <span className="mb-1 block text-muted-foreground">الوحدة</span>
@@ -467,6 +466,6 @@ export function QuestionUpload({ token }: { token: string }) {
           </ul>
         </details>
       )}
-    </div>
+    </TeacherCollapsibleSection>
   );
 }
