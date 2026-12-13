@@ -10,24 +10,31 @@ import {
 import { AchievementCertificateButton } from "@/components/CertificateButton";
 import { useMyResults } from "@/components/useMyResults";
 
-export function MyCertificates() {
+export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
   const { data } = useMyResults();
   const a = computeAchievements((data ?? []) as ResultRow[]);
+  // Admin receives one manually granted certificate for every level.
+  // Other accounts continue to use the existing achievement thresholds.
+  const easyCerts = isAdmin ? Math.max(1, a.easyCerts) : a.easyCerts;
+  const mediumCerts = isAdmin ? Math.max(1, a.mediumCerts) : a.mediumCerts;
+  const hardCerts = isAdmin ? Math.max(1, a.legendaryCerts) : a.legendaryCerts;
+  const totalCerts = easyCerts + mediumCerts + hardCerts;
+  const adminProgress = "شهادة مضافة إلى هذا الحساب من إدارة Math Empire";
   const items: { kind: CertKind; count: number; progress: string }[] = [
     {
       kind: "easy",
-      count: a.easyCerts,
-      progress: (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
+      count: easyCerts,
+      progress: isAdmin ? adminProgress : (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
     },
     {
       kind: "medium",
-      count: a.mediumCerts,
-      progress: (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
+      count: mediumCerts,
+      progress: isAdmin ? adminProgress : (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
     },
     {
       kind: "hard",
-      count: a.legendaryCerts,
-      progress: (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
+      count: hardCerts,
+      progress: isAdmin ? adminProgress : (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
     },
   ];
   return (
@@ -37,7 +44,7 @@ export function MyCertificates() {
         <p className="rounded-full border border-[#C9A227]/50 bg-[#C9A227]/10 px-4 py-2 text-sm">
           إجمالي الشهادات:{" "}
           <bdi dir="ltr" className="font-bold text-[#C9A227]">
-            {a.totalCerts}
+            {totalCerts}
           </bdi>
         </p>
       </div>
@@ -65,6 +72,7 @@ export function MyCertificates() {
                 <AchievementCertificateButton
                   kind={it.kind}
                   {...CERT_TEXT[it.kind]}
+                  reason={isAdmin ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire" : CERT_TEXT[it.kind].reason}
                   label="تحميل آخر شهادة"
                 />
               </div>
