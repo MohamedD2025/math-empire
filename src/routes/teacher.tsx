@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, EyeOff, Star } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
+import { TeacherCollapsibleSection } from "@/components/TeacherCollapsibleSection";
 import { QuestionUpload } from "@/components/QuestionUpload";
 import { QuestionZipImport } from "@/components/QuestionZipImport";
 import { ManualQuestions } from "@/components/ManualQuestions";
@@ -173,7 +174,13 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   return (
     <>
       <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
-      <div className="panel mt-8 overflow-hidden">
+      <TeacherCollapsibleSection
+        title="الطلاب المسجلون"
+        description="عرض ترتيب الطلاب ونقاطهم وإدارة حساباتهم."
+        badge={`${rows?.length ?? 0} طالب`}
+        defaultOpen
+      >
+        <div className="overflow-hidden">
         <table className="w-full table-fixed text-sm">
           <thead className="border-b border-border text-muted-foreground">
             <tr>
@@ -220,22 +227,14 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
             )}
           </tbody>
         </table>
-      </div>
-
-      <section className="panel mt-8 p-5 sm:p-6" aria-labelledby="teacher-feedback-title">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="teacher-feedback-title" className="font-display text-xl font-semibold">
-              ملاحظات عن التطبيق
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              كل التقييمات والملاحظات التي يرسلها الطلاب من صفحة الملاحظات.
-            </p>
-          </div>
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
-            {feedbackQuery.data?.length ?? 0} ملاحظة
-          </span>
         </div>
+      </TeacherCollapsibleSection>
+
+      <TeacherCollapsibleSection
+        title="ملاحظات عن التطبيق"
+        description="كل التقييمات والملاحظات التي يرسلها الطلاب من صفحة الملاحظات."
+        badge={`${feedbackQuery.data?.length ?? 0} ملاحظة`}
+      >
 
         {feedbackQuery.isLoading ? (
           <p className="py-8 text-center text-sm text-muted-foreground">جارٍ تحميل الملاحظات…</p>
@@ -332,19 +331,19 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
             })}
           </div>
         )}
-      </section>
+      </TeacherCollapsibleSection>
 
       <QuestionZipImport token={token} />
       <QuestionUpload token={token} />
       <ManualQuestions token={token} />
       <LessonManager token={token} />
 
-      <div className="panel mt-8 p-5">
-        <h2 className="font-semibold text-destructive">حذف جميع المستخدمين</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          اكتب «حذف الجميع» للتأكيد. سيتم حذف جميع حسابات الطلاب وبياناتهم نهائيًا.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <TeacherCollapsibleSection
+        title="حذف جميع المستخدمين"
+        description="اكتب «حذف الجميع» للتأكيد. سيتم حذف جميع حسابات الطلاب وبياناتهم نهائيًا."
+        tone="danger"
+      >
+        <div className="flex flex-wrap gap-2">
           <input
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
@@ -359,7 +358,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
             حذف جميع المستخدمين
           </button>
         </div>
-      </div>
+      </TeacherCollapsibleSection>
     </>
   );
 }

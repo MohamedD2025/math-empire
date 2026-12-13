@@ -11,6 +11,7 @@ import {
 } from "@/lib/lessons.functions";
 import { UNIT_LESSONS } from "@/lib/unit-lessons";
 import { MarkdownText } from "@/components/MarkdownText";
+import { TeacherCollapsibleSection } from "@/components/TeacherCollapsibleSection";
 
 type FileRef = { path: string; name: string; size: number };
 const UNIT_NAMES = [
@@ -119,8 +120,7 @@ export function LessonManager({ token }: { token: string }) {
   }
 
   return (
-    <div className="panel mt-8 p-5">
-      <h2 className="font-semibold text-primary">الدرس في نقط — إدارة محتوى الدروس</h2>
+    <TeacherCollapsibleSection title="الدرس في نقط — إدارة محتوى الدروس">
       <select value={lesson} onChange={(e) => pick(e.target.value)} className={`${field} mt-4`}>
         <option value="">اختر الدرس…</option>
         {Object.entries(UNIT_LESSONS).map(([u, ls]) => (
@@ -261,6 +261,6 @@ export function LessonManager({ token }: { token: string }) {
           </div>
         </div>
       )}
-    </div>
+    </TeacherCollapsibleSection>
   );
 }

@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, FileUp, Loader2 } from "lucide-react";
+import { FileUp, Loader2 } from "lucide-react";
 import { teacherImportZipQuestions } from "@/lib/teacher-questions.functions";
 import { parseQuestionZip, type ImportedZipQuestion } from "@/lib/question-zip-import";
 import { UNIT_LESSONS } from "@/lib/unit-lessons";
+import { TeacherCollapsibleSection } from "@/components/TeacherCollapsibleSection";
 
 const UNITS = ["الوحدة الأولى", "الوحدة الثانية", "الوحدة الثالثة", "الوحدة الرابعة"];
 
@@ -128,14 +129,10 @@ export function QuestionZipImport({ token }: { token: string }) {
   const imageCount = questions.reduce((n, q) => n + q.diagrams.length, 0);
 
   return (
-    <section className="panel mt-8 p-5">
-      <h2 className="flex items-center gap-2 font-semibold text-primary">
-        <Archive className="h-5 w-5" /> استيراد أسئلة مصنّفة من ZIP
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        ارفع ملف الأسئلة المصنّف؛ سيُضاف نص كل سؤال واختياراته وصوره إلى الاختبارات حسب الوحدة
-        والمستوى والدرس.
-      </p>
+    <TeacherCollapsibleSection
+      title="استيراد أسئلة مصنّفة من ZIP"
+      description="ارفع ملف الأسئلة المصنّف؛ سيُضاف نص كل سؤال واختياراته وصوره إلى الاختبارات حسب الوحدة والمستوى والدرس."
+    >
       <input
         ref={input}
         type="file"
@@ -185,6 +182,6 @@ export function QuestionZipImport({ token }: { token: string }) {
           </button>
         </div>
       )}
-    </section>
+    </TeacherCollapsibleSection>
   );
 }

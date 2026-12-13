@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Sparkles, Trash2 } from "lucide-react";
+import { CheckCircle2, Trash2 } from "lucide-react";
 import {
   teacherGenerateTextQuestions,
   teacherSaveQuestions,
 } from "@/lib/teacher-questions.functions";
 import { UNIT_LESSONS } from "@/lib/unit-lessons";
 import { splitManualQuestionText } from "@/lib/manual-question-text";
+import { TeacherCollapsibleSection } from "@/components/TeacherCollapsibleSection";
 
 const UNITS = [
   { id: 1, label: "الوحدة الأولى: الأعداد والعمليات عليها" },
@@ -191,18 +192,10 @@ export function ManualQuestions({ token }: { token: string }) {
     generatedQuestions.length > 0 && generatedQuestions.every(isValidQuestion);
 
   return (
-    <div className="panel mt-8 p-5 sm:p-6">
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-5 w-5 text-primary" />
-        <h2 className="font-semibold text-primary">إضافة أسئلة نصية بالذكاء الاصطناعي</h2>
-      </div>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        الصق أي عدد من الأسئلة النصية. افصل بين كل سؤال والتاني بسطر يحتوي على العلامة
-        <bdi dir="ltr" className="mx-1 font-semibold text-foreground">
-          ------
-        </bdi>
-        وسيتم إنشاء 4 اختيارات وتحديد الإجابة الصحيحة تلقائيًا لكل سؤال.
-      </p>
+    <TeacherCollapsibleSection
+      title="إضافة أسئلة نصية بالذكاء الاصطناعي"
+      description="الصق أي عدد من الأسئلة النصية، وافصل بين كل سؤال والتاني بسطر يحتوي على ------. سيتم إنشاء 4 اختيارات وتحديد الإجابة الصحيحة تلقائيًا لكل سؤال."
+    >
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
@@ -464,6 +457,6 @@ export function ManualQuestions({ token }: { token: string }) {
           </div>
         </section>
       ) : null}
-    </div>
+    </TeacherCollapsibleSection>
   );
 }
