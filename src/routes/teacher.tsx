@@ -46,7 +46,7 @@ function TeacherPage() {
       <AppHeader />
       <main dir="rtl" className="mx-auto max-w-5xl px-5 py-10 text-start">
         {token ? (
-          <Dashboard token={token} onExpired={() => setToken(null)} />
+          <Dashboard token={token} onLogout={() => setToken(null)} />
         ) : (
           <Login onOk={setToken} />
         )}
@@ -59,18 +59,19 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
   const login = useServerFn(teacherLogin);
   const [code, setCode] = useState("");
   const [showCode, setShowCode] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       const r = await login({ data: { code } });
       if (r.ok) onOk(r.token);
-      else setError(true);
-    } catch {
-      setError(true);
+      else setError("كود المدرس غير صحيح. تأكد من كتابته ثم حاول مرة أخرى.");
+    } catch (cause) {
+      console.error("Teacher login request failed", cause);
+      setError("تعذّر الاتصال بخادم تسجيل الدخول. حاول مرة أخرى.");
     } finally {
       setBusy(false);
     }
@@ -100,15 +101,19 @@ function Login({ onOk }: { onOk: (t: string) => void }) {
           {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {error && <p className="mt-2 text-sm text-destructive">كود المدرس غير صحيح.</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <button type="submit" disabled={busy || !code} className={`${btn} mt-4`}>
-        دخول
+        {busy ? "جارٍ التحقق من الكود…" : "دخول"}
       </button>
     </form>
   );
 }
 
-function Dashboard({ token, onExpired }: { token: string; onExpired: () => void }) {
+function Dashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
   const qc = useQueryClient();
   const listFn = useServerFn(teacherListStudents);
   const listFeedbackFn = useServerFn(teacherListFeedback);
@@ -120,6 +125,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
     data: rows,
     isLoading,
     error,
+    refetch: refetchStudents,
   } = useQuery({
     queryKey: ["teacher_students"],
     queryFn: () => listFn({ data: { token } }),
@@ -130,11 +136,6 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
     queryFn: () => listFeedbackFn({ data: { token } }),
     retry: false,
   });
-  if (error) {
-    onExpired();
-    return null;
-  }
-
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["teacher_students"] });
     qc.invalidateQueries({ queryKey: ["teacher_feedback"] });
@@ -174,6 +175,33 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   return (
     <>
       <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"
+        >
+          <p className="text-sm leading-6 text-destructive">
+            تعذّر تحميل بيانات الطلاب. لم يتم تسجيل خروجك؛ يمكنك إعادة المحاولة أو تسجيل الدخول
+            من جديد.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void refetchStudents()}
+              className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary"
+            >
+              إعادة المحاولة
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary"
+            >
+              تسجيل الدخول من جديد
+            </button>
+          </div>
+        </div>
+      )}
       <TeacherCollapsibleSection
         title="الطلاب المسجلون"
         description="عرض ترتيب الطلاب ونقاطهم وإدارة حساباتهم."
@@ -197,6 +225,12 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
                   جارٍ التحميل…
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan={4} className="px-4 py-6 text-center text-sm text-destructive">
+                  تعذّر تحميل قائمة الطلاب. استخدم زر إعادة المحاولة بالأعلى.
                 </td>
               </tr>
             ) : !rows?.length ? (
