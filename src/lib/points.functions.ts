@@ -48,7 +48,7 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
     async function countFor(level: keyof typeof BANKS) {
       const { data: rows, error } = await supabaseAdmin
         .from("teacher_questions")
-        .select("id, lesson, text, options, answer, diagrams")
+        .select("id, lesson, text, options, answer")
         .eq("unit", data.unit)
         .eq("level", level);
       if (error) throw new Error("تعذّر تحميل أعداد الأسئلة.");
@@ -56,7 +56,7 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
         mapTeacherQuestionForTest({
           ...question,
           options: question.options as string[],
-          diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
+          diagrams: [],
         }),
       );
       return buildUnitTestPool(data.unit, BANKS[level], teacherQuestions).length;
