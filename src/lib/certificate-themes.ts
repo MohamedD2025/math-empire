@@ -398,6 +398,7 @@ export type CertificateContent = {
   theme?: CertTheme;
   logo?: HTMLImageElement | null;
   template?: HTMLImageElement | null;
+  templateIsOriginal?: boolean;
 };
 
 /** Paints the whole certificate (background, frame, logo and Arabic text). */
@@ -413,33 +414,45 @@ export function renderCertificate(
   if (opts.template) {
     g.drawImage(opts.template, 0, 0, W, H);
     const recipient = opts.name.trim();
-    const placements: Record<"easy" | "medium" | "hard", { color: string; fontSize: number }> = {
-      easy: { color: "#FFE9AA", fontSize: 94 },
-      medium: { color: "#FFFFFF", fontSize: 94 },
-      hard: { color: "#FFF0D0", fontSize: 94 },
-    };
     if (theme !== "easy" && theme !== "medium" && theme !== "hard") {
       throw new Error("A level-specific certificate template is required.");
     }
-    const placement = placements[theme];
+
+    // The original artwork has a differently placed nameplate on each level.
+    const originalPlacements: Record<
+      "easy" | "medium" | "hard",
+      { x: number; y: number; maxWidth: number; color: string; fontSize: number }
+    > = {
+      easy: { x: 1056, y: 666, maxWidth: 1010, color: "#FFE9AA", fontSize: 92 },
+      medium: { x: 1224, y: 588, maxWidth: 790, color: "#FFFFFF", fontSize: 86 },
+      hard: { x: 1248, y: 588, maxWidth: 790, color: "#FFF0D0", fontSize: 86 },
+    };
+
+    // Retain the existing centred placement only as a temporary SVG fallback.
+    const placement = opts.templateIsOriginal
+      ? originalPlacements[theme]
+      : { x: W / 2, y: H * 0.523, maxWidth: W * 0.43, color: "#FFFFFF", fontSize: 94 };
+
     let fontSize = placement.fontSize;
     g.save();
-    g.direction = /[\u0600-\u06FF]/.test(recipient) ? "rtl" : "ltr";
+    g.direction = /[\\u0600-\\u06FF]/.test(recipient) ? "rtl" : "ltr";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = `700 ${fontSize}px ${FONT}`;
-    while (g.measureText(recipient).width > W * 0.43 && fontSize > 42) {
+    while (g.measureText(recipient).width > placement.maxWidth && fontSize > 38) {
       fontSize -= 2;
       g.font = `700 ${fontSize}px ${FONT}`;
     }
     g.shadowColor = "rgba(0,0,0,0.35)";
-    g.shadowBlur = 6;
+    g.shadowBlur = 5;
     g.shadowOffsetY = 2;
     g.fillStyle = placement.color;
-    g.fillText(recipient, W / 2, H * 0.523, W * 0.43);
+    g.fillText(recipient, placement.x, placement.y, placement.maxWidth);
     g.restore();
     return;
   }
+
+  const pal = PALETTES[theme];
 
   const pal = PALETTES[theme];
   const custom = opts.custom;

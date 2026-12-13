@@ -22,28 +22,36 @@ async function loadImg(src: string) {
   return img;
 }
 
-const CERTIFICATE_TEMPLATES: Record<CertKind, string> = {
-  easy: "/certificates/easy.svg",
-  medium: "/certificates/medium.svg",
-  hard: "/certificates/hard.svg",
+const CERTIFICATE_TEMPLATES: Record<CertKind, { original: string; fallback: string }> = {
+  easy: { original: "/certificates/easy.webp", fallback: "/certificates/easy.svg" },
+  medium: { original: "/certificates/medium.webp", fallback: "/certificates/medium.svg" },
+  hard: { original: "/certificates/hard.webp", fallback: "/certificates/hard.svg" },
 };
 
 async function buildPdf(content: Omit<CertificateContent, "logo" | "template">) {
   const W = 1920;
   const H = 1080;
-  const templateUrl = CERTIFICATE_TEMPLATES[content.theme as CertKind];
-  if (!templateUrl) throw new Error("قالب الشهادة غير متاح لهذا المستوى.");
+  const templateConfig = CERTIFICATE_TEMPLATES[content.theme as CertKind];
+  if (!templateConfig) throw new Error("قالب الشهادة غير متاح لهذا المستوى.");
 
   const recipientName = content.name.trim();
   if (!recipientName) throw new Error("تعذّر تحديد اسم صاحب الشهادة.");
-  const template = await loadImg(templateUrl);
+  let template: HTMLImageElement;
+  let templateIsOriginal = true;
+  try {
+    template = await loadImg(templateConfig.original);
+  } catch {
+    // Keep certificate downloads working until the original artwork files are present.
+    templateIsOriginal = false;
+    template = await loadImg(templateConfig.fallback);
+  }
 
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
   const g = c.getContext("2d");
   if (!g) throw new Error("تعذّر تجهيز تصميم الشهادة.");
-  renderCertificate(g, W, H, { ...content, name: recipientName, template });
+  renderCertificate(g, W, H, { ...content, name: recipientName, template, templateIsOriginal });
 
   const { jsPDF } = await import("jspdf");
   const pageWidth = 297;
