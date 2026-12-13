@@ -749,7 +749,7 @@ export function TestsView() {
           (question) => question.selected !== undefined && question.selected !== question.answer,
         ).length + 1;
       setBadJoke(
-        wrongCount % 3 === 0 ? BAD_JOKES[Math.floor(Math.random() * BAD_JOKES.length)]! : null,
+        wrongCount % 5 === 0 ? BAD_JOKES[Math.floor(Math.random() * BAD_JOKES.length)]! : null,
       );
       setMathFact(null);
     } else {
@@ -759,7 +759,7 @@ export function TestsView() {
         ).length + 1;
       setBadJoke(null);
       setMathFact(
-        correctCount % 3 === 0 ? MATH_FACTS[Math.floor(Math.random() * MATH_FACTS.length)]! : null,
+        correctCount % 2 === 0 ? MATH_FACTS[Math.floor(Math.random() * MATH_FACTS.length)]! : null,
       );
     }
     // A question sent to MODY is still answerable, but never earns points.
