@@ -21,6 +21,54 @@ describe("teacher questions in test pools", () => {
     expect(question.diagrams).toEqual([diagram]);
   });
 
+  it("replaces a matching built-in question with its image-enriched imported version", () => {
+    const builtIn = [
+      {
+        id: 201,
+        lesson: "2-1 الدالة التربيعية",
+        text: "ما قيمة الدالة؟",
+        options: ["1", "2", "3", "4"],
+        answer: 0,
+      },
+    ];
+    const imported = mapTeacherQuestionForTest({
+      id: 145,
+      lesson: "2-1 الدالة التربيعية",
+      text: "ما قيمة الدالة؟",
+      options: ["1", "2", "3", "4"],
+      answer: 2,
+      diagrams: [{ image: "data:image/png;base64,AAAA", alt: "رسم السؤال" }],
+    });
+
+    const pool = buildUnitTestPool(2, builtIn, [imported]);
+    expect(pool.map((item) => item.id)).toEqual([-145]);
+    expect(pool[0]?.answer).toBe(2);
+    expect(pool[0]?.diagrams?.[0]?.alt).toBe("رسم السؤال");
+  });
+
+  it("keeps only the best image-enriched copy when teacher rows repeat a question", () => {
+    const withoutImage = mapTeacherQuestionForTest({
+      id: 146,
+      lesson: "2-1 الدالة التربيعية",
+      text: "سؤال مكرر",
+      options: ["1", "2", "3", "4"],
+      answer: 1,
+    });
+    const withImage = mapTeacherQuestionForTest({
+      id: 147,
+      lesson: "2-1 الدالة التربيعية",
+      text: "سؤال مكرر",
+      options: ["1", "2", "3", "4"],
+      answer: 1,
+      diagrams: [{ image: "data:image/png;base64,AAAA", alt: "صورة محفوظة" }],
+    });
+
+    const pool = buildUnitTestPool(2, [], [withoutImage, withImage]);
+    expect(pool).toHaveLength(1);
+    expect(pool[0]?.id).toBe(-147);
+    expect(pool[0]?.diagrams?.[0]?.alt).toBe("صورة محفوظة");
+  });
+
   it("includes imported teacher questions in the selected unit's test pool", () => {
     const builtIn = [
       { id: 1, lesson: "2-1 جبر", text: "قديم", options: ["1", "2", "3", "4"], answer: 0 },

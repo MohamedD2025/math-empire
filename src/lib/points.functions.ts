@@ -46,16 +46,20 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     async function countFor(level: keyof typeof BANKS) {
-      const { count, error } = await supabaseAdmin
+      const { data: rows, error } = await supabaseAdmin
         .from("teacher_questions")
-        .select("id", { count: "exact", head: true })
+        .select("id, lesson, text, options, answer")
         .eq("unit", data.unit)
         .eq("level", level);
       if (error) throw new Error("تعذّر تحميل أعداد الأسئلة.");
-      const builtInCount = BANKS[level].filter((question) =>
-        question.lesson.startsWith(`${data.unit}-`),
-      ).length;
-      return builtInCount + (count ?? 0);
+      const teacherQuestions = (rows ?? []).map((question) =>
+        mapTeacherQuestionForTest({
+          ...question,
+          options: question.options as string[],
+          diagrams: [],
+        }),
+      );
+      return buildUnitTestPool(data.unit, BANKS[level], teacherQuestions).length;
     }
     const [easy, medium, hard] = await Promise.all([
       countFor("easy"),
