@@ -453,8 +453,6 @@ export function renderCertificate(
   }
 
   const pal = PALETTES[theme];
-
-  const pal = PALETTES[theme];
   const custom = opts.custom;
   const title = opts.title ?? "";
   const score = opts.score ?? 0;
