@@ -15,9 +15,9 @@ export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
   const a = computeAchievements((data ?? []) as ResultRow[]);
   // Admin receives one manually granted certificate for every level.
   // Other accounts continue to use the existing achievement thresholds.
-  const easyCerts = isAdmin ? Math.max(1, a.easyCerts) : a.easyCerts;
-  const mediumCerts = isAdmin ? Math.max(1, a.mediumCerts) : a.mediumCerts;
-  const hardCerts = isAdmin ? Math.max(1, a.legendaryCerts) : a.legendaryCerts;
+  const easyCerts = isAdmin ? 1 : a.easyCerts;
+  const mediumCerts = isAdmin ? 1 : a.mediumCerts;
+  const hardCerts = isAdmin ? 1 : a.legendaryCerts;
   const totalCerts = easyCerts + mediumCerts + hardCerts;
   const adminProgress = "شهادة مضافة إلى هذا الحساب من إدارة Math Empire";
   const items: { kind: CertKind; count: number; progress: string }[] = [
