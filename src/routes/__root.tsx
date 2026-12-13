@@ -7,8 +7,9 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { OnlinePresenceProvider } from "@/lib/online-presence";
@@ -18,6 +19,11 @@ import { DeletedAccountWatcher } from "@/components/DeletedAccountWatcher";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { useSession } from "@/hooks/useSession";
+
+const BottomTabs = lazy(() =>
+  import("@/components/BottomTabs").then((module) => ({ default: module.BottomTabs })),
+);
 
 function NotFoundComponent() {
   return (
@@ -140,6 +146,19 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function PersistentBottomTabs() {
+  const { session, loading } = useSession();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  if (loading || !session || pathname.startsWith("/auth")) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <BottomTabs />
+    </Suspense>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -153,6 +172,7 @@ function RootComponent() {
         <OnlinePresenceProvider>
           <Outlet />
         </OnlinePresenceProvider>
+        <PersistentBottomTabs />
         <footer className="border-t border-border px-5 py-6 text-center text-muted-foreground">
           <span className="gold-credit">
             Created By Mohamed Dawaba F
