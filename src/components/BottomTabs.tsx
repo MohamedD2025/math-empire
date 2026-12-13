@@ -103,6 +103,11 @@ export function BottomTabs() {
         lastReadRef.current = new Date().toISOString();
         localStorage.setItem(storageKey, lastReadRef.current);
       }
+      // A direct load into the chat marks the current timeline as read.
+      if (pathnameRef.current === "/group-chat") {
+        lastReadRef.current = new Date().toISOString();
+        localStorage.setItem(storageKey, lastReadRef.current);
+      }
     } catch {
       lastReadRef.current = new Date().toISOString();
     }
