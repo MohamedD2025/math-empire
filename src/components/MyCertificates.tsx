@@ -24,17 +24,23 @@ export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
     {
       kind: "easy",
       count: easyCerts,
-      progress: isAdmin ? adminProgress : (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
+      progress: isAdmin
+        ? adminProgress
+        : (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
     },
     {
       kind: "medium",
       count: mediumCerts,
-      progress: isAdmin ? adminProgress : (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
+      progress: isAdmin
+        ? adminProgress
+        : (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
     },
     {
       kind: "hard",
       count: hardCerts,
-      progress: isAdmin ? adminProgress : (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
+      progress: isAdmin
+        ? adminProgress
+        : (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
     },
   ];
   return (
@@ -72,7 +78,11 @@ export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
                 <AchievementCertificateButton
                   kind={it.kind}
                   {...CERT_TEXT[it.kind]}
-                  reason={isAdmin ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire" : CERT_TEXT[it.kind].reason}
+                  reason={
+                    isAdmin
+                      ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire"
+                      : CERT_TEXT[it.kind].reason
+                  }
                   label="تحميل آخر شهادة"
                 />
               </div>
