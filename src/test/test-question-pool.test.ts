@@ -23,7 +23,13 @@ describe("teacher questions in test pools", () => {
 
   it("replaces a matching built-in question with its image-enriched imported version", () => {
     const builtIn = [
-      { id: 201, lesson: "2-1 الدالة التربيعية", text: "ما قيمة الدالة؟", options: ["1", "2", "3", "4"], answer: 0 },
+      {
+        id: 201,
+        lesson: "2-1 الدالة التربيعية",
+        text: "ما قيمة الدالة؟",
+        options: ["1", "2", "3", "4"],
+        answer: 0,
+      },
     ];
     const imported = mapTeacherQuestionForTest({
       id: 145,
