@@ -18,7 +18,8 @@ export function DeletedAccountWatcher() {
       }
     }
     check();
-    const id = window.setInterval(check, 20_000);
+    // Account deletion does not need a network round-trip every 20 seconds.
+    const id = window.setInterval(check, 60_000);
     const onVis = () => check();
     document.addEventListener("visibilitychange", onVis);
     return () => {
