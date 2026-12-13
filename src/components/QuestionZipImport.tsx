@@ -3,9 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Archive, FileUp, Loader2 } from "lucide-react";
-import { teacherListQuestions, teacherSaveQuestions } from "@/lib/teacher-questions.functions";
+import { teacherImportZipQuestions } from "@/lib/teacher-questions.functions";
 import { parseQuestionZip, type ImportedZipQuestion } from "@/lib/question-zip-import";
-import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
 import { UNIT_LESSONS } from "@/lib/unit-lessons";
 
 const UNITS = ["الوحدة الأولى", "الوحدة الثانية", "الوحدة الثالثة", "الوحدة الرابعة"];
@@ -25,8 +24,7 @@ const keyOf = (q: { text: string; options: string[] }) =>
 export function QuestionZipImport({ token }: { token: string }) {
   const input = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
-  const listFn = useServerFn(teacherListQuestions);
-  const saveFn = useServerFn(teacherSaveQuestions);
+  const importFn = useServerFn(teacherImportZipQuestions);
   const [fileName, setFileName] = useState("");
   const [questions, setQuestions] = useState<ImportedZipQuestion[]>([]);
   const [busy, setBusy] = useState(false);
@@ -56,16 +54,24 @@ export function QuestionZipImport({ token }: { token: string }) {
     setBusy(true);
     setProgress(0);
     let added = 0;
+    let updated = 0;
+    let unchanged = 0;
     try {
-      const saved = await listFn({ data: { token } });
-      const known = new Set<string>();
-      for (const q of [...EASY_BANK, ...MEDIUM_BANK, ...HARD_BANK, ...saved]) known.add(keyOf(q));
-      const unique = questions.filter((q) => {
-        const key = keyOf(q);
-        if (known.has(key)) return false;
-        known.add(key);
-        return true;
-      });
+      // Remove repeats inside this ZIP only. Existing site questions are merged
+      // on the server so their diagrams and corrected answer are not discarded.
+      const unique: ImportedZipQuestion[] = [];
+      const positions = new Map<string, number>();
+      for (const question of questions) {
+        const key = keyOf(question);
+        const existingIndex = positions.get(key);
+        if (existingIndex === undefined) {
+          positions.set(key, unique.length);
+          unique.push(question);
+        } else if (question.diagrams.length > (unique[existingIndex]?.diagrams.length ?? 0)) {
+          unique[existingIndex] = question;
+        }
+      }
+
       const groups = new Map<string, ImportedZipQuestion[]>();
       for (const q of unique) {
         const key = `${q.unit}|${q.level}`;
@@ -86,20 +92,29 @@ export function QuestionZipImport({ token }: { token: string }) {
             answer: q.answer,
             diagrams: q.diagrams,
           }));
-          const result = await saveFn({ data: { token, unit, level, questions: batch } });
+          const result = await importFn({ data: { token, unit, level, questions: batch } });
           added += result.added;
+          updated += result.updated;
+          unchanged += result.unchanged;
           done += 1;
           setProgress(Math.round((done / Math.max(1, total)) * 100));
         }
       }
-      const skipped = questions.length - unique.length;
-      toast.success(`تمت إضافة ${added} سؤالًا وصورهم${skipped ? `، وتخطّي ${skipped} مكرر` : ""}`);
+      const skippedInZip = questions.length - unique.length;
+      toast.success(
+        `تمت إضافة ${added} سؤالًا، وتحديث ${updated} سؤالًا موجودًا بصوره وإجاباته` +
+          (unchanged ? `، دون تغيير ${unchanged} سؤالًا مطابقًا بالفعل` : "") +
+          (skippedInZip ? `، واستبعاد ${skippedInZip} تكرارًا داخل الملف` : ""),
+        { duration: 7000 },
+      );
       setQuestions([]);
       setFileName("");
       qc.invalidateQueries({ queryKey: ["teacher_questions"] });
       qc.invalidateQueries({ queryKey: ["teacher-test-question-counts"] });
     } catch (e) {
-      toast.error(`تم حفظ ${added} سؤالًا حتى الآن. أعد الاستيراد لاستكمال الباقي دون تكرار.`);
+      toast.error(
+        `تمت إضافة ${added} وتحديث ${updated} سؤالًا حتى الآن. أعد الاستيراد لاستكمال الباقي دون تكرار.`,
+      );
       console.error("ZIP question import failed", e);
     } finally {
       setBusy(false);
