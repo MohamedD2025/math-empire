@@ -18,8 +18,8 @@ const normalize = (s: string) =>
     .replace(/[أإآ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/[^\p{L}\p{N}]+/gu, "");
-const keyOf = (q: { text: string; options: string[] }) =>
-  normalize(q.text) + "::" + q.options.map(normalize).sort().join("|");
+const keyOf = (q: ImportedZipQuestion) =>
+  `${q.unit}|${q.level}|${normalize(q.text)}::${q.options.map(normalize).sort().join("|")}`;
 
 export function QuestionZipImport({ token }: { token: string }) {
   const input = useRef<HTMLInputElement>(null);
