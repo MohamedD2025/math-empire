@@ -2,12 +2,136 @@ const BADGE_DB_NAME = "math-empire-notifications";
 const BADGE_STORE_NAME = "state";
 const BADGE_KEY = "unread-count";
 
+const STATIC_CACHE = "math-empire-static-v1";
+const IMAGE_CACHE = "math-empire-images-v1";
+const SHELL_CACHE = "math-empire-shell-v1";
+const CACHE_PREFIX = "math-empire-";
+const MAX_STATIC_ENTRIES = 100;
+const MAX_IMAGE_ENTRIES = 40;
+
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      // Failure to precache the optional offline page must not block installation.
+      try {
+        await cache.add(new Request("/offline.html", { cache: "reload" }));
+      } catch {
+        // The online app and push notifications can still work.
+      }
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const keep = new Set([STATIC_CACHE, IMAGE_CACHE, SHELL_CACHE]);
+      const cacheNames = await caches.keys();
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith(CACHE_PREFIX) && !keep.has(name))
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+function isSafeStaticResponse(response) {
+  if (!response || !response.ok || response.type !== "basic") return false;
+  const cacheControl = response.headers.get("cache-control") ?? "";
+  return !/\b(?:private|no-store)\b/i.test(cacheControl);
+}
+
+async function trimCache(cache, maxEntries) {
+  const keys = await cache.keys();
+  const excess = keys.length - maxEntries;
+  if (excess <= 0) return;
+  await Promise.all(keys.slice(0, excess).map((request) => cache.delete(request)));
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  const response = await fetch(request);
+  if (isSafeStaticResponse(response)) {
+    await cache.put(request, response.clone());
+    await trimCache(cache, MAX_STATIC_ENTRIES);
+  }
+  return response;
+}
+
+function staleWhileRevalidate(event) {
+  const request = event.request;
+  const updatePromise = fetch(request)
+    .then(async (response) => {
+      if (isSafeStaticResponse(response)) {
+        const cache = await caches.open(IMAGE_CACHE);
+        await cache.put(request, response.clone());
+        await trimCache(cache, MAX_IMAGE_ENTRIES);
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  // Keep the background refresh alive while an existing cached image is shown.
+  event.waitUntil(updatePromise.then(() => undefined));
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(IMAGE_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      return (await updatePromise) ?? Response.error();
+    })(),
+  );
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache personalized HTML: authenticated pages must always reach the server.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const offlinePage = await caches.match("/offline.html");
+        return (
+          offlinePage ??
+          new Response("أنت غير متصل بالإنترنت. اتصل بالشبكة وحاول مرة أخرى.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          })
+        );
+      }),
+    );
+    return;
+  }
+
+  const isScriptOrStyle =
+    request.destination === "script" ||
+    request.destination === "style" ||
+    request.destination === "font";
+  const hasContentHash = /(?:^|\/)assets\/.*-[a-z0-9_-]{8,}\.(?:js|css|mjs|woff2?|ttf|otf)$/i.test(
+    url.pathname,
+  );
+
+  // Vite's fingerprinted assets never change at the same URL.
+  if (isScriptOrStyle && hasContentHash) {
+    event.respondWith(cacheFirst(request).catch(() => Response.error()));
+    return;
+  }
+
+  // Public same-origin images can be shown from cache while a fresh copy downloads.
+  if (request.destination === "image") {
+    staleWhileRevalidate(event);
+  }
 });
 
 function openBadgeDb() {
