@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -78,6 +78,9 @@ type Msg = {
 type Reaction = { message_id: string; user_id: string; emoji: string };
 type TypingPresence = { user_id: string; is_typing: boolean };
 const EMOJIS = ["❤️", "👍", "😂", "😮", "😢", "🔥"];
+const CHAT_PAGE_SIZE = 50;
+const CHAT_MESSAGE_COLUMNS =
+  "id, user_id, body, attachment_path, attachment_name, attachment_size, created_at, reply_to_id";
 
 const BUCKET = "group-chat-files";
 const btn =
@@ -196,14 +199,17 @@ function useAutoScroll(dep: unknown) {
 function StudentChat({ userId }: { userId: string }) {
   const qc = useQueryClient();
   const signAttachments = useServerFn(signGroupChatAttachments);
+  const [hasOlderMessages, setHasOlderMessages] = useState(true);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const { data: msgs = [], isLoading } = useQuery({
     queryKey: ["group_chat"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("group_chat_messages")
-        .select("*")
+        .select(CHAT_MESSAGE_COLUMNS)
         .order("created_at", { ascending: false })
-        .limit(200);
+        .order("id", { ascending: false })
+        .limit(CHAT_PAGE_SIZE);
       if (error) throw error;
       const list = (data ?? []).reverse() as Msg[];
       const paths = list.map((m) => m.attachment_path).filter((p): p is string => !!p);
@@ -217,6 +223,68 @@ function StudentChat({ userId }: { userId: string }) {
       return list;
     },
   });
+
+  useEffect(() => {
+    if (!isLoading && msgs.length < CHAT_PAGE_SIZE) setHasOlderMessages(false);
+  }, [isLoading, msgs.length]);
+
+  const loadOlderMessages = useCallback(async () => {
+    if (!hasOlderMessages || loadingOlderMessages) return;
+
+    const currentMessages = qc.getQueryData<Msg[]>(["group_chat"]) ?? [];
+    const oldestMessage = currentMessages[0];
+    if (!oldestMessage) {
+      setHasOlderMessages(false);
+      return;
+    }
+
+    setLoadingOlderMessages(true);
+    try {
+      const { data, error } = await supabase
+        .from("group_chat_messages")
+        .select(CHAT_MESSAGE_COLUMNS)
+        .or(
+          `created_at.lt.${oldestMessage.created_at},and(created_at.eq.${oldestMessage.created_at},id.lt.${oldestMessage.id})`,
+        )
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(CHAT_PAGE_SIZE);
+      if (error) throw error;
+
+      const olderMessages = (data ?? []).reverse() as Msg[];
+      if (olderMessages.length < CHAT_PAGE_SIZE) setHasOlderMessages(false);
+      if (!olderMessages.length) return;
+
+      const paths = olderMessages
+        .map((message) => message.attachment_path)
+        .filter((path): path is string => !!path);
+      if (paths.length) {
+        const { urls } = await signAttachments({ data: { paths } });
+        const signedUrls = new Map(urls.map((file) => [file.path, file.signedUrl]));
+        olderMessages.forEach((message) => {
+          if (message.attachment_path) {
+            message.attachment_url = signedUrls.get(message.attachment_path) ?? null;
+          }
+        });
+      }
+
+      qc.setQueryData<Msg[]>(["group_chat"], (current) => {
+        if (!current) return olderMessages;
+        const merged = new Map<string, Msg>();
+        olderMessages.forEach((message) => merged.set(message.id, message));
+        current.forEach((message) => merged.set(message.id, message));
+        return [...merged.values()].sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+            a.id.localeCompare(b.id),
+        );
+      });
+    } catch {
+      toast.error("تعذّر تحميل الرسائل الأقدم. حاول مرة أخرى.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
+  }, [hasOlderMessages, loadingOlderMessages, qc, signAttachments]);
 
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const channelReadyRef = useRef(false);
@@ -259,7 +327,22 @@ function StudentChat({ userId }: { userId: string }) {
             return current;
           });
           if (event.eventType === "INSERT" && event.new?.attachment_path) {
-            void qc.invalidateQueries({ queryKey: ["group_chat"] });
+            const attachmentPath = event.new.attachment_path;
+            void signAttachments({ data: { paths: [attachmentPath] } })
+              .then(({ urls }) => {
+                const signedUrl =
+                  urls.find((file) => file.path === attachmentPath)?.signedUrl ?? null;
+                qc.setQueryData<Msg[]>(["group_chat"], (current) =>
+                  current?.map((message) =>
+                    message.id === event.new.id
+                      ? { ...message, attachment_url: signedUrl }
+                      : message,
+                  ),
+                );
+              })
+              .catch(() => {
+                // A signed-link refresh is best-effort; it must not interrupt live chat.
+              });
           }
         },
       )
@@ -280,7 +363,7 @@ function StudentChat({ userId }: { userId: string }) {
       setTypingUserIds([]);
       void supabase.removeChannel(ch);
     };
-  }, [qc, userId]);
+  }, [qc, signAttachments, userId]);
 
   const publishTyping = useCallback(
     (isTyping: boolean) => {
@@ -357,6 +440,11 @@ function StudentChat({ userId }: { userId: string }) {
         reactions={reactions}
         onReact={react}
         onReply={setReplyTo}
+        hasOlder={hasOlderMessages}
+        loadingOlder={loadingOlderMessages}
+        onLoadOlder={() => {
+          void loadOlderMessages();
+        }}
       />
       <TypingIndicator userIds={typingUserIds} identities={identities} />
       <Composer
@@ -383,7 +471,8 @@ function TeacherChat({ token, onExpired }: { token: string; onExpired: () => voi
   const { data, isLoading, error } = useQuery({
     queryKey: ["group_chat_teacher"],
     queryFn: () => listFn({ data: { token } }),
-    refetchInterval: 5000,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
     retry: false,
   });
   useEffect(() => {
@@ -506,6 +595,9 @@ function MessageList({
   reactions = [],
   onReact,
   onReply,
+  hasOlder = false,
+  loadingOlder = false,
+  onLoadOlder,
 }: {
   msgs: Msg[];
   loading: boolean;
@@ -516,8 +608,30 @@ function MessageList({
   reactions?: Reaction[];
   onReact?: (m: Msg, e: string) => void;
   onReply?: (m: Msg) => void;
+  hasOlder?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => void;
 }) {
-  const ref = useAutoScroll(msgs.length);
+  const ref = useAutoScroll(msgs[msgs.length - 1]?.id ?? null);
+  const pendingOlderScroll = useRef<{
+    scrollHeight: number;
+    firstMessageId: string | null;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const pending = pendingOlderScroll.current;
+    const element = ref.current;
+    if (!pending || !element || (msgs[0]?.id ?? null) === pending.firstMessageId) return;
+    element.scrollTop += element.scrollHeight - pending.scrollHeight;
+    pendingOlderScroll.current = null;
+  }, [msgs.length, msgs[0]?.id]);
+
+  useEffect(() => {
+    const pending = pendingOlderScroll.current;
+    if (!loadingOlder && pending && (msgs[0]?.id ?? null) === pending.firstMessageId) {
+      pendingOlderScroll.current = null;
+    }
+  }, [loadingOlder, msgs[0]?.id]);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -542,6 +656,24 @@ function MessageList({
       ref={ref}
       className="panel mb-3 h-[60vh] min-h-[320px] overflow-y-auto overflow-x-hidden p-3 sm:p-4"
     >
+      {hasOlder && onLoadOlder && msgs.length > 0 && (
+        <div className="mb-3 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              pendingOlderScroll.current = {
+                scrollHeight: ref.current?.scrollHeight ?? 0,
+                firstMessageId: msgs[0]?.id ?? null,
+              };
+              onLoadOlder();
+            }}
+            disabled={loadingOlder}
+            className="rounded-full border border-border bg-background px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
+          >
+            {loadingOlder ? "جاري تحميل الرسائل الأقدم..." : "تحميل رسائل أقدم"}
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
