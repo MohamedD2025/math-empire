@@ -7,15 +7,18 @@ export const getRouter = () => {
   const connection =
     typeof navigator === "undefined"
       ? undefined
-      : (navigator as Navigator &
+      : (
+          navigator as Navigator &
           {
             connection?: {
               saveData?: boolean;
               effectiveType?: string;
             };
-          }).connection;
+          }
+        ).connection;
   const useDataSaver =
-    Boolean(connection?.saveData) || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
+        Boolean(connection?.saveData) ||
+        ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
 
   const queryClient = new QueryClient({
     defaultOptions: {
