@@ -11,6 +11,7 @@ import {
   isVaultCompletedMarker,
   VAULT_COMPLETED_QUESTION_ID,
   VAULT_LOCKOUT_QUESTION_ID,
+  MO_DAWABA_REOPEN_QUESTION_IDS,
   VAULT_QUESTION_COUNT,
   VAULT_REWARD_POINTS,
 } from "@/lib/vault-game.rules";
@@ -253,9 +254,116 @@ function exactArrayFilter(ids: number[]) {
   return "{" + ids.join(",") + "}";
 }
 
+const MO_DAWABA_REOPEN_CUTOFF = "2026-12-14T20:13:47.497Z";
+const MO_DAWABA_ACCOUNT_NAME = "mo dawaba";
+
+function normalizeAccountName(value: unknown) {
+  return typeof value === "string"
+    ? value.normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase("en")
+    : "";
+}
+
+/**
+ * One-time recovery for the exact account whose old vault lock predates this
+ * release. It clears only that user's existing lock markers. Future wrong
+ * answers receive the normal 24-hour lock because their timestamps are newer
+ * than the cutoff. The replacement set is a small, manually audited set from
+ * the built-in hard bank; no teacher-uploaded answer keys are used here.
+ */
+async function reopenMoDawabaVaultOnce(userId: string, claims: unknown) {
+  const metadata = (claims as {
+    name?: string;
+    user_metadata?: { username?: string; full_name?: string; name?: string };
+  }) ?? {};
+  const claimNames = [
+    metadata.name,
+    metadata.user_metadata?.username,
+    metadata.user_metadata?.full_name,
+    metadata.user_metadata?.name,
+  ].map(normalizeAccountName);
+  let isTargetAccount = claimNames.includes(MO_DAWABA_ACCOUNT_NAME);
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (!isTargetAccount) {
+    const [profile, points] = await Promise.all([
+      supabaseAdmin.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
+      supabaseAdmin.from("user_points").select("username").eq("user_id", userId).maybeSingle(),
+    ]);
+    if (profile.error || points.error) return;
+    isTargetAccount = [
+      profile.data?.display_name,
+      points.data?.username,
+    ].map(normalizeAccountName).includes(MO_DAWABA_ACCOUNT_NAME);
+  }
+  if (!isTargetAccount) return;
+
+  const cutoff = new Date(MO_DAWABA_REOPEN_CUTOFF);
+  if (!Number.isFinite(cutoff.getTime())) return;
+  const activeSince = new Date(Date.now() - VAULT_LOCKOUT_MS).toISOString();
+  const { data: lockedAttempts, error: locksError } = await supabaseAdmin
+    .from("test_attempts")
+    .select("id, question_ids, created_at")
+    .eq("user_id", userId)
+    .eq("level", VAULT_DATABASE_LEVEL)
+    .contains("question_ids", [VAULT_LOCKOUT_QUESTION_ID])
+    .gt("created_at", activeSince)
+    .lt("created_at", cutoff.toISOString())
+    .order("created_at", { ascending: false });
+  if (locksError || !lockedAttempts?.length) return;
+
+  const todayAttemptId = await vaultAttemptId(userId, cairoDateKey());
+  let todayWasReopened = false;
+
+  for (const locked of lockedAttempts) {
+    if (!isVaultLockMarker(locked.question_ids)) continue;
+    const isToday = locked.id === todayAttemptId;
+    const replacementIds = isToday
+      ? [...MO_DAWABA_REOPEN_QUESTION_IDS]
+      : [VAULT_COMPLETED_QUESTION_ID];
+    const { data: updated, error } = await supabaseAdmin
+      .from("test_attempts")
+      .update({
+        question_ids: replacementIds,
+        created_at: new Date().toISOString(),
+      })
+      .eq("id", locked.id)
+      .eq("user_id", userId)
+      .eq("level", VAULT_DATABASE_LEVEL)
+      .eq("created_at", locked.created_at)
+      .filter("question_ids", "eq", exactArrayFilter([VAULT_LOCKOUT_QUESTION_ID]))
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error("تعذّر إعادة فتح الخزنة للحساب المحدد.");
+    if (updated && isToday) todayWasReopened = true;
+  }
+
+  if (todayWasReopened) return;
+
+  const { data: todayAttempt, error: todayLookupError } = await supabaseAdmin
+    .from("test_attempts")
+    .select("id")
+    .eq("id", todayAttemptId)
+    .eq("user_id", userId)
+    .eq("level", VAULT_DATABASE_LEVEL)
+    .maybeSingle();
+  if (todayLookupError) throw new Error("تعذّر تجهيز محاولة الخزنة الجديدة.");
+  if (todayAttempt) return;
+
+  const { error: insertError } = await supabaseAdmin.from("test_attempts").insert({
+    id: todayAttemptId,
+    user_id: userId,
+    level: VAULT_DATABASE_LEVEL,
+    question_ids: [...MO_DAWABA_REOPEN_QUESTION_IDS],
+  });
+  if (insertError && insertError.code !== "23505") {
+    throw new Error("تعذّر تجهيز الأسئلة المراجعة للخزنة.");
+  }
+}
+
 export const getVaultGameState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await reopenMoDawabaVaultOnce(context.userId, context.claims);
     const lockedUntil = await latestVaultLockout(context.userId);
     if (lockedUntil) {
       return {
