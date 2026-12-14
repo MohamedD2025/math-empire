@@ -143,6 +143,28 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Register once for every visitor, not only after opening the notifications
+  // controls. The same URL/scope is reused by the push-subscription flow.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+
+    const registerServiceWorker = () => {
+      void navigator.serviceWorker
+        .register("/service-worker.js", { scope: "/", updateViaCache: "none" })
+        .catch(() => {
+          // The app remains usable when service workers are unavailable.
+        });
+    };
+
+    if (document.readyState === "complete") {
+      registerServiceWorker();
+    } else {
+      window.addEventListener("load", registerServiceWorker, { once: true });
+    }
+
+    return () => window.removeEventListener("load", registerServiceWorker);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
