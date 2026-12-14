@@ -19,7 +19,7 @@ import {
   MO_DAWABA_REOPEN_QUESTION_IDS,
   VAULT_QUESTION_COUNT,
   VAULT_REWARD_POINTS,
-  VAULT_SEVEN_QUESTION_RELEASE_AT,
+  VAULT_REOPEN_MS,
 } from "@/lib/vault-game.rules";
 
 const VAULT_DATABASE_LEVEL = "hard";
@@ -238,14 +238,27 @@ async function getOrCreateVaultAttempt(
     }
 
     const currentIds = existing.question_ids;
-    const releaseTimestamp = Date.parse(VAULT_SEVEN_QUESTION_RELEASE_AT);
-    const attemptTimestamp = Date.parse(existing.created_at);
-    const isLegacyActiveAttempt =
+    let isLegacyActiveAttempt = false;
+    if (
       currentIds.length > 0 &&
+      currentIds.length < VAULT_QUESTION_COUNT &&
       !isVaultLockMarker(currentIds) &&
-      !isVaultCompletedMarker(currentIds) &&
-      Number.isFinite(attemptTimestamp) &&
-      attemptTimestamp < releaseTimestamp;
+      !isVaultCompletedMarker(currentIds)
+    ) {
+      const { count: savedAnswers, error: savedAnswersError } = await supabaseAdmin
+        .from("answered_questions")
+        .select("question_id", { count: "exact", head: true })
+        .eq("attempt_id", id)
+        .eq("user_id", userId)
+        .eq("level", VAULT_DATABASE_LEVEL);
+      if (savedAnswersError) {
+        throw new Error("تعذّر التحقق من تقدم محاولة الخزنة القديمة.");
+      }
+      // Old five-question attempts did not save answer history. New rounds do,
+      // so this distinguishes legacy progress from a player already answering
+      // the current seven-question round.
+      isLegacyActiveAttempt = (savedAnswers ?? 0) === 0;
+    }
 
     let nextQuestionIds: number[] | null = null;
     const expectedIds = currentIds;
