@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07152f" />
+    <title>Math Empire — بدون اتصال</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      * { box-sizing: border-box; }
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        color: #f8fafc;
+        background: radial-gradient(circle at top, #142b55 0, #07152f 52%, #020817 100%);
+      }
+      main { width: min(100%, 440px); text-align: center; }
+      .mark {
+        width: 76px; height: 76px; margin: 0 auto 22px; display: grid;
+        place-items: center; border: 1px solid #d4af37; border-radius: 22px;
+        color: #f5d879; font-size: 30px; font-weight: 800;
+        background: #12284b; box-shadow: 0 12px 36px #0005;
+      }
+      h1 { margin: 0 0 12px; font-size: 27px; }
+      p { margin: 0; color: #cbd5e1; line-height: 1.9; }
+      a {
+        display: inline-block; margin-top: 24px; padding: 12px 22px;
+        border-radius: 12px; color: #101827; background: #e5c45b;
+        text-decoration: none; font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">ME</div>
+      <h1>أنت غير متصل بالإنترنت</h1>
+      <p>بعض أجزاء Math Empire تحتاج إلى اتصال بالإنترنت. اتأكد من الشبكة، ثم حاول فتح الصفحة مرة أخرى.</p>
+      <a href="/">إعادة المحاولة</a>
+    </main>
+  </body>
+</html>
