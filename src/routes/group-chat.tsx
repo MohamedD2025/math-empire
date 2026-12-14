@@ -222,6 +222,7 @@ function StudentChat({ userId }: { userId: string }) {
       }
       return list;
     },
+    staleTime: 15_000,
   });
 
   useEffect(() => {
@@ -617,7 +618,10 @@ function MessageList({
   loadingOlder?: boolean;
   onLoadOlder?: () => void;
 }) {
-  const ref = useAutoScroll(msgs[msgs.length - 1]?.id ?? null);
+  const firstMessageId = msgs[0]?.id ?? null;
+  const lastMessageId = msgs[msgs.length - 1]?.id ?? null;
+  const messageCount = msgs.length;
+  const ref = useAutoScroll(lastMessageId);
   const pendingOlderScroll = useRef<{
     scrollHeight: number;
     firstMessageId: string | null;
@@ -626,17 +630,17 @@ function MessageList({
   useLayoutEffect(() => {
     const pending = pendingOlderScroll.current;
     const element = ref.current;
-    if (!pending || !element || (msgs[0]?.id ?? null) === pending.firstMessageId) return;
+    if (!pending || !element || firstMessageId === pending.firstMessageId) return;
     element.scrollTop += element.scrollHeight - pending.scrollHeight;
     pendingOlderScroll.current = null;
-  }, [msgs.length, msgs[0]?.id]);
+  }, [firstMessageId, messageCount, ref]);
 
   useEffect(() => {
     const pending = pendingOlderScroll.current;
-    if (!loadingOlder && pending && (msgs[0]?.id ?? null) === pending.firstMessageId) {
+    if (!loadingOlder && pending && firstMessageId === pending.firstMessageId) {
       pendingOlderScroll.current = null;
     }
-  }, [loadingOlder, msgs[0]?.id]);
+  }, [firstMessageId, loadingOlder]);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
