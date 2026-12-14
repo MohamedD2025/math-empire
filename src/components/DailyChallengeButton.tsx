@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2, Target } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useSession";
 import { QuestionText } from "@/components/QuestionText";
-import { QuestionDiagrams } from "@/components/QuestionDiagrams";
+
+const QuestionDiagrams = lazy(() =>
+  import("@/components/QuestionDiagrams").then((module) => ({
+    default: module.QuestionDiagrams,
+  })),
+);
+
 import {
   Dialog,
   DialogContent,
@@ -150,7 +156,11 @@ export function DailyChallengeButton() {
 
               <div className="rounded-xl border border-border bg-card/70 p-4 text-base leading-8">
                 <QuestionText text={data.question.text} />
-                <QuestionDiagrams diagrams={data.question.diagrams} />
+                {data.question.diagrams?.length ? (
+                  <Suspense fallback={null}>
+                    <QuestionDiagrams diagrams={data.question.diagrams} />
+                  </Suspense>
+                ) : null}
               </div>
 
               <div className="space-y-2" role="radiogroup" aria-label="اختيارات التحدي اليومي">
