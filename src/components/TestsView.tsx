@@ -12,7 +12,7 @@ import {
   submitAnswer,
 } from "@/lib/points.functions";
 import type { BankQuestion } from "@/lib/test-bank";
-import { buildUnitTestPool } from "@/lib/test-question-pool";
+import { buildUnitTestPool, selectDiverseQuestions } from "@/lib/test-question-pool";
 import { QuestionText } from "@/components/QuestionText";
 import { fmt, type TestQuestion } from "@/components/question-text.helpers";
 
@@ -31,6 +31,7 @@ const UNITS = [
   { id: 4, label: "الوحدة الرابعة: الإحصاء" },
 ];
 const TEST_SIZE = 10;
+const RECENT_QUESTION_HISTORY_LIMIT = 20;
 
 type Level = "easy" | "medium" | "hard";
 type QuizQuestion = TestQuestion & { modyUsed?: boolean };
@@ -48,24 +49,17 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function buildTest(bank: BankQuestion[]): TestQuestion[] {
-  if (bank.length < TEST_SIZE) {
-    throw new Error(
-      `لا يمكن بدء الاختبار: المتاح ${bank.length} أسئلة فقط، والمطلوب ${TEST_SIZE}.`,
-    );
-  }
-  return shuffle(bank)
-    .slice(0, TEST_SIZE)
-    .map((q) => {
-      const order = shuffle([0, 1, 2, 3]);
-      return {
-        id: q.id,
-        text: q.text,
-        diagrams: q.diagrams ?? [],
-        options: order.map((o) => q.options[o] ?? ""),
-        answer: order.indexOf(q.answer),
-      };
-    });
+function buildTest(bank: BankQuestion[], recentIds: number[] = []): TestQuestion[] {
+  return selectDiverseQuestions(bank, TEST_SIZE, recentIds).map((q) => {
+    const order = shuffle([0, 1, 2, 3]);
+    return {
+      id: q.id,
+      text: q.text,
+      diagrams: q.diagrams ?? [],
+      options: order.map((o) => q.options[o] ?? ""),
+      answer: order.indexOf(q.answer),
+    };
+  });
 }
 
 const LETTERS = ["أ", "ب", "ج", "د"];
@@ -205,13 +199,43 @@ export function TestsView() {
         );
         return;
       }
-      const qs = buildTest(pool);
+      const historyKey = userId
+        ? "df_recent_test_questions_" + userId + "_" + unit + "_" + l
+        : null;
+      let recentQuestionIds: number[] = [];
+      if (historyKey) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(historyKey) ?? "[]");
+          if (Array.isArray(saved)) {
+            recentQuestionIds = saved.filter(
+              (id): id is number => Number.isSafeInteger(id),
+            );
+          }
+        } catch {
+          recentQuestionIds = [];
+        }
+      }
+      const qs = buildTest(pool, recentQuestionIds);
       if (qs.length !== TEST_SIZE) {
         throw new Error("تعذّر تجهيز 10 أسئلة كاملة. حاول مرة أخرى.");
       }
 
       // Do not show the first question until the server has created the exact 10-question attempt.
       const r = await startAttemptFn({ data: { level: l, questionIds: qs.map((q) => q.id) } });
+      if (historyKey) {
+        try {
+          localStorage.setItem(
+            historyKey,
+            JSON.stringify(
+              [...recentQuestionIds, ...qs.map((question) => question.id)].slice(
+                -RECENT_QUESTION_HISTORY_LIMIT,
+              ),
+            ),
+          );
+        } catch {
+          // Recent-question history improves variety but is not required to start a test.
+        }
+      }
       pendingAwardsRef.current = [];
       answerLockRef.current = false;
       finishLockRef.current = false;

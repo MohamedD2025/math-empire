@@ -1,4 +1,5 @@
 import type { BankQuestion } from "@/lib/test-bank";
+import { deduplicateBankQuestions } from "@/lib/test-question-pool";
 
 export const COMPREHENSIVE_EXAM_QUESTION_COUNT = 24;
 export const COMPREHENSIVE_EXAM_DURATION_SECONDS = 30 * 60;
@@ -28,7 +29,9 @@ export function selectComprehensiveExamQuestions(
   count = COMPREHENSIVE_EXAM_QUESTION_COUNT,
   random: () => number = Math.random,
 ): ComprehensiveExamQuestion[] {
-  const unique = [...new Map(pool.map((question) => [question.key, question])).values()];
+  const unique = deduplicateBankQuestions(
+    [...new Map(pool.map((question) => [question.key, question])).values()],
+  );
   if (unique.length < count) {
     throw new Error("عدد الأسئلة المتاحة أقل من العدد المطلوب للامتحان الشامل.");
   }

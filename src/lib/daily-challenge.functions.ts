@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { HARD_BANK } from "@/lib/test-bank";
-import { mapTeacherQuestionForTest } from "@/lib/test-question-pool";
+import { deduplicateBankQuestions, mapTeacherQuestionForTest } from "@/lib/test-question-pool";
 import {
   addDailyAttemptMarkers,
   consumeDailyWrongAttempt,
@@ -72,13 +72,8 @@ async function getHardQuestions() {
     }),
   );
   const reservedIds = new Set<number>([DAILY_LOCKED_MARKER, ...DAILY_WRONG_ATTEMPT_MARKERS]);
-  return [...HARD_BANK, ...teacherQuestions].filter(
-    (question) =>
-      !reservedIds.has(question.id) &&
-      question.options.length >= 2 &&
-      Number.isInteger(question.answer) &&
-      question.answer >= 0 &&
-      question.answer < question.options.length,
+  return deduplicateBankQuestions([...HARD_BANK, ...teacherQuestions]).filter(
+    (question) => !reservedIds.has(question.id),
   );
 }
 

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { HARD_BANK, type BankQuestion } from "@/lib/test-bank";
-import { mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
+import { deduplicateBankQuestions, mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
 import {
   getVaultLockUntil,
   getVaultProgress,
@@ -132,7 +132,7 @@ async function questionsForIds(ids: number[]): Promise<BankQuestion[]> {
 async function chooseSevenHardQuestions(previousQuestionIds: number[] = []) {
   const teacherQuestions = await loadTeacherHardQuestions();
   const candidates = new Map<number, BankQuestion>();
-  for (const question of [...HARD_BANK, ...teacherQuestions]) {
+  for (const question of deduplicateBankQuestions([...HARD_BANK, ...teacherQuestions])) {
     if (
       question.id !== VAULT_LOCKOUT_QUESTION_ID &&
       question.id !== VAULT_COMPLETED_QUESTION_ID &&

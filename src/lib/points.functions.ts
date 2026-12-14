@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { EASY_BANK, MEDIUM_BANK, HARD_BANK } from "@/lib/test-bank";
-import { mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
+import { buildUnitTestPool, mapTeacherQuestionForTest, selectAttemptQuestions } from "@/lib/test-question-pool";
 import { applyWrongAnswerPenalty } from "@/lib/point-rules";
 
 const BANKS = { easy: EASY_BANK, medium: MEDIUM_BANK, hard: HARD_BANK } as const;
@@ -52,9 +52,7 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
         .eq("unit", data.unit)
         .eq("level", level);
       if (error) throw new Error("تعذّر تحميل أعداد الأسئلة.");
-      const builtInCount = BANKS[level].filter((question) =>
-        question.lesson.startsWith(`${data.unit}-`),
-      ).length;
+      const builtInCount = buildUnitTestPool(data.unit, BANKS[level]).length;
       return builtInCount + (count ?? 0);
     }
     const [easy, medium, hard] = await Promise.all([
