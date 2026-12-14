@@ -28,10 +28,10 @@ export const Route = createFileRoute("/vault")({
       { title: "البنك | Math Empire" },
       {
         name: "description",
-        content: "حل خمسة أسئلة رياضيات صعبة وافتح البنك لتحصل على 300 نقطة.",
+        content: "حل سبعة أسئلة رياضيات صعبة وافتح البنك لتحصل على 300 نقطة.",
       },
       { property: "og:title", content: "البنك | Math Empire" },
-      { property: "og:description", content: "خمسة أسئلة صعبة تفصلك عن مكافأة 300 نقطة من البنك." },
+      { property: "og:description", content: "سبعة أسئلة صعبة تفصلك عن مكافأة 300 نقطة من البنك." },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex, nofollow" },
     ],
