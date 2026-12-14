@@ -88,6 +88,9 @@ export function TestsView() {
   const [starting, setStarting] = useState(false);
   const pendingAwardsRef = useRef<Promise<void>[]>([]);
   const feedbackRequestRef = useRef(0);
+  const startLockRef = useRef(false);
+  const answerLockRef = useRef(false);
+  const finishLockRef = useRef(false);
   const startAttemptFn = useServerFn(startAttempt);
   const submitAnswerFn = useServerFn(submitAnswer);
   const getQuestionCountsFn = useServerFn(getTestQuestionCounts);
@@ -159,6 +162,8 @@ export function TestsView() {
 
   function exitTest() {
     feedbackRequestRef.current += 1;
+    answerLockRef.current = false;
+    finishLockRef.current = false;
     if (storeKey) localStorage.removeItem(storeKey);
     setLevel(null);
     setQuestions([]);
@@ -171,7 +176,14 @@ export function TestsView() {
   }
 
   async function start(l: Level) {
-    if (starting || unit === null || questionCountsLoading || questionCountsError) return;
+    if (
+      startLockRef.current ||
+      starting ||
+      unit === null ||
+      questionCountsLoading ||
+      questionCountsError
+    ) return;
+    startLockRef.current = true;
     feedbackRequestRef.current += 1;
     setStarting(true);
     try {
@@ -201,6 +213,8 @@ export function TestsView() {
       // Do not show the first question until the server has created the exact 10-question attempt.
       const r = await startAttemptFn({ data: { level: l, questionIds: qs.map((q) => q.id) } });
       pendingAwardsRef.current = [];
+      answerLockRef.current = false;
+      finishLockRef.current = false;
       setMathFact(null);
       setAttemptId(r.attemptId);
       setLevel(l);
@@ -215,21 +229,23 @@ export function TestsView() {
       console.error("[TestsView] Could not start 10-question test:", error);
       toast.error(error instanceof Error ? error.message : "تعذّر بدء الاختبار. حاول مرة أخرى.");
     } finally {
+      startLockRef.current = false;
       setStarting(false);
     }
   }
 
   function submit(picked: number | null = choice) {
-    if (picked === null || submitted) return;
-    const choice = picked;
-    setChoice(choice);
-    setQuestions((qs) => qs.map((q, i) => (i === index ? { ...q, selected: choice } : q)));
-    setSubmitted(true);
+    if (picked === null || submitted || answerLockRef.current) return;
     const cq = questions[index];
     if (!cq || !attemptId) {
       toast.error("تعذّر تسجيل الإجابة. أعد بدء الاختبار.");
       return;
     }
+    answerLockRef.current = true;
+    const choice = picked;
+    setChoice(choice);
+    setQuestions((qs) => qs.map((q, i) => (i === index ? { ...q, selected: choice } : q)));
+    setSubmitted(true);
     const feedbackRequestId = ++feedbackRequestRef.current;
     setMathFact(null);
     if (choice === cq.answer) {
@@ -259,12 +275,8 @@ export function TestsView() {
     })
       .then((r) => {
         if (r.total !== null) queryClient.setQueryData(["my_points"], r.total);
-        if (r.deducted && r.deducted > 0) {
-          toast.error(
-            r.deducted === 2
-              ? "إجابة خاطئة: تم خصم نقطتين من رصيدك."
-              : "إجابة خاطئة: تم خصم نقطة واحدة للحفاظ على الحد الأدنى 20 نقطة.",
-          );
+        if (r.deducted === 1) {
+          toast.error("إجابة خاطئة: تم خصم نقطة واحدة للحفاظ على الحد الأدنى 20 نقطة.");
         }
         void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
       })
@@ -275,15 +287,17 @@ export function TestsView() {
   }
 
   async function next() {
-    if (finishing) return;
+    if (finishLockRef.current || finishing) return;
     feedbackRequestRef.current += 1;
     if (index < questions.length - 1) {
+      answerLockRef.current = false;
       setMathFact(null);
       setIndex(index + 1);
       setChoice(null);
       setSubmitted(false);
       return;
     }
+    finishLockRef.current = true;
     setFinishing(true);
     try {
       await Promise.all(pendingAwardsRef.current);
@@ -315,6 +329,7 @@ export function TestsView() {
       setDone(true);
       toast.error("تعذّر إنهاء الاختبار وحفظ النتيجة");
     } finally {
+      finishLockRef.current = false;
       setFinishing(false);
     }
   }
