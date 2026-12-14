@@ -155,6 +155,7 @@ async function sendEncryptedPush(
   const encrypted = encryptPushPayload(subscription, payload);
   const response = await fetch(subscription.endpoint, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `vapid t=${createVapidToken(endpoint.origin)}, k=${VAPID_PUBLIC_KEY}`,
       "Content-Encoding": "aes128gcm",
