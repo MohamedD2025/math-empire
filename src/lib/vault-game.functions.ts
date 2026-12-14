@@ -11,6 +11,7 @@ import {
   isVaultCompletedMarker,
   VAULT_COMPLETED_QUESTION_ID,
   VAULT_LOCKOUT_QUESTION_ID,
+  VAULT_LOCKOUT_MS,
   MO_DAWABA_REOPEN_QUESTION_IDS,
   VAULT_QUESTION_COUNT,
   VAULT_REWARD_POINTS,
@@ -259,7 +260,7 @@ const MO_DAWABA_ACCOUNT_NAME = "mo dawaba";
 
 function normalizeAccountName(value: unknown) {
   return typeof value === "string"
-    ? value.normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase("en")
+    ? value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en")
     : "";
 }
 
