@@ -743,7 +743,7 @@ export const submitVaultAnswer = createServerFn({ method: "POST" })
       if (updated) {
         return {
           correct: true,
-          lockedUntil: isFinalAnswer ? getVaultReopenAt(updated.created_at) : null,
+          lockedUntil: null,
           progress: isFinalAnswer ? VAULT_QUESTION_COUNT : getVaultProgress(updated.question_ids),
           completed: isVaultCompletedMarker(updated.question_ids),
           awarded: isFinalAnswer ? VAULT_REWARD_POINTS : 0,
