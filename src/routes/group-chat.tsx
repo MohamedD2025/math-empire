@@ -314,9 +314,14 @@ function StudentChat({ userId }: { userId: string }) {
             if (!current) return current;
             if (event.eventType === "INSERT") {
               if (current.some((message) => message.id === event.new.id)) return current;
+              const maxMessages = current.length >= 100 ? current.length + 1 : 100;
               return [...current, event.new]
-                .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-                .slice(-200);
+                .sort(
+                  (a, b) =>
+                    new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+                    a.id.localeCompare(b.id),
+                )
+                .slice(-maxMessages);
             }
             if (event.eventType === "DELETE")
               return current.filter((message) => message.id !== event.old.id);
