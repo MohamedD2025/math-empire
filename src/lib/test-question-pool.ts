@@ -30,7 +30,7 @@ function isUsableQuestion(question: BankQuestion): boolean {
     typeof question.text !== "string" ||
     !normalizeQuestionText(question.text) ||
     !Array.isArray(question.options) ||
-    question.options.length !== 4 ||
+    (question.options.length < 2 || question.options.length > 4) ||
     !Number.isInteger(question.answer) ||
     question.answer < 0 ||
     question.answer >= question.options.length

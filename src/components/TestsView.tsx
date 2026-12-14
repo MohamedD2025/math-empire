@@ -51,7 +51,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 function buildTest(bank: BankQuestion[], recentIds: number[] = []): TestQuestion[] {
   return selectDiverseQuestions(bank, TEST_SIZE, recentIds).map((q) => {
-    const order = shuffle([0, 1, 2, 3]);
+    const order = shuffle(q.options.map((_, index) => index));
     return {
       id: q.id,
       text: q.text,

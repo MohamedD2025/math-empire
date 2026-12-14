@@ -50,6 +50,11 @@ describe("teacher questions in test pools", () => {
     expect(pool[1]?.diagrams?.[0]?.alt).toBe("شكل هندسي");
   });
 
+  it("accepts two to four answer choices so teacher tests can keep their original format", () => {
+    const twoChoices = { ...question(5, "1-1"), options: ["نعم", "لا"] };
+    expect(deduplicateBankQuestions([twoChoices]).map((item) => item.id)).toEqual([5]);
+  });
+
   it("removes duplicate prompts despite small formatting differences", () => {
     const builtIn = [question(1, "1-1", "ما قيمة x²؟")];
     const imported = [question(-81, "1-1", "ما قيمة x^2 ؟")];
@@ -71,10 +76,10 @@ describe("teacher questions in test pools", () => {
     const valid = question(1, "1-1");
     const invalidAnswer = { ...question(2, "1-1"), answer: 5 };
     const duplicateOptions = { ...question(3, "1-1"), options: ["A", "A", "B", "C"] };
-    const incomplete = { ...question(4, "1-1"), options: ["A", "B"] };
+    const tooManyChoices = { ...question(4, "1-1"), options: ["A", "B", "C", "D", "E"] };
 
     expect(
-      deduplicateBankQuestions([valid, invalidAnswer, duplicateOptions, incomplete]).map((item) => item.id),
+      deduplicateBankQuestions([valid, invalidAnswer, duplicateOptions, tooManyChoices]).map((item) => item.id),
     ).toEqual([1]);
   });
 });
