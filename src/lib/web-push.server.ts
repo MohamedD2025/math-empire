@@ -10,6 +10,7 @@ import {
   type KeyObject,
 } from "node:crypto";
 import { VAPID_PUBLIC_KEY } from "./push-config";
+import { isAllowedPushEndpoint } from "./push-endpoint";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const SUBSCRIPTIONS_KEY = "math_empire_push_subscriptions";
@@ -147,8 +148,10 @@ async function sendEncryptedPush(
   subscription: StoredSubscription,
   payload: unknown,
 ): Promise<{ status: number; expired: boolean }> {
+  if (!isAllowedPushEndpoint(subscription.endpoint)) {
+    throw new Error("Push endpoint is not an approved provider.");
+  }
   const endpoint = new URL(subscription.endpoint);
-  if (endpoint.protocol !== "https:") throw new Error("Push endpoint must use HTTPS.");
   const encrypted = encryptPushPayload(subscription, payload);
   const response = await fetch(subscription.endpoint, {
     method: "POST",
@@ -171,7 +174,7 @@ function readSubscriptions(value: unknown): StoredSubscription[] {
     const sub = item as Partial<StoredSubscription>;
     return (
       typeof sub.endpoint === "string" &&
-      sub.endpoint.startsWith("https://") &&
+      isAllowedPushEndpoint(sub.endpoint) &&
       !!sub.keys &&
       typeof sub.keys.p256dh === "string" &&
       typeof sub.keys.auth === "string"

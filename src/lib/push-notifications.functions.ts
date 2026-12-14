@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isAllowedPushEndpoint } from "./push-endpoint";
 
 const SUBSCRIPTIONS_KEY = "math_empire_push_subscriptions";
 const PushSubscriptionSchema = z.object({
@@ -8,7 +9,7 @@ const PushSubscriptionSchema = z.object({
     .string()
     .url()
     .max(2048)
-    .refine((value) => new URL(value).protocol === "https:", "Invalid push endpoint"),
+    .refine(isAllowedPushEndpoint, "Invalid push endpoint"),
   expirationTime: z.number().nullable().optional(),
   keys: z.object({
     p256dh: z.string().min(40).max(128),
@@ -66,7 +67,7 @@ export const removePushSubscription = createServerFn({ method: "POST" })
           .string()
           .url()
           .max(2048)
-          .refine((value) => new URL(value).protocol === "https:"),
+          .refine(isAllowedPushEndpoint, "Invalid push endpoint"),
       })
       .parse(d),
   )
