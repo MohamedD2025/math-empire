@@ -61,18 +61,21 @@ describe("teacher questions in test pools", () => {
     const plain = question(1, "1-1", "أوجد طول الضلع");
     const illustrated = {
       ...question(-81, "1-1", "أوجد طول الضلع"),
-      diagrams: [{ alt: "مثلث" }],
+      diagrams: [{ image: "data:image/png;base64,AAAA", alt: "مثلث" }],
     };
 
     expect(deduplicateBankQuestions([plain, illustrated])[0]?.id).toBe(-81);
   });
 
-  it("filters invalid answer indexes and duplicate answer choices", () => {
+  it("filters invalid answer indexes, incomplete choices, and duplicate answer choices", () => {
     const valid = question(1, "1-1");
     const invalidAnswer = { ...question(2, "1-1"), answer: 5 };
     const duplicateOptions = { ...question(3, "1-1"), options: ["A", "A", "B", "C"] };
+    const incomplete = { ...question(4, "1-1"), options: ["A", "B"] };
 
-    expect(deduplicateBankQuestions([valid, invalidAnswer, duplicateOptions]).map((item) => item.id)).toEqual([1]);
+    expect(
+      deduplicateBankQuestions([valid, invalidAnswer, duplicateOptions, incomplete]).map((item) => item.id),
+    ).toEqual([1]);
   });
 });
 

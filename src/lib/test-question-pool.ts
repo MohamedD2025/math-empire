@@ -16,11 +16,8 @@ export function normalizeQuestionText(value: string): string {
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[\x60^]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
     .replace(/[\u064B-\u065F\u0670ـ\u200e\u200f]/g, "")
     .replace(/[─—–_]{3,}/g, "")
-    .replace(/[،,.;:!?؟]/g, "")
     .replace(/\s+/g, "")
     .trim();
 }
@@ -33,7 +30,7 @@ function isUsableQuestion(question: BankQuestion): boolean {
     typeof question.text !== "string" ||
     !normalizeQuestionText(question.text) ||
     !Array.isArray(question.options) ||
-    question.options.length < 2 ||
+    question.options.length !== 4 ||
     !Number.isInteger(question.answer) ||
     question.answer < 0 ||
     question.answer >= question.options.length
