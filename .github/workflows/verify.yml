@@ -2,7 +2,7 @@ name: Verify Math Empire
 
 on:
   push:
-    branches: [main]
+    branches: [main, "perf/**"]
   pull_request:
     branches: [main]
 
