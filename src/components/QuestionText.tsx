@@ -199,7 +199,7 @@ export function MathExpr({ value }: { value: string }) {
 
 /** Render exponent notation and simple fractions in ordinary question text too. */
 function renderPlainText(value: string, keyPrefix: string): ReactNode[] {
-  const atom = String.raw`(?:\\([^()\\n]+\\)|[A-Za-z0-9٠-٩⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾√π]+)`;
+  const atom = String.raw`(?:\([^()\n]+\)|[A-Za-z0-9٠-٩⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾√π]+)`;
   const fractionPattern = new RegExp(`(${atom}(?:\\s*(?:/|÷)\\s*${atom})+)|(\\^(?:\\([^()]*\\)|[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)`, "g");
   const parts: ReactNode[] = [];
   let last = 0;
@@ -231,7 +231,7 @@ function renderPlainText(value: string, keyPrefix: string): ReactNode[] {
 /** Arabic question text with inline math, superscripts, and stacked fractions. */
 export function QuestionText({ text }: { text: string }): ReactNode {
   return text
-    .split(/\`([^\`]+)\`/g)
+    .split(/`([^`]+)`/g)
     .flatMap((part, index) =>
       index % 2
         ? [<MathExpr key={index} value={part} />]
