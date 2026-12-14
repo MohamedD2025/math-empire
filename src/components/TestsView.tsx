@@ -278,7 +278,6 @@ export function TestsView() {
     if (finishing) return;
     feedbackRequestRef.current += 1;
     if (index < questions.length - 1) {
-      setBadJoke(null);
       setMathFact(null);
       setIndex(index + 1);
       setChoice(null);
