@@ -15,7 +15,9 @@ export const getRouter = () => {
             };
           }
         ).connection;
-  const useDataSaver = Boolean(connection?.saveData) || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
+  const isDataSaverEnabled = Boolean(connection?.saveData);
+  const isSlowConnection = ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
+  const useDataSaver = isDataSaverEnabled || isSlowConnection;
 
   const queryClient = new QueryClient({
     defaultOptions: {
