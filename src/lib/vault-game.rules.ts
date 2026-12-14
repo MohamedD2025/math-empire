@@ -3,9 +3,6 @@ export const VAULT_REWARD_POINTS = 300;
 export const VAULT_LOCKOUT_MS = 12 * 60 * 60 * 1000;
 export const VAULT_REOPEN_MS = 24 * 60 * 60 * 1000;
 
-// Existing active attempts created before this release are refreshed to seven questions.
-export const VAULT_SEVEN_QUESTION_RELEASE_AT = "2026-12-14T20:24:11.961Z";
-
 // Private markers stored only in test_attempts.question_ids.
 export const VAULT_LOCKOUT_QUESTION_ID = -2147483648;
 export const VAULT_COMPLETED_QUESTION_ID = -2147483647;
