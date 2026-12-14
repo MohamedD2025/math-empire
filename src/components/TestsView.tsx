@@ -81,7 +81,6 @@ export function TestsView() {
   const [choice, setChoice] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [mathFact, setMathFact] = useState<string | null>(null);
-  const [badJoke, setBadJoke] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [resultSaved, setResultSaved] = useState(false);
@@ -166,7 +165,6 @@ export function TestsView() {
     setIndex(0);
     setChoice(null);
     setSubmitted(false);
-    setBadJoke(null);
     setMathFact(null);
     setAttemptId(null);
     setDone(false);
@@ -203,7 +201,6 @@ export function TestsView() {
       // Do not show the first question until the server has created the exact 10-question attempt.
       const r = await startAttemptFn({ data: { level: l, questionIds: qs.map((q) => q.id) } });
       pendingAwardsRef.current = [];
-      setBadJoke(null);
       setMathFact(null);
       setAttemptId(r.attemptId);
       setLevel(l);
@@ -234,29 +231,12 @@ export function TestsView() {
       return;
     }
     const feedbackRequestId = ++feedbackRequestRef.current;
-    if (choice !== cq.answer) {
-      const wrongCount =
-        questions.filter(
-          (question) => question.selected !== undefined && question.selected !== question.answer,
-        ).length + 1;
-      setBadJoke(null);
-      setMathFact(null);
-      if (wrongCount % 5 === 0) {
-        void import("@/data/test-feedback")
-          .then(({ BAD_JOKES }) => {
-            if (feedbackRequestRef.current === feedbackRequestId) {
-              setBadJoke(BAD_JOKES[Math.floor(Math.random() * BAD_JOKES.length)]!);
-            }
-          })
-          .catch((error) => console.error("[TestsView] Could not load quiz joke:", error));
-      }
-    } else {
+    setMathFact(null);
+    if (choice === cq.answer) {
       const correctCount =
         questions.filter(
           (question) => question.selected !== undefined && question.selected === question.answer,
         ).length + 1;
-      setBadJoke(null);
-      setMathFact(null);
       if (correctCount % 2 === 0) {
         void import("@/data/test-feedback")
           .then(({ MATH_FACTS }) => {
@@ -588,15 +568,6 @@ export function TestsView() {
             );
           })}
         </div>
-
-        {submitted && badJoke && (
-          <p
-            role="status"
-            className="mt-4 rounded-md border border-border bg-muted/40 px-4 py-3 text-sm"
-          >
-            نكتة بايخة: {badJoke}
-          </p>
-        )}
 
         {submitted && mathFact && (
           <p
