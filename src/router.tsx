@@ -3,13 +3,23 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-  // Generous cache windows make repeat visits and back-navigation instant;
-  // all saves still refresh their data explicitly.
+  const isServer = typeof window === "undefined";
+  const connection =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as Navigator & {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        }).connection;
+  const useDataSaver = Boolean(connection?.saveData) ||
+    ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
+
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 5 * 60_000,
-        gcTime: 30 * 60_000,
+        // The server QueryClient is request-scoped; on browsers, release
+        // inactive page data sooner to keep memory usage predictable.
+        gcTime: isServer ? Infinity : 5 * 60_000,
         refetchOnWindowFocus: false,
         retry: 1,
       },
@@ -20,9 +30,9 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    // Preload a route as soon as the user hovers/touches a link, so the
-    // page is already ready when they click.
-    defaultPreload: "intent",
+    // Avoid speculative downloads when the browser reports a constrained
+    // connection or Data Saver mode. Normal connections keep intent preloading.
+    defaultPreload: useDataSaver ? false : "intent",
     defaultPreloadStaleTime: 30_000,
   });
 
