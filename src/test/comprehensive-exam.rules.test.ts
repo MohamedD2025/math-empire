@@ -19,7 +19,7 @@ function makeQuestion(
     level,
     unit,
     lesson: unit + "-1 درس تجريبي",
-    text: "سؤال " + id,
+    text: "سؤال " + level + " " + id,
     options: ["اختيار 1", "اختيار 2", "اختيار 3", "اختيار 4"],
     answer: id % 4,
   };
