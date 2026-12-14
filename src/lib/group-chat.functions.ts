@@ -142,7 +142,9 @@ export const teacherListGroupChat = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("group_chat_messages")
-      .select("*")
+      .select(
+        "id, user_id, body, attachment_path, attachment_name, attachment_size, created_at, reply_to_id",
+      )
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw error;
