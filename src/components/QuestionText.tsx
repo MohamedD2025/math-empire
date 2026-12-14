@@ -18,7 +18,6 @@ const SUP: Record<string, string> = {
   "⁾": ")",
 };
 const SUP_RUN = /([⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)/g;
-const SUP_PATTERN = /^{([^{}]*)}/g;
 
 type SplitExpression = { terms: string[]; operators: string[] };
 
