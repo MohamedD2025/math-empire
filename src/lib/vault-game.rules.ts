@@ -5,6 +5,8 @@ export const VAULT_LOCKOUT_MS = 24 * 60 * 60 * 1000;
 // A private marker stored only in test_attempts.question_ids.
 export const VAULT_LOCKOUT_QUESTION_ID = -2147483648;
 export const VAULT_COMPLETED_QUESTION_ID = -2147483647;
+/** Five built-in hard questions manually checked for the one-time MO Dawaba reopen. */
+export const MO_DAWABA_REOPEN_QUESTION_IDS = [2, 603, 615, 625, 641] as const;
 
 export function getVaultProgress(remainingQuestionIds: number[]) {
   const remaining = [...new Set(remainingQuestionIds)].filter(
