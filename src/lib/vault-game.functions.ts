@@ -411,11 +411,14 @@ async function reopenMoDawabaVaultOnce(userId: string, claims: unknown) {
     const replacementIds = isToday
       ? [...MO_DAWABA_REOPEN_QUESTION_IDS]
       : [VAULT_COMPLETED_QUESTION_ID];
+    const reopenedAt = isToday
+      ? new Date().toISOString()
+      : new Date(Date.now() - VAULT_REOPEN_MS - 1000).toISOString();
     const { data: updated, error } = await supabaseAdmin
       .from("test_attempts")
       .update({
         question_ids: replacementIds,
-        created_at: new Date().toISOString(),
+        created_at: reopenedAt,
       })
       .eq("id", locked.id)
       .eq("user_id", userId)
@@ -425,7 +428,10 @@ async function reopenMoDawabaVaultOnce(userId: string, claims: unknown) {
       .select("id")
       .maybeSingle();
     if (error) throw new Error("تعذّر إعادة فتح الخزنة للحساب المحدد.");
-    if (updated && isToday) todayWasReopened = true;
+    if (updated) {
+      await clearVaultAnsweredQuestions(userId, locked.id);
+      if (isToday) todayWasReopened = true;
+    }
   }
 
   if (todayWasReopened) return;
