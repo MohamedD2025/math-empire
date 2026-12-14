@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, EyeOff, Star } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Star } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 const QuestionUpload = lazy(() =>
   import("@/components/QuestionUpload").then((module) => ({
@@ -107,6 +107,58 @@ function LazyTeacherSection({
         </div>
       )}
     </div>
+  );
+}
+
+function CollapsibleSection({
+  title,
+  description,
+  badge,
+  children,
+  defaultOpen = true,
+}: {
+  title: string;
+  description?: string;
+  badge?: ReactNode;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
+
+  return (
+    <section className="mt-8">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen((value) => !value)}
+        className="panel flex w-full items-center justify-between gap-4 p-4 text-start transition-colors hover:border-primary/40"
+      >
+        <span className="min-w-0">
+          <span className="block font-display text-lg font-semibold">{title}</span>
+          {description && (
+            <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
+          )}
+        </span>
+        <span className="flex shrink-0 items-center gap-3">
+          {badge && (
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              {badge}
+            </span>
+          )}
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-5 w-5 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          />
+        </span>
+      </button>
+      {open && (
+        <div id={contentId} className="mt-3">
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -245,8 +297,13 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   return (
     <>
       <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
-      <div className="panel mt-8 overflow-hidden">
-        <table className="w-full table-fixed text-sm">
+      <CollapsibleSection
+        title="إدارة الطلاب"
+        description="عرض حسابات الطلاب وترتيبهم ونقاطهم."
+        badge={`${rows?.length ?? 0} طالب`}
+      >
+        <div className="panel overflow-hidden">
+          <table className="w-full table-fixed text-sm">
           <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="w-16 px-3 py-3 text-start font-medium">المركز</th>
@@ -291,24 +348,16 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
               ))
             )}
           </tbody>
-        </table>
-      </div>
-
-      <section className="panel mt-8 p-5 sm:p-6" aria-labelledby="teacher-feedback-title">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="teacher-feedback-title" className="font-display text-xl font-semibold">
-              ملاحظات عن التطبيق
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              كل التقييمات والملاحظات التي يرسلها الطلاب من صفحة الملاحظات.
-            </p>
-          </div>
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
-            {feedbackQuery.data?.length ?? 0} ملاحظة
-          </span>
+          </table>
         </div>
+      </CollapsibleSection>
 
+      <CollapsibleSection
+        title="ملاحظات عن التطبيق"
+        description="كل التقييمات والملاحظات التي يرسلها الطلاب من صفحة الملاحظات."
+        badge={`${feedbackQuery.data?.length ?? 0} ملاحظة`}
+      >
+        <section className="panel p-5 sm:p-6" aria-label="قائمة ملاحظات الطلاب">
         {feedbackQuery.isLoading ? (
           <p className="py-8 text-center text-sm text-muted-foreground">جارٍ تحميل الملاحظات…</p>
         ) : feedbackQuery.isError ? (
@@ -404,22 +453,41 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
             })}
           </div>
         )}
-      </section>
+        </section>
+      </CollapsibleSection>
 
-      <LazyTeacherSection label="استيراد الأسئلة من ZIP">
-        <QuestionZipImport token={token} />
-      </LazyTeacherSection>
-      <LazyTeacherSection label="رفع الأسئلة">
-        <QuestionUpload token={token} />
-      </LazyTeacherSection>
-      <LazyTeacherSection label="إضافة الأسئلة يدويًا">
-        <ManualQuestions token={token} />
-      </LazyTeacherSection>
-      <LazyTeacherSection label="إدارة الدروس">
-        <LessonManager token={token} />
-      </LazyTeacherSection>
+      <CollapsibleSection
+        title="استيراد الأسئلة من ZIP"
+        description="استيراد دفعات الأسئلة من ملفات ZIP."
+      >
+        <LazyTeacherSection label="استيراد الأسئلة من ZIP">
+          <QuestionZipImport token={token} />
+        </LazyTeacherSection>
+      </CollapsibleSection>
+      <CollapsibleSection title="رفع الأسئلة" description="إضافة الأسئلة ورفع ملفاتها.">
+        <LazyTeacherSection label="رفع الأسئلة">
+          <QuestionUpload token={token} />
+        </LazyTeacherSection>
+      </CollapsibleSection>
+      <CollapsibleSection
+        title="إضافة الأسئلة يدويًا"
+        description="كتابة الأسئلة وإضافتها يدويًا إلى بنك الأسئلة."
+      >
+        <LazyTeacherSection label="إضافة الأسئلة يدويًا">
+          <ManualQuestions token={token} />
+        </LazyTeacherSection>
+      </CollapsibleSection>
+      <CollapsibleSection title="إدارة الدروس" description="إضافة الدروس وتعديلها وإدارتها.">
+        <LazyTeacherSection label="إدارة الدروس">
+          <LessonManager token={token} />
+        </LazyTeacherSection>
+      </CollapsibleSection>
 
-      <div className="panel mt-8 p-5">
+      <CollapsibleSection
+        title="حذف جميع المستخدمين"
+        description="إدارة حذف حسابات الطلاب وبياناتهم."
+      >
+        <div className="panel p-5">
         <h2 className="font-semibold text-destructive">حذف جميع المستخدمين</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           اكتب «حذف الجميع» للتأكيد. سيتم حذف جميع حسابات الطلاب وبياناتهم نهائيًا.
@@ -439,7 +507,8 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
             حذف جميع المستخدمين
           </button>
         </div>
-      </div>
+        </div>
+      </CollapsibleSection>
     </>
   );
 }
