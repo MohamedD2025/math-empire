@@ -1,14 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, EyeOff, Star } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
-import { QuestionUpload } from "@/components/QuestionUpload";
-import { QuestionZipImport } from "@/components/QuestionZipImport";
-import { ManualQuestions } from "@/components/ManualQuestions";
-import { LessonManager } from "@/components/LessonManager";
+const QuestionUpload = lazy(() =>
+  import("@/components/QuestionUpload").then((module) => ({
+    default: module.QuestionUpload,
+  })),
+);
+const QuestionZipImport = lazy(() =>
+  import("@/components/QuestionZipImport").then((module) => ({
+    default: module.QuestionZipImport,
+  })),
+);
+const ManualQuestions = lazy(() =>
+  import("@/components/ManualQuestions").then((module) => ({
+    default: module.ManualQuestions,
+  })),
+);
+const LessonManager = lazy(() =>
+  import("@/components/LessonManager").then((module) => ({
+    default: module.LessonManager,
+  })),
+);
 import { FEEDBACK_AREAS, getFeedbackCategoryLabel, parseAppReview } from "@/lib/feedback-review";
 import {
   teacherLogin,
@@ -37,6 +53,62 @@ const btn =
   "rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 const dangerBtn =
   "rounded-md border border-destructive px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50";
+
+function LazyTeacherSection({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "700px 0px" },
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={sectionRef}>
+      {shouldLoad ? (
+        <Suspense
+          fallback={
+            <div className="panel mt-8 flex min-h-40 items-center justify-center gap-3 p-5 text-sm text-muted-foreground" role="status">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary" />
+              جاري تحميل {label}...
+            </div>
+          }
+        >
+          {children}
+        </Suspense>
+      ) : (
+        <div className="panel mt-8 flex min-h-40 items-center justify-center gap-3 p-5 text-sm text-muted-foreground" role="status">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary" />
+          سيتم تحميل {label} عند الوصول إليه...
+        </div>
+      )}
+    </div>
+  );
+}
 
 function TeacherPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -334,10 +406,18 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
         )}
       </section>
 
-      <QuestionZipImport token={token} />
-      <QuestionUpload token={token} />
-      <ManualQuestions token={token} />
-      <LessonManager token={token} />
+      <LazyTeacherSection label="استيراد الأسئلة من ZIP">
+        <QuestionZipImport token={token} />
+      </LazyTeacherSection>
+      <LazyTeacherSection label="رفع الأسئلة">
+        <QuestionUpload token={token} />
+      </LazyTeacherSection>
+      <LazyTeacherSection label="إضافة الأسئلة يدويًا">
+        <ManualQuestions token={token} />
+      </LazyTeacherSection>
+      <LazyTeacherSection label="إدارة الدروس">
+        <LessonManager token={token} />
+      </LazyTeacherSection>
 
       <div className="panel mt-8 p-5">
         <h2 className="font-semibold text-destructive">حذف جميع المستخدمين</h2>
