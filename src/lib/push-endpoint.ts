@@ -1,5 +1,6 @@
 const EXACT_PUSH_HOSTS = new Set([
   "fcm.googleapis.com",
+  "push.services.mozilla.com",
   "web.push.apple.com",
   "notify.windows.com",
 ]);

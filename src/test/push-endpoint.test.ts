@@ -6,6 +6,7 @@ describe("push endpoint allowlist", () => {
   it("accepts endpoints from common official browser push services", () => {
     expect(isAllowedPushEndpoint("https://fcm.googleapis.com/fcm/send/device-token")).toBe(true);
     expect(isAllowedPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/token")).toBe(true);
+    expect(isAllowedPushEndpoint("https://push.services.mozilla.com/wpush/v2/token")).toBe(true);
     expect(isAllowedPushEndpoint("https://web.push.apple.com/device/token")).toBe(true);
     expect(isAllowedPushEndpoint("https://notify.windows.com/w/?token=value")).toBe(true);
     expect(isAllowedPushEndpoint("https://abc.notify.windows.com/w/?token=value")).toBe(true);
