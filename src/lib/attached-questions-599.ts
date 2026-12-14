@@ -28,7 +28,7 @@ function mapQuestion(question: SourceQuestion): BankQuestion {
   }
   return {
     // Separate stable IDs preserve repeated question text as separate questions.
-    id: 10_000 + question.sourceNumber,
+    id: 100_000 + question.sourceNumber,
     lesson,
     text: question.text,
     options: question.options,
