@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { HARD_BANK } from "@/lib/test-bank";
 import {
+  MO_DAWABA_REOPEN_QUESTION_IDS,
   getVaultLockUntil,
   getVaultProgress,
   isVaultLocked,
@@ -50,4 +52,18 @@ describe("vault game rules", () => {
     expect(getVaultLockUntil("not-a-date")).toBeNull();
     expect(isVaultLocked("not-a-date")).toBe(false);
   });
+  it("uses five manually audited questions for the one-time MO Dawaba reopen", () => {
+    const expectedAnswers = ["6", "6", "2", "{-3،1/2}", "2x+1"];
+    const questions = MO_DAWABA_REOPEN_QUESTION_IDS.map((id) =>
+      HARD_BANK.find((question) => question.id === id),
+    );
+
+    expect(questions.every(Boolean)).toBe(true);
+    expect(questions.map((question) => question!.options[question!.answer])).toEqual(
+      expectedAnswers,
+    );
+    expect(questions.every((question) => question!.answer >= 0 &&
+      question!.answer < question!.options.length)).toBe(true);
+  });
+
 });
