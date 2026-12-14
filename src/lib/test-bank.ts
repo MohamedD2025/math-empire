@@ -1,5 +1,6 @@
 import type { QuestionDiagram } from "./question-diagrams";
 import { SUPPLIED_EASY, SUPPLIED_MEDIUM, SUPPLIED_HARD } from "./supplied-question-bank";
+import { ATTACHED_EASY, ATTACHED_MEDIUM, ATTACHED_HARD } from "./attached-questions-599";
 
 export type BankQuestion = { id: number; lesson: string; text: string; options: string[]; answer: number; diagrams?: QuestionDiagram[] };
 
@@ -3622,3 +3623,7 @@ export const HARD_BANK: BankQuestion[] = [
 EASY_BANK.push(...SUPPLIED_EASY);
 MEDIUM_BANK.push(...SUPPLIED_MEDIUM);
 HARD_BANK.push(...SUPPLIED_HARD);
+
+EASY_BANK.push(...ATTACHED_EASY);
+MEDIUM_BANK.push(...ATTACHED_MEDIUM);
+HARD_BANK.push(...ATTACHED_HARD);
