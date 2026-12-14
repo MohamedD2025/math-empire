@@ -7,12 +7,13 @@ export const getRouter = () => {
   const connection =
     typeof navigator === "undefined"
       ? undefined
-      : (navigator as Navigator & {
-          connection?: {
-            saveData?: boolean;
-            effectiveType?: string;
-          };
-        }).connection;
+      : (navigator as Navigator &
+          {
+            connection?: {
+              saveData?: boolean;
+              effectiveType?: string;
+            };
+          }).connection;
   const useDataSaver =
     Boolean(connection?.saveData) || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
 
