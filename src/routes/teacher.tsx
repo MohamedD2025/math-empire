@@ -124,6 +124,7 @@ function CollapsibleSection({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [hasOpened, setHasOpened] = useState(defaultOpen);
   const contentId = useId();
 
   return (
@@ -132,7 +133,11 @@ function CollapsibleSection({
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const nextOpen = !open;
+          setOpen(nextOpen);
+          if (nextOpen) setHasOpened(true);
+        }}
         className="panel flex w-full items-center justify-between gap-4 p-4 text-start transition-colors hover:border-primary/40"
       >
         <span className="min-w-0">
@@ -153,11 +158,9 @@ function CollapsibleSection({
           />
         </span>
       </button>
-      {open && (
-        <div id={contentId} className="mt-3">
-          {children}
-        </div>
-      )}
+      <div id={contentId} className={open ? "mt-3" : "hidden"}>
+        {hasOpened ? children : null}
+      </div>
     </section>
   );
 }
@@ -488,8 +491,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
         description="إدارة حذف حسابات الطلاب وبياناتهم."
       >
         <div className="panel p-5">
-        <h2 className="font-semibold text-destructive">حذف جميع المستخدمين</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           اكتب «حذف الجميع» للتأكيد. سيتم حذف جميع حسابات الطلاب وبياناتهم نهائيًا.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
