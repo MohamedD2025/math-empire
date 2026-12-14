@@ -29,16 +29,15 @@ export function DailyChallengeButton() {
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey,
     queryFn: () => loadChallenge(),
-    enabled: Boolean(session),
+    enabled: Boolean(session) && open,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
 
-  async function openChallenge() {
+  function openChallenge() {
     setSelected(null);
     setWrongAnswer(false);
     setOpen(true);
-    await refetch();
   }
 
   async function submit() {
