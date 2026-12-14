@@ -74,7 +74,11 @@ function VaultPage() {
     enabled: Boolean(session),
     staleTime: 15_000,
     refetchOnWindowFocus: false,
-    refetchInterval: (query) => (query.state.data?.status === "locked" ? 30_000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.status === "locked" ||
+      (query.state.data?.status === "completed" && Boolean(query.state.data.lockedUntil))
+        ? 30_000
+        : false,
   });
 
   useEffect(() => {
@@ -82,10 +86,11 @@ function VaultPage() {
   }, [data?.progress, data?.status]);
 
   useEffect(() => {
-    if (data?.status !== "locked") return;
+    if (data?.status !== "locked" && data?.status !== "completed") return;
+    if (!data.lockedUntil) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [data?.status]);
+  }, [data?.status, data?.lockedUntil]);
 
   useEffect(() => {
     if (!data?.rewardedNow) return;
@@ -113,7 +118,7 @@ function VaultPage() {
             ? { ...previous, status: "locked" as const, lockedUntil: result.lockedUntil }
             : previous,
         );
-        toast.error("إجابة غير صحيحة! البنك اتقفل لمدة 24 ساعة.");
+        toast.error("إجابة غير صحيحة! البنك اتقفل لمدة 12 ساعة.");
         setSelectedIndex(null);
         return;
       }
@@ -142,7 +147,7 @@ function VaultPage() {
   if (loading || !session) return <main className="hero-surface min-h-screen" />;
 
   const remainingMilliseconds =
-    data?.status === "locked" && data.lockedUntil
+    (data?.status === "locked" || data?.status === "completed") && data.lockedUntil
       ? Math.max(0, Date.parse(data.lockedUntil) - now)
       : 0;
   const currentQuestion = data?.questions[0];
@@ -164,10 +169,10 @@ function VaultPage() {
                 افتح البنك
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-7 text-blue-100/85 sm:text-base">
-                خمس مسائل من المستوى الصعب. جاوب صح وافتح البنك وخد مكافأة 300 نقطة.
+                سبع مسائل من المستوى الصعب. جاوب عنها كلها صح وافتح البنك وخد مكافأة 300 نقطة.
               </p>
               <p className="mt-2 text-xs text-blue-100/65">
-                الأسئلة بتتجدد يوميًا، وأي إجابة غلط تقفل البنك لمدة 24 ساعة.
+                بعد الفوز، البنك يتجدد بعد 24 ساعة بأسئلة مختلفة. أي إجابة غلط تقفله لمدة 12 ساعة.
               </p>
 
               <div className="mt-6 grid grid-cols-3 gap-2">
@@ -178,12 +183,12 @@ function VaultPage() {
                 </div>
                 <div className="rounded-2xl border border-blue-200/15 bg-slate-950/30 p-3 text-center">
                   <ShieldCheck className="mx-auto h-5 w-5 text-blue-200" />
-                  <p className="mt-2 text-xl font-black text-white">5</p>
+                  <p className="mt-2 text-xl font-black text-white">7</p>
                   <p className="mt-1 text-[10px] text-blue-100/70 sm:text-xs">أسئلة صعبة</p>
                 </div>
                 <div className="rounded-2xl border border-blue-200/15 bg-slate-950/30 p-3 text-center">
                   <Clock3 className="mx-auto h-5 w-5 text-blue-200" />
-                  <p className="mt-2 text-xl font-black text-white">24</p>
+                  <p className="mt-2 text-xl font-black text-white">12</p>
                   <p className="mt-1 text-[10px] text-blue-100/70 sm:text-xs">ساعة عند الخطأ</p>
                 </div>
               </div>
@@ -209,7 +214,7 @@ function VaultPage() {
             <div>
               <h2 className="text-lg font-bold sm:text-xl">مهمتك لفتح البنك</h2>
               <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                لازم تجاوب عن الخمسة أسئلة صح من غير أي خطأ.
+                لازم تجاوب عن الأسئلة السبعة صح من غير أي خطأ.
               </p>
             </div>
             <div className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm font-bold text-amber-300">
@@ -283,8 +288,25 @@ function VaultPage() {
               <p className="mt-1 text-sm font-semibold text-amber-100">نقطة أُضيفت لرصيدك</p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-2 text-xs font-semibold text-emerald-300">
                 <CheckCircle2 className="h-4 w-4" />
-                أكملت الأسئلة الخمسة بنجاح
+                أكملت الأسئلة السبعة بنجاح
               </div>
+              {remainingMilliseconds > 0 ? (
+                <div className="mx-auto mt-5 max-w-xs rounded-2xl border border-amber-300/20 bg-black/25 px-4 py-4">
+                  <p className="text-xs text-amber-100/70">الخزنة هتتفتح بأسئلة مختلفة بعد</p>
+                  <p className="mt-2 font-mono text-3xl font-black tracking-wider text-white" dir="ltr">
+                    {formatRemaining(remainingMilliseconds)}
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  افتح أسئلة جديدة
+                </button>
+              )}
             </div>
           ) : (
             <>
