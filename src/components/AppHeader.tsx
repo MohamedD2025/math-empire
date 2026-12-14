@@ -6,11 +6,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { PushNotificationsButton } from "@/components/PushNotificationsButton";
 
 const mItem =
   "rounded-md px-4 py-3 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:bg-secondary [&.active]:text-foreground";
 
+const PushNotificationsButton = lazy(() =>
+  import("@/components/PushNotificationsButton").then((module) => ({
+    default: module.PushNotificationsButton,
+  })),
+);
 const TipOfTheDay = lazy(() =>
   import("@/components/TipOfTheDay").then((module) => ({ default: module.TipOfTheDay })),
 );
@@ -77,7 +81,11 @@ export function AppHeader() {
             {session ? pointsBadge : null}
           </Link>
 
-          {session ? <PushNotificationsButton /> : null}
+          {session ? (
+            <Suspense fallback={null}>
+              <PushNotificationsButton />
+            </Suspense>
+          ) : null}
 
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
