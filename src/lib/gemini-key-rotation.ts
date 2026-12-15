@@ -59,3 +59,8 @@ export function allGeminiModelsReturnedServiceErrors(
     statuses.slice(0, modelCount).every((status) => status >= 500 && status <= 599)
   );
 }
+
+/** Avoid cycling every API key when the provider connection itself is unavailable. */
+export function shouldStopAfterConsecutiveConnectionFailures(failures: number): boolean {
+  return Number.isInteger(failures) && failures >= 2;
+}

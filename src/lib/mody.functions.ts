@@ -1,5 +1,5 @@
 import { NEGOTIATION_REASONING } from "./negotiation-reasoning";
-import { allGeminiModelsReturnedServiceErrors } from "./gemini-key-rotation";
+import { allGeminiModelsReturnedServiceErrors, shouldStopAfterConsecutiveConnectionFailures } from "./gemini-key-rotation";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -223,11 +223,13 @@ async function callGateway(messages: ChatMessage[]) {
   let modelUnavailableKeys = 0;
 
   let consecutiveProviderOutageKeys = 0;
+  let consecutiveConnectionFailureKeys = 0;
 
   for (let keyIndex = 0; keyIndex < apiKeys.length; keyIndex += 1) {
     const apiKey = apiKeys[keyIndex]!;
     let model404FailuresForKey = 0;
     const modelStatusesForKey: number[] = [];
+    let connectionFailedForKey = false;
     for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
@@ -245,6 +247,7 @@ async function callGateway(messages: ChatMessage[]) {
         );
       } catch (error) {
         connectionFailures += 1;
+        connectionFailedForKey = true;
         console.warn(
           "MODY Gemini connection failure; switching key",
           keyIndex + 1,
@@ -307,6 +310,19 @@ async function callGateway(messages: ChatMessage[]) {
       else throw new Error("تعذّر على Gemini معالجة الطلب حاليًا.");
     }
     if (model404FailuresForKey === models.length) modelUnavailableKeys += 1;
+
+    if (connectionFailedForKey) {
+      consecutiveConnectionFailureKeys += 1;
+    } else {
+      consecutiveConnectionFailureKeys = 0;
+    }
+
+    if (shouldStopAfterConsecutiveConnectionFailures(consecutiveConnectionFailureKeys)) {
+      console.warn(
+        "MODY Gemini connection unavailable across multiple keys; stopping repeated connection retries.",
+      );
+      break;
+    }
 
     if (allGeminiModelsReturnedServiceErrors(modelStatusesForKey, models.length)) {
       consecutiveProviderOutageKeys += 1;

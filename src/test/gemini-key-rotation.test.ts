@@ -84,3 +84,19 @@ describe("Gemini provider failover", () => {
     expect(allGeminiModelsReturnedServiceErrors([], 2)).toBe(false);
   });
 });
+
+describe("Gemini connection failover", () => {
+  it("stops cycling keys after two consecutive connection failures", async () => {
+    const { shouldStopAfterConsecutiveConnectionFailures } = await import("@/lib/gemini-key-rotation");
+    expect(shouldStopAfterConsecutiveConnectionFailures(0)).toBe(false);
+    expect(shouldStopAfterConsecutiveConnectionFailures(1)).toBe(false);
+    expect(shouldStopAfterConsecutiveConnectionFailures(2)).toBe(true);
+    expect(shouldStopAfterConsecutiveConnectionFailures(3)).toBe(true);
+  });
+
+  it("does not treat invalid counters as repeated connection failures", async () => {
+    const { shouldStopAfterConsecutiveConnectionFailures } = await import("@/lib/gemini-key-rotation");
+    expect(shouldStopAfterConsecutiveConnectionFailures(-1)).toBe(false);
+    expect(shouldStopAfterConsecutiveConnectionFailures(1.5)).toBe(false);
+  });
+});
