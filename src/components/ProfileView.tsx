@@ -11,6 +11,7 @@ import { signAvatars } from "@/lib/identity";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { MyCertificates } from "@/components/MyCertificates";
+import { hasManualCertificateGrant } from "@/lib/manual-certificate-account";
 
 const inputCls =
   "w-full rounded-md border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";
@@ -281,7 +282,7 @@ export function ProfileView({ userId }: { userId?: string }) {
                 </div>
               ))}
             </section>
-            {isOwn && <MyCertificates />}
+            {isOwn && <MyCertificates hasManualGrant={hasManualCertificateGrant(p)} />}
             {isOwn && <DeleteAccount />}
           </>
         )}

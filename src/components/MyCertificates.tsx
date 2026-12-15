@@ -43,43 +43,43 @@ const THEMES: Record<
   },
 };
 
-export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
+export function MyCertificates({ hasManualGrant = false }: { hasManualGrant?: boolean }) {
   const { data } = useMyResults();
   const a = computeAchievements((data ?? []) as ResultRow[]);
 
   // Admin receives one manually granted certificate for every level.
   // Other accounts continue to use the achievement thresholds.
-  const easyCerts = isAdmin ? Math.max(1, a.easyCerts) : a.easyCerts;
-  const mediumCerts = isAdmin ? Math.max(1, a.mediumCerts) : a.mediumCerts;
-  const hardCerts = isAdmin ? Math.max(1, a.legendaryCerts) : a.legendaryCerts;
+  const easyCerts = hasManualGrant ? Math.max(1, a.easyCerts) : a.easyCerts;
+  const mediumCerts = hasManualGrant ? Math.max(1, a.mediumCerts) : a.mediumCerts;
+  const hardCerts = hasManualGrant ? Math.max(1, a.legendaryCerts) : a.legendaryCerts;
   const totalCerts = easyCerts + mediumCerts + hardCerts;
-  const adminProgress = "شهادة متاحة لهذا الحساب من إدارة Math Empire";
+  const adminProgress = "شهادة مضافة إلى هذا الحساب من إدارة Math Empire";
 
   const items: CertificateItem[] = [
     {
       kind: "easy",
       count: easyCerts,
-      current: isAdmin ? 3 : a.easyStreak % 3,
+      current: hasManualGrant ? 3 : a.easyStreak % 3,
       target: 3,
-      progress: isAdmin
+      progress: hasManualGrant
         ? adminProgress
         : "اختبارات سهلة كاملة متتالية نحو الشهادة التالية",
     },
     {
       kind: "medium",
       count: mediumCerts,
-      current: isAdmin ? 2 : a.mediumStreak % 2,
+      current: hasManualGrant ? 2 : a.mediumStreak % 2,
       target: 2,
-      progress: isAdmin
+      progress: hasManualGrant
         ? adminProgress
         : "اختبارات متوسطة كاملة متتالية نحو الشهادة التالية",
     },
     {
       kind: "hard",
       count: hardCerts,
-      current: isAdmin ? 5 : a.hardStreak % 5,
+      current: hasManualGrant ? 5 : a.hardStreak % 5,
       target: 5,
-      progress: isAdmin
+      progress: hasManualGrant
         ? adminProgress
         : "إجابات صعبة صحيحة متتالية نحو الشهادة التالية",
     },
@@ -174,7 +174,7 @@ export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
                       kind={item.kind}
                       {...CERT_TEXT[item.kind]}
                       reason={
-                        isAdmin
+                        hasManualGrant
                           ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire."
                           : CERT_TEXT[item.kind].reason
                       }
