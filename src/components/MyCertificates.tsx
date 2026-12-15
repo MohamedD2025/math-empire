@@ -47,7 +47,7 @@ export function MyCertificates({ hasManualGrant = false }: { hasManualGrant?: bo
   const { data } = useMyResults();
   const a = computeAchievements((data ?? []) as ResultRow[]);
 
-  // Admin receives one manually granted certificate for every level.
+  // MO DAWABA receives one manually granted certificate for every level.
   // Other accounts continue to use the achievement thresholds.
   const easyCerts = hasManualGrant ? Math.max(1, a.easyCerts) : a.easyCerts;
   const mediumCerts = hasManualGrant ? Math.max(1, a.mediumCerts) : a.mediumCerts;
@@ -175,7 +175,7 @@ export function MyCertificates({ hasManualGrant = false }: { hasManualGrant?: bo
                       {...CERT_TEXT[item.kind]}
                       reason={
                         hasManualGrant
-                          ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire."
+                          ? "شهادة مضافة إلى حساب MO DAWABA من إدارة Math Empire."
                           : CERT_TEXT[item.kind].reason
                       }
                       label="تحميل الشهادة"
