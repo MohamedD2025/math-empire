@@ -63,3 +63,24 @@ describe("Gemini API key rotation", () => {
     );
   });
 });
+
+describe("Gemini provider failover", () => {
+  it("stops retrying a key when every model returns a provider 5xx error", async () => {
+    const { allGeminiModelsReturnedServiceErrors } = await import("@/lib/gemini-key-rotation");
+    expect(allGeminiModelsReturnedServiceErrors([503, 503], 2)).toBe(true);
+    expect(allGeminiModelsReturnedServiceErrors([502, 504], 2)).toBe(true);
+  });
+
+  it("keeps key rotation for quota and mixed failures", async () => {
+    const { allGeminiModelsReturnedServiceErrors } = await import("@/lib/gemini-key-rotation");
+    expect(allGeminiModelsReturnedServiceErrors([503, 429], 2)).toBe(false);
+    expect(allGeminiModelsReturnedServiceErrors([429, 429], 2)).toBe(false);
+    expect(allGeminiModelsReturnedServiceErrors([401, 503], 2)).toBe(false);
+  });
+
+  it("does not stop before every model has been tried", async () => {
+    const { allGeminiModelsReturnedServiceErrors } = await import("@/lib/gemini-key-rotation");
+    expect(allGeminiModelsReturnedServiceErrors([503], 2)).toBe(false);
+    expect(allGeminiModelsReturnedServiceErrors([], 2)).toBe(false);
+  });
+});

@@ -1,4 +1,5 @@
 import { NEGOTIATION_REASONING } from "./negotiation-reasoning";
+import { allGeminiModelsReturnedServiceErrors } from "./gemini-key-rotation";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -221,9 +222,12 @@ async function callGateway(messages: ChatMessage[]) {
     connectionFailures = 0;
   let modelUnavailableKeys = 0;
 
+  let consecutiveProviderOutageKeys = 0;
+
   for (let keyIndex = 0; keyIndex < apiKeys.length; keyIndex += 1) {
     const apiKey = apiKeys[keyIndex]!;
     let model404FailuresForKey = 0;
+    const modelStatusesForKey: number[] = [];
     for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
@@ -279,6 +283,7 @@ async function callGateway(messages: ChatMessage[]) {
         return cleaned;
       }
 
+      modelStatusesForKey.push(response.status);
       const errorText = (await response.text()).slice(0, 800);
       console.error(
         "MODY Gemini API error",
@@ -302,6 +307,23 @@ async function callGateway(messages: ChatMessage[]) {
       else throw new Error("تعذّر على Gemini معالجة الطلب حاليًا.");
     }
     if (model404FailuresForKey === models.length) modelUnavailableKeys += 1;
+
+    if (allGeminiModelsReturnedServiceErrors(modelStatusesForKey, models.length)) {
+      consecutiveProviderOutageKeys += 1;
+    } else {
+      consecutiveProviderOutageKeys = 0;
+    }
+
+    // A provider outage reproduced across two distinct keys is unlikely to
+    // improve by sending the same model requests through the remaining keys.
+    // Quota (429), auth (401/403), and mixed failures continue normal rotation.
+    if (consecutiveProviderOutageKeys >= 2) {
+      console.warn(
+        "MODY Gemini models unavailable across multiple keys; stopping repeated provider retries.",
+      );
+      break;
+    }
+
     if (Date.now() >= deadline) break;
   }
 

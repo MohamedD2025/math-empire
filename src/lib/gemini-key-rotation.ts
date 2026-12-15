@@ -43,3 +43,19 @@ export async function withGeminiKeyRotation<T>(
   if (lastError instanceof Error) throw lastError;
   throw new Error("تعذّر على مفاتيح Gemini المتاحة معالجة الطلب حاليًا.");
 }
+
+/**
+ * A provider-side 5xx response is not usually fixed by cycling through more
+ * API keys. Stop only after every configured model failed for this key.
+ */
+export function allGeminiModelsReturnedServiceErrors(
+  statuses: number[],
+  modelCount: number,
+): boolean {
+  return (
+    Number.isInteger(modelCount) &&
+    modelCount > 0 &&
+    statuses.length >= modelCount &&
+    statuses.slice(0, modelCount).every((status) => status >= 500 && status <= 599)
+  );
+}
