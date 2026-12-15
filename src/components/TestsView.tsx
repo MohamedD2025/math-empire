@@ -310,6 +310,20 @@ export function TestsView() {
     pendingAwardsRef.current.push(awardTask);
   }
 
+  function previous() {
+    if (index <= 0) return;
+
+    feedbackRequestRef.current += 1;
+    setMathFact(null);
+
+    const previousQuestion = questions[index - 1];
+    const hasPreviousAnswer = previousQuestion?.selected !== undefined;
+    answerLockRef.current = hasPreviousAnswer;
+    setIndex(index - 1);
+    setChoice(previousQuestion?.selected ?? null);
+    setSubmitted(hasPreviousAnswer);
+  }
+
   async function next() {
     if (finishLockRef.current || finishing) return;
     feedbackRequestRef.current += 1;
@@ -617,6 +631,14 @@ export function TestsView() {
         )}
 
         <div className="mt-6 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={index === 0 || finishing}
+            onClick={previous}
+            className="rounded-md border border-border px-5 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            السابق
+          </button>
           {!submitted && !q.modyUsed && (
             <button
               type="button"
