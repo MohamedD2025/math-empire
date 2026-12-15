@@ -8,6 +8,8 @@ const SHELL_CACHE = "math-empire-shell-v1";
 const CACHE_PREFIX = "math-empire-";
 const MAX_STATIC_ENTRIES = 100;
 const MAX_IMAGE_ENTRIES = 40;
+// Refresh a cached image at most once per hour while continuing to show it immediately.
+const IMAGE_REVALIDATE_AFTER_MS = 60 * 60 * 1000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -65,28 +67,48 @@ async function cacheFirst(request) {
   return response;
 }
 
+function isFreshCachedImage(response) {
+  const cachedAt = Number(response?.headers.get("x-math-empire-cached-at") ?? 0);
+  return (
+    Number.isFinite(cachedAt) &&
+    cachedAt > 0 &&
+    Date.now() - cachedAt < IMAGE_REVALIDATE_AFTER_MS
+  );
+}
+
 function staleWhileRevalidate(event) {
   const request = event.request;
-  const updatePromise = fetch(request)
-    .then(async (response) => {
+  const cachePromise = caches.open(IMAGE_CACHE);
+  const cachedPromise = cachePromise.then((cache) => cache.match(request));
+
+  const updatePromise = cachedPromise.then(async (cached) => {
+    if (isFreshCachedImage(cached)) return cached;
+
+    try {
+      const response = await fetch(request);
       if (isSafeStaticResponse(response)) {
-        const cache = await caches.open(IMAGE_CACHE);
-        await cache.put(request, response.clone());
+        const cache = await cachePromise;
+        const copy = response.clone();
+        const headers = new Headers(copy.headers);
+        headers.set("x-math-empire-cached-at", String(Date.now()));
+        const cachedResponse = new Response(copy.body, {
+          status: copy.status,
+          statusText: copy.statusText,
+          headers,
+        });
+        await cache.put(request, cachedResponse);
         await trimCache(cache, MAX_IMAGE_ENTRIES);
       }
       return response;
-    })
-    .catch(() => null);
+    } catch {
+      return cached ?? null;
+    }
+  });
 
-  // Keep the background refresh alive while an existing cached image is shown.
+  // Refresh stale images in the background; a cached image is served immediately.
   event.waitUntil(updatePromise.then(() => undefined));
   event.respondWith(
-    (async () => {
-      const cache = await caches.open(IMAGE_CACHE);
-      const cached = await cache.match(request);
-      if (cached) return cached;
-      return (await updatePromise) ?? Response.error();
-    })(),
+    cachedPromise.then(async (cached) => cached ?? (await updatePromise) ?? Response.error()),
   );
 }
 
