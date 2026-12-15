@@ -29,7 +29,15 @@ async function buildPdf(content: Omit<CertificateContent, "logo">) {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
-  const g = c.getContext("2d")!;
+  const g = c.getContext("2d");
+  if (!g) throw new Error("تعذّر تجهيز مساحة رسم الشهادة");
+  try {
+    await document.fonts.load("700 110px Cairo");
+    await document.fonts.load("400 56px Cairo");
+    await document.fonts.ready;
+  } catch {
+    // Continue with the browser's Arabic fallback font if Cairo is unavailable.
+  }
   let logo: HTMLImageElement | null = null;
   try {
     logo = await loadImg(logoAsset.url);

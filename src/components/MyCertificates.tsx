@@ -1,84 +1,195 @@
+import { Award, BookOpenCheck, Medal, Trophy } from "lucide-react";
 import {
   computeAchievements,
   CERT_TEXT,
-  EASY_LABEL,
-  MEDIUM_LABEL,
-  HARD_LABEL,
   type CertKind,
   type ResultRow,
 } from "@/lib/achievements";
 import { AchievementCertificateButton } from "@/components/CertificateButton";
 import { useMyResults } from "@/components/useMyResults";
 
+type CertificateItem = {
+  kind: CertKind;
+  count: number;
+  current: number;
+  target: number;
+  progress: string;
+};
+
+const THEMES: Record<
+  CertKind,
+  { icon: typeof Award; card: string; iconWrap: string; title: string; bar: string }
+> = {
+  easy: {
+    icon: BookOpenCheck,
+    card: "border-sky-400/35 bg-gradient-to-br from-sky-500/10 via-card to-card",
+    iconWrap: "bg-sky-500/15 text-sky-300",
+    title: "text-sky-300",
+    bar: "bg-sky-400",
+  },
+  medium: {
+    icon: Medal,
+    card: "border-amber-400/40 bg-gradient-to-br from-amber-400/15 via-card to-card",
+    iconWrap: "bg-amber-400/15 text-amber-300",
+    title: "text-amber-300",
+    bar: "bg-amber-400",
+  },
+  hard: {
+    icon: Trophy,
+    card: "border-violet-400/45 bg-gradient-to-br from-[#21164a] via-[#11152b] to-[#080b1c] text-white shadow-lg shadow-violet-950/20",
+    iconWrap: "bg-amber-300/15 text-amber-200",
+    title: "text-amber-200",
+    bar: "bg-gradient-to-l from-amber-200 to-violet-300",
+  },
+};
+
 export function MyCertificates({ isAdmin = false }: { isAdmin?: boolean }) {
   const { data } = useMyResults();
   const a = computeAchievements((data ?? []) as ResultRow[]);
+
   // Admin receives one manually granted certificate for every level.
-  // Other accounts continue to use the existing achievement thresholds.
+  // Other accounts continue to use the achievement thresholds.
   const easyCerts = isAdmin ? Math.max(1, a.easyCerts) : a.easyCerts;
   const mediumCerts = isAdmin ? Math.max(1, a.mediumCerts) : a.mediumCerts;
   const hardCerts = isAdmin ? Math.max(1, a.legendaryCerts) : a.legendaryCerts;
   const totalCerts = easyCerts + mediumCerts + hardCerts;
-  const adminProgress = "شهادة مضافة إلى هذا الحساب من إدارة Math Empire";
-  const items: { kind: CertKind; count: number; progress: string }[] = [
+  const adminProgress = "شهادة متاحة لهذا الحساب من إدارة Math Empire";
+
+  const items: CertificateItem[] = [
     {
       kind: "easy",
       count: easyCerts,
-      progress: isAdmin ? adminProgress : (a.easyStreak % 3) + " من 3 اختبارات سهلة كاملة متتالية للشهادة التالية",
+      current: isAdmin ? 3 : a.easyStreak % 3,
+      target: 3,
+      progress: isAdmin
+        ? adminProgress
+        : "اختبارات سهلة كاملة متتالية نحو الشهادة التالية",
     },
     {
       kind: "medium",
       count: mediumCerts,
-      progress: isAdmin ? adminProgress : (a.mediumStreak % 2) + " من 2 اختبارين متوسطين كاملين متتاليين للشهادة التالية",
+      current: isAdmin ? 2 : a.mediumStreak % 2,
+      target: 2,
+      progress: isAdmin
+        ? adminProgress
+        : "اختبارات متوسطة كاملة متتالية نحو الشهادة التالية",
     },
     {
       kind: "hard",
       count: hardCerts,
-      progress: isAdmin ? adminProgress : (a.hardStreak % 5) + " من 5 إجابات صعبة صحيحة متتالية للشهادة الأسطورية التالية",
+      current: isAdmin ? 5 : a.hardStreak % 5,
+      target: 5,
+      progress: isAdmin
+        ? adminProgress
+        : "إجابات صعبة صحيحة متتالية نحو الشهادة التالية",
     },
   ];
+
   return (
-    <section dir="rtl" className="panel mt-6 p-6 text-start">
+    <section dir="rtl" className="panel mt-6 overflow-hidden p-5 text-start sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">شهاداتي وإنجازاتي</h2>
-        <p className="rounded-full border border-[#C9A227]/50 bg-[#C9A227]/10 px-4 py-2 text-sm">
-          إجمالي الشهادات:{" "}
-          <bdi dir="ltr" className="font-bold text-[#C9A227]">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-bold">
+            <Award className="h-5 w-5 text-[#C9A227]" />
+            شهاداتي وإنجازاتي
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            إنجازاتك محفوظة في سجل الاختبارات وتتحدث تلقائيًا بعد كل اختبار.
+          </p>
+        </div>
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#C9A227]/45 bg-[#C9A227]/10 px-4 py-2">
+          <span className="text-xs text-muted-foreground">إجمالي الشهادات</span>
+          <bdi dir="ltr" className="font-display text-lg font-bold text-[#C9A227]">
             {totalCerts}
           </bdi>
-        </p>
+        </div>
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        {items.map((it) => (
-          <div
-            key={it.kind}
-            className={`rounded-xl border p-4 ${it.kind === "hard" ? "border-[#C9A227]/70 bg-gradient-to-br from-[#17113C] to-[#080B1C] text-white shadow-md shadow-[#C9A227]/10" : "border-border"}`}
-          >
-            <p
-              className={`font-semibold ${it.kind === "hard" ? "text-[#FFE08A]" : "text-primary"}`}
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        {items.map((item) => {
+          const theme = THEMES[item.kind];
+          const Icon = theme.icon;
+          const percentage = Math.min(100, Math.max(0, (item.current / item.target) * 100));
+          const eligible = item.count > 0;
+
+          return (
+            <article
+              key={item.kind}
+              className={`relative flex min-w-0 flex-col rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md ${theme.card}`}
             >
-              {CERT_TEXT[it.kind].heading}
-            </p>
-            <p className="mt-1 text-sm">
-              عدد الشهادات: <bdi dir="ltr">{it.count}</bdi>
-            </p>
-            <p
-              className={`mt-1 text-xs ${it.kind === "hard" ? "text-white/70" : "text-muted-foreground"}`}
-            >
-              {it.progress}
-            </p>
-            {it.count > 0 && (
-              <div className="mt-3">
-                <AchievementCertificateButton
-                  kind={it.kind}
-                  {...CERT_TEXT[it.kind]}
-                  reason={isAdmin ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire" : CERT_TEXT[it.kind].reason}
-                  label="تحميل آخر شهادة"
-                />
+              <div className="flex items-start gap-3">
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${theme.iconWrap}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className={`font-bold leading-6 ${theme.title}`}>
+                    {CERT_TEXT[item.kind].heading}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {item.kind === "easy"
+                      ? "ثلاثة اختبارات كاملة"
+                      : item.kind === "medium"
+                        ? "اختباران كاملان"
+                        : "خمس إجابات صحيحة متتالية"}
+                  </p>
+                </div>
               </div>
-            )}
-          </div>
-        ))}
+
+              <div className="mt-5 flex items-center justify-between gap-2 text-sm">
+                <span className="text-muted-foreground">الشهادات المكتسبة</span>
+                <bdi dir="ltr" className="font-display text-xl font-bold">
+                  {item.count}
+                </bdi>
+              </div>
+
+              <div className="mt-4">
+                <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span>{item.progress}</span>
+                  <bdi dir="ltr" className="shrink-0 font-semibold">
+                    {item.current}/{item.target}
+                  </bdi>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label={`التقدم نحو ${CERT_TEXT[item.kind].heading}`}
+                  aria-valuemin={0}
+                  aria-valuemax={item.target}
+                  aria-valuenow={item.current}
+                  className="h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10"
+                >
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-500 ${theme.bar}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-auto pt-4">
+                {eligible ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-emerald-500">
+                      <span aria-hidden="true">✓ </span>مستحق للتحميل
+                    </p>
+                    <AchievementCertificateButton
+                      kind={item.kind}
+                      {...CERT_TEXT[item.kind]}
+                      reason={
+                        isAdmin
+                          ? "شهادة أضيفت إلى حساب Admin من إدارة Math Empire."
+                          : CERT_TEXT[item.kind].reason
+                      }
+                      label="تحميل الشهادة"
+                    />
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-border/80 px-3 py-2 text-center text-xs text-muted-foreground">
+                    أكمل الشروط لتحصل على شهادتك
+                  </p>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
@@ -97,7 +208,7 @@ export function JustEarned({
 
   const rows = data as ResultRow[];
   const expectedDifficulty =
-    level === "easy" ? EASY_LABEL : level === "medium" ? MEDIUM_LABEL : HARD_LABEL;
+    level === "easy" ? "المستوى السهل" : level === "medium" ? "المستوى المتوسط" : "المستوى الصعب";
   if (rows[0]?.difficulty !== expectedDifficulty) return null;
 
   const after = computeAchievements(rows);
@@ -109,22 +220,25 @@ export function JustEarned({
   for (let i = before.legendaryCerts; i < after.legendaryCerts; i++) earned.push("hard");
 
   if (!earned.length) return null;
+
   return (
     <section aria-live="polite" className="mt-6 space-y-3">
-      <p className="text-lg font-bold text-[#C9A227]">مبروك! حققت إنجازًا جديدًا 🎉</p>
+      <div className="rounded-2xl border border-[#C9A227]/50 bg-gradient-to-l from-[#C9A227]/15 via-card to-card p-4">
+        <p className="flex items-center gap-2 font-bold text-[#C9A227]">
+          <Award className="h-5 w-5" />
+          مبروك! حصلت على شهادة جديدة
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          اجتهادك ظهر في نتيجتك، وتقدر تحمل شهادتك الآن.
+        </p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {earned.map((kind, index) => (
           <div
             key={kind + "-" + index}
-            className={`rounded-xl border p-4 ${kind === "hard" ? "border-[#C9A227] bg-gradient-to-br from-[#17113C] to-[#080B1C] text-white shadow-lg shadow-[#C9A227]/10" : "border-[#C9A227]/70 bg-[#C9A227]/10"}`}
+            className="rounded-xl border border-[#C9A227]/50 bg-card p-4 shadow-sm"
           >
-            <p
-              className={
-                kind === "hard" ? "font-semibold text-[#FFE08A]" : "font-semibold text-[#C9A227]"
-              }
-            >
-              {CERT_TEXT[kind].heading}
-            </p>
+            <p className="font-semibold text-[#C9A227]">{CERT_TEXT[kind].heading}</p>
             <div className="mt-3">
               <AchievementCertificateButton kind={kind} {...CERT_TEXT[kind]} />
             </div>

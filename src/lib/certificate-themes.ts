@@ -399,7 +399,89 @@ export type CertificateContent = {
   logo?: HTMLImageElement | null;
 };
 
-/** Paints the whole certificate (background, frame, logo and Arabic text). */
+/** Wrap a certificate line without dropping any words. */
+export function wrapCertificateText(
+  text: string,
+  maxWidth: number,
+  measure: (line: string) => number,
+): string[] {
+  const normalized = text.trim().replace(/\\s+/g, " ");
+  if (!normalized) return [];
+  if (!Number.isFinite(maxWidth) || maxWidth <= 0) return [normalized];
+
+  const words = normalized.split(" ");
+  const lines: string[] = [];
+  let current = "";
+
+  for (const word of words) {
+    const candidate = current ? current + " " + word : word;
+    if (!current || measure(candidate) <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+
+  if (current) lines.push(current);
+  return lines;
+}
+
+function drawCenteredWrappedText(
+  g: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  centerY: number,
+  maxWidth: number,
+  lineHeight: number,
+) {
+  const lines = wrapCertificateText(text, maxWidth, (line) => g.measureText(line).width);
+  const firstBaseline = centerY - ((lines.length - 1) * lineHeight) / 2;
+  lines.forEach((line, index) => {
+    g.fillText(line, centerX, firstBaseline + index * lineHeight);
+  });
+  return lines.length;
+}
+
+function fittedFontSize(
+  g: CanvasRenderingContext2D,
+  text: string,
+  weight: number,
+  family: string,
+  initialSize: number,
+  minSize: number,
+  maxWidth: number,
+) {
+  for (let size = initialSize; size >= minSize; size -= 2) {
+    g.font = `${weight} ${size}px ${family}`;
+    if (g.measureText(text).width <= maxWidth) return size;
+  }
+  return minSize;
+}
+
+function drawDivider(g: CanvasRenderingContext2D, centerX: number, y: number, color: string) {
+  g.save();
+  g.strokeStyle = color;
+  g.fillStyle = color;
+  g.globalAlpha = 0.8;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(centerX - 310, y);
+  g.lineTo(centerX - 24, y);
+  g.moveTo(centerX + 24, y);
+  g.lineTo(centerX + 310, y);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(centerX, y - 13);
+  g.lineTo(centerX + 13, y);
+  g.lineTo(centerX, y + 13);
+  g.lineTo(centerX - 13, y);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
+/** Paints the whole certificate (background, frame, logo and readable Arabic text). */
 export function renderCertificate(
   g: CanvasRenderingContext2D,
   W: number,
@@ -412,13 +494,16 @@ export function renderCertificate(
   const title = opts.title ?? "";
   const score = opts.score ?? 0;
 
+  g.clearRect(0, 0, W, H);
   g.fillStyle = theme === "medium" ? "#C9A227" : "#0B1220";
   g.fillRect(0, 0, W, H);
   BACKDROPS[theme]?.(g, W, H);
 
+  // A balanced double frame keeps the artwork elegant when printed.
   g.strokeStyle = pal.outerBorder;
   g.lineWidth = 18;
   g.strokeRect(60, 60, W - 120, H - 120);
+  g.strokeStyle = pal.innerBorder;
   g.lineWidth = 4;
   g.strokeRect(100, 100, W - 200, H - 200);
 
@@ -433,35 +518,64 @@ export function renderCertificate(
     g.restore();
   }
 
-  if (opts.logo) g.drawImage(opts.logo, W / 2 - 150, 160, 300, 300);
+  if (opts.logo) g.drawImage(opts.logo, W / 2 - 145, 135, 290, 290);
 
   g.direction = "rtl";
   g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+
+  const heading = custom?.heading ?? "شهادة تقدير";
+  const headingSize = fittedFontSize(g, heading, 700, FONT, custom ? 112 : 126, 82, W - 440);
   g.fillStyle = pal.heading;
-  g.font = `700 ${custom ? 110 : 130}px ${FONT}`;
-  g.fillText(custom?.heading ?? "شهادة تقدير", W / 2, 620);
+  g.font = `700 ${headingSize}px ${FONT}`;
+  drawCenteredWrappedText(g, heading, W / 2, 590, W - 440, headingSize + 14);
+
+  drawDivider(g, W / 2, 700, pal.bar);
+
   g.fillStyle = pal.body;
-  g.font = `400 60px ${FONT}`;
-  g.fillText("تتشرف منصة Math Empire بمنح هذه الشهادة إلى", W / 2, 780);
+  g.font = `400 54px ${FONT}`;
+  drawCenteredWrappedText(
+    g,
+    "تتشرف منصة Math Empire بمنح هذه الشهادة إلى",
+    W / 2,
+    805,
+    W - 500,
+    68,
+  );
+
+  const student = opts.name.trim() || "طالب متميز";
+  const nameSize = fittedFontSize(g, student, 700, FONT, 116, 64, W - 520);
   g.fillStyle = pal.name;
-  g.font = `700 120px ${FONT}`;
-  g.fillText(opts.name || "طالب متميز", W / 2, 950);
+  g.font = `700 ${nameSize}px ${FONT}`;
+  g.fillText(student, W / 2, 980);
+
   g.fillStyle = pal.bar;
-  g.fillRect(W / 2 - 500, 1000, 1000, 6);
+  g.fillRect(W / 2 - 420, 1025, 840, 5);
+  g.beginPath();
+  g.arc(W / 2, 1027, 10, 0, Math.PI * 2);
+  g.fill();
+
+  const reason = custom
+    ? `تقديرًا ${custom.reason}`
+    : `تقديرًا لتفوقه في «${title}» بنسبة ${score}%`;
   g.fillStyle = pal.body;
-  g.font = `400 60px ${FONT}`;
-  if (custom) {
-    g.fillText(`تقديرًا ${custom.reason}`, W / 2, 1180);
-  } else {
-    g.fillText(`تقديرًا لتفوقه في «${title}»`, W / 2, 1130);
-    g.fillText(`بنسبة ${score}%`, W / 2, 1230);
-  }
-  g.font = `400 46px ${FONT}`;
+  g.font = `400 56px ${FONT}`;
+  drawCenteredWrappedText(g, reason, W / 2, 1190, W - 480, 82);
+
   g.fillStyle = pal.meta;
+  g.font = `400 42px ${FONT}`;
+  g.direction = "rtl";
+  const date = new Intl.DateTimeFormat("ar-EG", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  g.fillText(`تاريخ الإصدار: ${date}`, W / 2, 1480);
+
+  drawDivider(g, W / 2, 1535, pal.bar);
   g.direction = "ltr";
-  g.fillText(new Date().toLocaleDateString("en-GB"), W / 2, 1450);
   g.fillStyle = pal.brand;
-  g.font = `700 54px ${FONT}`;
-  g.fillText("Math Empire", W / 2, 1550);
+  g.font = `700 58px ${FONT}`;
+  g.fillText("Math Empire", W / 2, 1620);
   g.direction = "rtl";
 }

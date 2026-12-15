@@ -16,7 +16,11 @@ const r = (
   unit?: string,
 ) => ({ difficulty, score, questions, created_at, unit });
 const qs = (pattern: number[]) =>
-  pattern.map((correct) => ({ answer: 0, selected: correct ? 0 : 1 }));
+  pattern.map((correct) => ({
+    answer: 0,
+    selected: correct ? 0 : 1,
+    options: ["أ", "ب", "ج", "د"],
+  }));
 const perfect = (difficulty: string, created_at?: string, unit?: string) =>
   r(difficulty, 10, qs(Array(10).fill(1)), created_at, unit);
 
@@ -107,4 +111,30 @@ describe("certificates", () => {
   it("keeps max-streak calculation available for result summaries", () => {
     expect(maxStreak(qs([1, 1, 1, 1, 0, 1, 1, 1, 1, 0]))).toBe(4);
   });
+  it("does not treat matching non-numeric values as correct answers", () => {
+    const invalid = r(HARD_LABEL, 10, [
+      { answer: "A", selected: "A", options: ["A", "B"] },
+      { answer: 1, selected: 1, options: ["أ", "ب", "ج", "د"] },
+    ]);
+    expect(countCorrectAnswers(invalid)).toBe(1);
+    expect(computeAchievements([invalid]).legendaryCerts).toBe(0);
+  });
+
+  it("caps malformed legacy question snapshots at the ten-question test size", () => {
+    const oversized = r(HARD_LABEL, 10, qs(Array(15).fill(1)));
+    expect(countCorrectAnswers(oversized)).toBe(10);
+    expect(computeAchievements([oversized]).legendaryCerts).toBe(2);
+  });
+
+  it("requires exactly ten correct legacy answers for easy and medium certificates", () => {
+    expect(computeAchievements([r(EASY_LABEL, 11, undefined)]).easyCerts).toBe(0);
+    expect(computeAchievements([r(MEDIUM_LABEL, 10, undefined)]).mediumCerts).toBe(0);
+    expect(
+      computeAchievements([r(EASY_LABEL, 10, undefined), r(EASY_LABEL, 10, undefined), r(EASY_LABEL, 10, undefined)]).easyCerts,
+    ).toBe(1);
+    expect(
+      computeAchievements([r(MEDIUM_LABEL, 10, undefined), r(MEDIUM_LABEL, 10, undefined)]).mediumCerts,
+    ).toBe(1);
+  });
+
 });

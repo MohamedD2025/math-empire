@@ -9,7 +9,7 @@ export type ResultRow = {
   created_at?: string;
   unit?: string;
 };
-type Q = { selected?: unknown; answer?: unknown };
+type Q = { selected?: unknown; answer?: unknown; options?: unknown };
 
 export const EASY_LABEL = "المستوى السهل";
 export const MEDIUM_LABEL = "المستوى المتوسط";
@@ -17,7 +17,20 @@ export const HARD_LABEL = "المستوى الصعب";
 const TEST_SIZE = 10;
 
 function isCorrect(q: Q | null | undefined): boolean {
-  return !!q && q.selected !== undefined && q.answer !== undefined && q.selected === q.answer;
+  if (!q || !Number.isInteger(q.selected) || !Number.isInteger(q.answer)) return false;
+  if (q.selected !== q.answer) return false;
+
+  // New snapshots include the shuffled options. Validate the selected index
+  // when that shape is available, while preserving older numeric snapshots.
+  if (Array.isArray(q.options)) {
+    return (
+      q.options.length >= 2 &&
+      q.options.length <= 4 &&
+      Number(q.selected) >= 0 &&
+      Number(q.selected) < q.options.length
+    );
+  }
+  return true;
 }
 
 export function maxStreak(questions: unknown): number {
@@ -34,9 +47,10 @@ export function maxStreak(questions: unknown): number {
 /** Count correct answers from the saved question snapshot, falling back to legacy totals. */
 export function countCorrectAnswers(row: ResultRow): number {
   if (Array.isArray(row.questions) && row.questions.length > 0) {
-    return (row.questions as Q[]).filter(isCorrect).length;
+    return (row.questions as Q[]).slice(0, TEST_SIZE).filter(isCorrect).length;
   }
-  return Math.max(0, Number(row.correct_count ?? row.score ?? 0));
+  const legacyCount = Number(row.correct_count ?? row.score ?? 0);
+  return Number.isFinite(legacyCount) ? Math.min(TEST_SIZE, Math.max(0, legacyCount)) : 0;
 }
 
 function isPerfectTest(row: ResultRow): boolean {
@@ -46,7 +60,7 @@ function isPerfectTest(row: ResultRow): boolean {
   }
   // Older saved results may not contain the question snapshot. A score of 10
   // is still conclusive because every completed test contains exactly 10 questions.
-  return Number(row.score) >= TEST_SIZE && Number(row.correct_count ?? row.score) >= TEST_SIZE;
+  return Number(row.score) === TEST_SIZE && Number(row.correct_count ?? row.score) === TEST_SIZE;
 }
 
 function chronologicalRows(rows: ResultRow[]): ResultRow[] {
@@ -98,7 +112,7 @@ export function computeAchievements(rows: ResultRow[]) {
     if (row.difficulty !== HARD_LABEL) continue;
 
     if (Array.isArray(row.questions) && row.questions.length > 0) {
-      for (const question of row.questions as Q[]) {
+      for (const question of (row.questions as Q[]).slice(0, TEST_SIZE)) {
         if (isCorrect(question)) {
           hardCorrectAnswers += 1;
           hardStreak += 1;
@@ -108,8 +122,8 @@ export function computeAchievements(rows: ResultRow[]) {
         }
       }
     } else if (
-      Number(row.score) >= TEST_SIZE &&
-      Number(row.correct_count ?? row.score) >= TEST_SIZE
+      Number(row.score) === TEST_SIZE &&
+      Number(row.correct_count ?? row.score) === TEST_SIZE
     ) {
       // A legacy 10/10 hard result proves all ten answers were correct.
       hardCorrectAnswers += TEST_SIZE;
@@ -138,16 +152,16 @@ export function computeAchievements(rows: ResultRow[]) {
 
 export const CERT_TEXT = {
   easy: {
-    heading: "شهادة إتمام المستوي السهل",
-    reason: "لإتمام ثلاثة اختبارات سهلة متتالية مع 30 إجابة صحيحة",
+    heading: "شهادة إتمام المستوى السهل",
+    reason: "لتحقيق الدرجة الكاملة في ثلاثة اختبارات متتالية من المستوى السهل، بإجمالي 30 إجابة صحيحة.",
   },
   medium: {
-    heading: "شهادة التميز في المستوي المتوسط",
-    reason: "لإتمام اختبارين متوسطين متتاليين مع 20 إجابة صحيحة",
+    heading: "شهادة التميز في المستوى المتوسط",
+    reason: "لتحقيق الدرجة الكاملة في اختبارين متتاليين من المستوى المتوسط، بإجمالي 20 إجابة صحيحة.",
   },
   hard: {
     heading: "شهادة التفوق في الرياضيات",
-    reason: "للإجابة عن خمسة أسئلة صعبة صحيحة متتالية عبر الوحدات الدراسية",
+    reason: "للإجابة عن خمسة أسئلة متتالية من المستوى الصعب إجابة صحيحة، حتى إن كانت من وحدات دراسية مختلفة.",
   },
 } as const;
 export type CertKind = keyof typeof CERT_TEXT;
