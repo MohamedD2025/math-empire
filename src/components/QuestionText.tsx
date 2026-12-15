@@ -12,12 +12,13 @@ const SUP: Record<string, string> = {
   "⁸": "8",
   "⁹": "9",
   ˣ: "x",
+  ʸ: "y",
   "⁺": "+",
   "⁻": "−",
   "⁽": "(",
   "⁾": ")",
 };
-const SUP_RUN = /([⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)/g;
+const SUP_RUN = /([⁰¹²³⁴⁵⁶⁷⁸⁹ˣʸ⁺⁻⁽⁾]+)/g;
 
 type SplitExpression = { terms: string[]; operators: string[] };
 
@@ -200,7 +201,7 @@ export function MathExpr({ value }: { value: string }) {
 /** Render exponent notation and simple fractions in ordinary question text too. */
 function renderPlainText(value: string, keyPrefix: string): ReactNode[] {
   const atom = String.raw`(?:\([^()\n]+\)|[A-Za-z0-9٠-٩⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾√π]+)`;
-  const fractionPattern = new RegExp(`(${atom}(?:\\s*(?:/|÷)\\s*${atom})+)|(\\^(?:\\([^()]*\\)|[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹ˣ⁺⁻⁽⁾]+)`, "g");
+  const fractionPattern = new RegExp(`(${atom}(?:\\s*(?:/|÷)\\s*${atom})+)|(\\^(?:\\([^()]*\\)|[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹ˣʸ⁺⁻⁽⁾]+)`, "g");
   const parts: ReactNode[] = [];
   let last = 0;
 
