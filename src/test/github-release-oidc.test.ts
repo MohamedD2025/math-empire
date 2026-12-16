@@ -23,10 +23,14 @@ describe("GitHub release OIDC claims", () => {
   it("rejects tokens from a different repository, branch, or workflow", () => {
     expect(
       isTrustedGitHubReleaseClaims({ ...validClaims, repository: "someone/else" }, now),
-    ).toBe(false);
+    ).toBe(
+      false,
+    );
     expect(
       isTrustedGitHubReleaseClaims({ ...validClaims, ref: "refs/heads/main" }, now),
-    ).toBe(false);
+    ).toBe(
+      false,
+    );
     expect(
       isTrustedGitHubReleaseClaims(
         {
@@ -49,9 +53,7 @@ describe("GitHub release OIDC claims", () => {
         now,
       ),
     ).toBe(false);
-    expect(
-      isTrustedGitHubReleaseClaims({ ...validClaims, sha: "not-a-commit" }, now),
-    ).toBe(false);
+    expect(isTrustedGitHubReleaseClaims({ ...validClaims, sha: "not-a-commit" }, now)).toBe(false);
   });
 
   it("accepts the intended audience inside an audience array", () => {
