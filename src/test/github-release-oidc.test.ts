@@ -28,21 +28,26 @@ describe("GitHub release OIDC claims", () => {
       isTrustedGitHubReleaseClaims({ ...validClaims, ref: "refs/heads/main" }, now),
     ).toBe(false);
     expect(
-      isTrustedGitHubReleaseClaims({
-        ...validClaims,
-        workflow_ref: "MohamedD2025/math-empire/.github/workflows/other.yml@refs/heads/main",
-      },
-      now,
+      isTrustedGitHubReleaseClaims(
+        {
+          ...validClaims,
+          workflow_ref: "MohamedD2025/math-empire/.github/workflows/other.yml@refs/heads/main",
+        },
+        now,
+      ),
     ).toBe(false);
   });
 
   it("rejects expired, not-yet-valid, and malformed tokens", () => {
     expect(isTrustedGitHubReleaseClaims({ ...validClaims, exp: 1 }, now)).toBe(false);
     expect(
-      isTrustedGitHubReleaseClaims({
-        ...validClaims,
-        nbf: Math.floor(now / 1000) + 120,
-      }, now),
+      isTrustedGitHubReleaseClaims(
+        {
+          ...validClaims,
+          nbf: Math.floor(now / 1000) + 120,
+        },
+        now,
+      ),
     ).toBe(false);
     expect(
       isTrustedGitHubReleaseClaims({ ...validClaims, sha: "not-a-commit" }, now),
