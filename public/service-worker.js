@@ -1,6 +1,8 @@
 const BADGE_DB_NAME = "math-empire-notifications";
 const BADGE_STORE_NAME = "state";
-const BADGE_KEY = "unread-count";
+const CHAT_BADGE_KEY = "chat-unread-count";
+const UPDATE_BADGE_KEY = "update-unread-count";
+const LEGACY_BADGE_KEY = "unread-count";
 
 const STATIC_CACHE = "math-empire-static-v1";
 const IMAGE_CACHE = "math-empire-images-v1";
@@ -169,33 +171,68 @@ function openBadgeDb() {
   });
 }
 
-async function readBadge() {
+function normalizeBadgeCount(value) {
+  return Math.max(0, Math.floor(Number(value) || 0));
+}
+
+async function readBadgeCounts() {
   let db;
   try {
     db = await openBadgeDb();
     return await new Promise((resolve) => {
-      const request = db
-        .transaction(BADGE_STORE_NAME, "readonly")
-        .objectStore(BADGE_STORE_NAME)
-        .get(BADGE_KEY);
-      request.onsuccess = () => resolve(Number(request.result) || 0);
-      request.onerror = () => resolve(0);
+      const transaction = db.transaction(BADGE_STORE_NAME, "readonly");
+      const store = transaction.objectStore(BADGE_STORE_NAME);
+      let chat;
+      let updates;
+      let legacy;
+      store.get(CHAT_BADGE_KEY).onsuccess = (event) => {
+        chat = event.target.result;
+      };
+      store.get(UPDATE_BADGE_KEY).onsuccess = (event) => {
+        updates = event.target.result;
+      };
+      store.get(LEGACY_BADGE_KEY).onsuccess = (event) => {
+        legacy = event.target.result;
+      };
+      transaction.oncomplete = () =>
+        resolve({
+          chat: normalizeBadgeCount(chat === undefined ? legacy : chat),
+          updates: normalizeBadgeCount(updates),
+        });
+      transaction.onerror = () => resolve({ chat: 0, updates: 0 });
+      transaction.onabort = () => resolve({ chat: 0, updates: 0 });
     });
   } catch {
-    return 0;
+    return { chat: 0, updates: 0 };
   } finally {
     db?.close();
   }
 }
 
-async function writeBadge(value) {
-  const count = Math.max(0, Math.floor(Number(value) || 0));
+async function syncPlatformBadge() {
+  const counts = await readBadgeCounts();
+  const total = counts.chat + counts.updates;
+  try {
+    if (total > 0 && self.navigator.setAppBadge) {
+      await self.navigator.setAppBadge(total);
+    } else if (total === 0 && self.navigator.clearAppBadge) {
+      await self.navigator.clearAppBadge();
+    }
+  } catch {
+    // Numeric icon badges depend on browser and operating-system support.
+  }
+}
+
+async function setBadgeCount(key, value) {
+  const count = normalizeBadgeCount(value);
   let db;
   try {
     db = await openBadgeDb();
     await new Promise((resolve, reject) => {
       const transaction = db.transaction(BADGE_STORE_NAME, "readwrite");
-      transaction.objectStore(BADGE_STORE_NAME).put(count, BADGE_KEY);
+      const store = transaction.objectStore(BADGE_STORE_NAME);
+      store.put(count, key);
+      if (key === CHAT_BADGE_KEY) store.delete(LEGACY_BADGE_KEY);
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
@@ -205,22 +242,52 @@ async function writeBadge(value) {
   } finally {
     db?.close();
   }
+  await syncPlatformBadge();
+}
 
+async function incrementBadgeCount(key, delta = 1) {
+  let db;
   try {
-    if (count > 0 && self.navigator.setAppBadge) {
-      await self.navigator.setAppBadge(count);
-    } else if (count === 0 && self.navigator.clearAppBadge) {
-      await self.navigator.clearAppBadge();
-    }
+    db = await openBadgeDb();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(BADGE_STORE_NAME, "readwrite");
+      const store = transaction.objectStore(BADGE_STORE_NAME);
+      const currentRequest = store.get(key);
+      currentRequest.onsuccess = () => {
+        const current =
+          currentRequest.result === undefined && key === CHAT_BADGE_KEY
+            ? 0
+            : normalizeBadgeCount(currentRequest.result);
+        const next =
+          currentRequest.result === undefined && key === CHAT_BADGE_KEY
+            ? store.get(LEGACY_BADGE_KEY)
+            : null;
+        if (next) {
+          next.onsuccess = () => {
+            store.put(Math.max(0, normalizeBadgeCount(next.result) + delta), key);
+            store.delete(LEGACY_BADGE_KEY);
+          };
+        } else {
+          store.put(Math.max(0, current + delta), key);
+        }
+      };
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
   } catch {
-    // Icon badges are optional and depend on browser and OS support.
+    // IndexedDB can be unavailable in private or restricted browsing contexts.
+  } finally {
+    db?.close();
   }
+  await syncPlatformBadge();
 }
 
 self.addEventListener("message", (event) => {
   const data = event.data;
-  if (data?.type !== "SET_APP_BADGE") return;
-  event.waitUntil(writeBadge(data.count));
+  if (data?.type === "SET_CHAT_UNREAD_COUNT" || data?.type === "SET_APP_BADGE") {
+    event.waitUntil(setBadgeCount(CHAT_BADGE_KEY, data.count));
+  }
 });
 
 self.addEventListener("push", (event) => {
@@ -249,8 +316,9 @@ self.addEventListener("push", (event) => {
         }
       });
 
-      if (chatIsVisible) {
-        await writeBadge(0);
+      const category = data.category === "app-update" ? "app-update" : "group-chat";
+      if (category === "group-chat" && chatIsVisible) {
+        await setBadgeCount(CHAT_BADGE_KEY, 0);
         return;
       }
 
@@ -262,8 +330,10 @@ self.addEventListener("push", (event) => {
         }
       });
 
-      if (!appIsOpen) {
-        await writeBadge((await readBadge()) + 1);
+      if (category === "app-update") {
+        await incrementBadgeCount(UPDATE_BADGE_KEY);
+      } else if (!appIsOpen) {
+        await incrementBadgeCount(CHAT_BADGE_KEY);
       }
 
       const title = typeof data.title === "string" ? data.title : "Math Empire";
@@ -277,6 +347,7 @@ self.addEventListener("push", (event) => {
         timestamp: Date.now(),
         data: {
           url: typeof data.url === "string" ? data.url : "/",
+          category,
         },
       });
     })(),
@@ -287,6 +358,13 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
     (async () => {
+      const category = event.notification.data?.category;
+      if (category === "app-update") {
+        await incrementBadgeCount(UPDATE_BADGE_KEY, -1);
+      } else if (category === "group-chat") {
+        await setBadgeCount(CHAT_BADGE_KEY, 0);
+      }
+
       let target = "/";
       try {
         const requested = new URL(event.notification.data?.url || "/", self.location.origin);

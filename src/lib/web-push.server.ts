@@ -270,3 +270,90 @@ export async function sendGroupChatPushNotifications(message: ChatMessage) {
     }),
   );
 }
+
+
+/**
+ * Notify every device that explicitly enabled Web Push when a new production
+ * deployment is live. The SHA is used as a stable notification tag.
+ */
+export async function sendAppUpdatePushNotifications(commitSha: string) {
+  if (!/^[a-f0-9]{40}$/i.test(commitSha)) {
+    throw new Error("Invalid production release identifier.");
+  }
+  if (!process.env["VAPID_PRIVATE_KEY"]) {
+    throw new Error("Push notifications are not configured for production.");
+  }
+
+  const users = await usersWithPushSubscriptions();
+  const tasks = users.flatMap((user) =>
+    readSubscriptions(user.app_metadata[SUBSCRIPTIONS_KEY]).map((subscription) => ({
+      userId: user.id,
+      subscription,
+    })),
+  );
+
+  if (tasks.length === 0) {
+    return { attempted: 0, delivered: 0, failed: 0, expiredRemoved: 0 };
+  }
+
+  const notification = {
+    title: "تحديث جديد في Math Empire",
+    body: "تم نشر تحديث جديد للمنصة. افتح التطبيق لاكتشاف التحسينات.",
+    url: "/",
+    tag: `app-release-${commitSha}`,
+    category: "app-update",
+    releaseSha: commitSha,
+  };
+
+  const expired = new Map<string, Set<string>>();
+  let delivered = 0;
+  let failed = 0;
+  let index = 0;
+  const workerCount = Math.min(20, tasks.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (index < tasks.length) {
+        const task = tasks[index++];
+        if (!task) return;
+        try {
+          const result = await sendEncryptedPush(task.subscription, notification);
+          if (result.expired) {
+            const endpoints = expired.get(task.userId) ?? new Set<string>();
+            endpoints.add(task.subscription.endpoint);
+            expired.set(task.userId, endpoints);
+          } else if (result.status >= 200 && result.status < 300) {
+            delivered += 1;
+          } else {
+            failed += 1;
+            console.warn("[Push] App-update provider rejected a delivery with status", result.status);
+          }
+        } catch (error) {
+          failed += 1;
+          console.warn("[Push] App-update delivery failed for one device:", error);
+        }
+      }
+    }),
+  );
+
+  let expiredRemoved = 0;
+  await Promise.all(
+    [...expired.entries()].map(async ([userId, endpoints]) => {
+      const user = users.find((candidate) => candidate.id === userId);
+      if (!user) return;
+      const remaining = readSubscriptions(user.app_metadata[SUBSCRIPTIONS_KEY]).filter(
+        (subscription) => !endpoints.has(subscription.endpoint),
+      );
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: { ...user.app_metadata, [SUBSCRIPTIONS_KEY]: remaining },
+      });
+      if (error) {
+        console.warn("[Push] Could not remove expired app-update subscription.");
+      } else {
+        expiredRemoved += endpoints.size;
+      }
+    }),
+  );
+
+  return { attempted: tasks.length, delivered, failed, expiredRemoved };
+}

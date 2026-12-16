@@ -260,7 +260,7 @@ export function PushNotificationsButton() {
           <DialogHeader className="text-center">
             <DialogTitle className="text-xl">فعّل إشعارات Math Empire</DialogTitle>
             <DialogDescription className="text-sm leading-7">
-              خليك على اطلاع برسائل الدردشة والتنبيهات المهمة حتى لو التطبيق مش مفتوح.
+              خليك على اطلاع برسائل الدردشة وتحديثات Math Empire والتنبيهات المهمة حتى لو التطبيق مش مفتوح.
             </DialogDescription>
           </DialogHeader>
           <div className="mt-2 rounded-xl bg-muted/60 p-3 text-xs leading-6 text-muted-foreground">

@@ -1,0 +1,97 @@
+name: Notify subscribed devices after a production release
+
+on:
+  push:
+    branches:
+      - perf/cache-offline-20261214
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+  statuses: read
+
+concurrency:
+  group: notify-release-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Wait for verification and the production deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sha = context.sha;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const endpoint = "https://math-empire-two.vercel.app/api/release-notification";
+            const deadline = Date.now() + 17 * 60 * 1000;
+            let ready = false;
+
+            while (Date.now() < deadline) {
+              const [statuses, runs, production] = await Promise.all([
+                github.rest.repos.getCombinedStatusForRef({ owner, repo, ref: sha }),
+                github.rest.actions.listWorkflowRuns({
+                  owner,
+                  repo,
+                  workflow_id: "verify.yml",
+                  head_sha: sha,
+                  per_page: 10,
+                }),
+                fetch(endpoint + "?sha=" + encodeURIComponent(sha), {
+                  headers: { Accept: "application/json" },
+                  cache: "no-store",
+                }),
+              ]);
+
+              const vercelReady = statuses.data.statuses.some(
+                (status) => status.context === "Vercel" && status.state === "success",
+              );
+              const verificationReady = runs.data.workflow_runs.some(
+                (run) => run.event === "push" && run.status === "completed" && run.conclusion === "success",
+              );
+
+              if (vercelReady && verificationReady && production.status === 200) {
+                ready = true;
+                break;
+              }
+
+              const failedVerification = runs.data.workflow_runs.some(
+                (run) => run.event === "push" && run.status === "completed" && run.conclusion !== "success",
+              );
+              const failedVercel = statuses.data.statuses.some(
+                (status) => status.context === "Vercel" && ["failure", "error"].includes(status.state),
+              );
+              if (failedVerification || failedVercel) {
+                core.warning("The release was not notified because verification or the Vercel deployment failed.");
+                return;
+              }
+
+              core.info("Waiting for successful checks and the matching production commit...");
+              await new Promise((resolve) => setTimeout(resolve, 15000));
+            }
+
+            if (!ready) {
+              core.warning("The production release was not confirmed within 17 minutes; no notification was sent.");
+              return;
+            }
+
+            const oidcToken = await core.getIDToken("math-empire-release");
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + oidcToken,
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({ sha }),
+            });
+
+            const result = await response.text();
+            if (!response.ok) {
+              throw new Error("Release notification endpoint returned " + response.status + ": " + result.slice(0, 300));
+            }
+            core.info("Production update notification sent: " + result);

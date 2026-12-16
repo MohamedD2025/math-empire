@@ -38,7 +38,19 @@ jobs:
       # The repository currently has pre-existing formatting failures in untouched legacy files.
       # Lint the TypeScript modules changed by this performance update without rewriting those files.
       - name: Lint changed TypeScript modules
-        run: bunx eslint src/router.tsx src/routes/__root.tsx src/routes/group-chat.tsx src/lib/group-chat.functions.ts
+        run: >-
+          bunx eslint
+          src/components/BottomTabs.tsx
+          src/components/PushNotificationsButton.tsx
+          src/lib/push-notifications.ts
+          src/lib/web-push.server.ts
+          src/lib/github-release-oidc.server.ts
+          src/routes/api/release-notification.ts
+          src/test/github-release-oidc.test.ts
+          src/router.tsx
+          src/routes/__root.tsx
+          src/routes/group-chat.tsx
+          src/lib/group-chat.functions.ts
 
       - name: Check service worker syntax
         run: node --check public/service-worker.js
