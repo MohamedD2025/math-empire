@@ -21,14 +21,10 @@ describe("GitHub release OIDC claims", () => {
   });
 
   it("rejects tokens from a different repository, branch, or workflow", () => {
-    expect(
-      isTrustedGitHubReleaseClaims({ ...validClaims, repository: "someone/else" }, now),
-    ).toBe(
+    expect(isTrustedGitHubReleaseClaims({ ...validClaims, repository: "someone/else" }, now)).toBe(
       false,
     );
-    expect(
-      isTrustedGitHubReleaseClaims({ ...validClaims, ref: "refs/heads/main" }, now),
-    ).toBe(
+    expect(isTrustedGitHubReleaseClaims({ ...validClaims, ref: "refs/heads/main" }, now)).toBe(
       false,
     );
     expect(
