@@ -271,7 +271,6 @@ export async function sendGroupChatPushNotifications(message: ChatMessage) {
   );
 }
 
-
 /**
  * Notify every device that explicitly enabled Web Push when a new production
  * deployment is live. The SHA is used as a stable notification tag.
@@ -326,7 +325,10 @@ export async function sendAppUpdatePushNotifications(commitSha: string) {
             delivered += 1;
           } else {
             failed += 1;
-            console.warn("[Push] App-update provider rejected a delivery with status", result.status);
+            console.warn(
+              "[Push] App-update provider rejected a delivery with status",
+              result.status,
+            );
           }
         } catch (error) {
           failed += 1;

@@ -16,10 +16,7 @@ export const Route = createFileRoute("/api/release-notification")({
         const deployedSha = process.env["VERCEL_GIT_COMMIT_SHA"] ?? "";
         const ready = isProduction && deployedSha.toLowerCase() === requestedSha.toLowerCase();
 
-        return Response.json(
-          { ready },
-          { status: ready ? 200 : 202, headers: NO_STORE },
-        );
+        return Response.json({ ready }, { status: ready ? 200 : 202, headers: NO_STORE });
       },
 
       POST: async ({ request }) => {
@@ -36,12 +33,7 @@ export const Route = createFileRoute("/api/release-notification")({
         } catch {
           return new Response("Invalid JSON", { status: 400, headers: NO_STORE });
         }
-        if (
-          !body ||
-          typeof body !== "object" ||
-          !("sha" in body) ||
-          body.sha !== claims.sha
-        ) {
+        if (!body || typeof body !== "object" || !("sha" in body) || body.sha !== claims.sha) {
           return new Response("Release identifier mismatch", { status: 400, headers: NO_STORE });
         }
 

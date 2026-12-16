@@ -21,13 +21,18 @@ describe("GitHub release OIDC claims", () => {
   });
 
   it("rejects tokens from a different repository, branch, or workflow", () => {
-    expect(isTrustedGitHubReleaseClaims({ ...validClaims, repository: "someone/else" }, now)).toBe(false);
-    expect(isTrustedGitHubReleaseClaims({ ...validClaims, ref: "refs/heads/main" }, now)).toBe(false);
+    expect(
+      isTrustedGitHubReleaseClaims({ ...validClaims, repository: "someone/else" }, now),
+    ).toBe(false);
+    expect(
+      isTrustedGitHubReleaseClaims({ ...validClaims, ref: "refs/heads/main" }, now),
+    ).toBe(false);
     expect(
       isTrustedGitHubReleaseClaims({
         ...validClaims,
         workflow_ref: "MohamedD2025/math-empire/.github/workflows/other.yml@refs/heads/main",
-      }, now),
+      },
+      now,
     ).toBe(false);
   });
 
@@ -39,12 +44,17 @@ describe("GitHub release OIDC claims", () => {
         nbf: Math.floor(now / 1000) + 120,
       }, now),
     ).toBe(false);
-    expect(isTrustedGitHubReleaseClaims({ ...validClaims, sha: "not-a-commit" }, now)).toBe(false);
+    expect(
+      isTrustedGitHubReleaseClaims({ ...validClaims, sha: "not-a-commit" }, now),
+    ).toBe(false);
   });
 
   it("accepts the intended audience inside an audience array", () => {
     expect(
-      isTrustedGitHubReleaseClaims({ ...validClaims, aud: ["other-audience", "math-empire-release"] }, now),
+      isTrustedGitHubReleaseClaims(
+        { ...validClaims, aud: ["other-audience", "math-empire-release"] },
+        now,
+      ),
     ).toBe(true);
   });
 });
