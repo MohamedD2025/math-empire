@@ -204,7 +204,7 @@ export function BottomTabs() {
         >
           <div className="grid grid-cols-4 gap-2">
             {moreTabs.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} className={itemCls + " py-2.5"}>
+              <Link key={to} to={to} preload="intent" className={itemCls + " py-2.5"}>
                 <Icon className={to === "/comprehensive-exam" ? "h-4 w-4" : "h-5 w-5"} />
                 <span className="whitespace-nowrap leading-[1.6] pb-1">{label}</span>
               </Link>
@@ -223,6 +223,7 @@ export function BottomTabs() {
             <Link
               key={to}
               to={to}
+              preload="intent"
               activeOptions={{ exact: "exact" in rest }}
               className={mainItemCls}
             >
