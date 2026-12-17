@@ -9,7 +9,7 @@ This document describes operational checks for the deployed Math Empire applicat
 - **AI:** server-side MODY integration. Keep provider keys and all privileged credentials on the server.
 - **Source control:** GitHub. Pull requests and pushes run verification and security workflows.
 - **Production URL:** https://math-empire-two.vercel.app
-- **Liveness endpoint:** \`GET /api/health\`. It returns only \`{"status":"ok"}\` and disables caching.
+- **Liveness endpoint:** GET /api/health. It returns only {"status":"ok"} and disables caching.
 
 The health endpoint is a **liveness** check only. It confirms the app handler responds; it does not certify Supabase, AI-provider, push-delivery, or storage availability.
 
@@ -26,17 +26,17 @@ Before a release:
 
 After a release:
 
-1. Request \`GET /api/health\` and expect HTTP 200 with \`{"status":"ok"}\`.
+1. Request GET /api/health and expect HTTP 200 with {"status":"ok"}.
 2. Check Vercel runtime errors and GitHub Actions results for the release commit.
 3. Confirm the release notification workflow completed successfully, when push notifications are configured.
 4. Recheck the key user journeys and report any regression immediately.
 
 ## Environment and secret handling
 
-Use \`.env.example\` as the source of truth for the baseline Supabase variable names. Additional server-side integrations may require provider-specific variables documented next to their implementation.
+Use .env.example as the source of truth for the baseline Supabase variable names. Additional server-side integrations may require provider-specific variables documented next to their implementation.
 
 - Browser-visible values must be limited to explicitly publishable configuration such as the Supabase URL and publishable key.
-- Keep \`SUPABASE_SERVICE_ROLE_KEY\`, teacher authorization secrets, AI provider keys, and VAPID private keys server-only.
+- Keep SUPABASE_SERVICE_ROLE_KEY, teacher authorization secrets, AI provider keys, and VAPID private keys server-only.
 - Set the same intended environment values independently for Vercel Production, Preview, and Development.
 - Never paste secret values into issues, logs, screenshots, source files, or chat messages.
 - Rotate a credential if it is exposed; do not merely delete it from the latest commit.
@@ -81,7 +81,7 @@ These controls require repository-owner or project-admin access and cannot be sa
 - Protect the production release branch: require pull requests, passing verification/security checks, and block force pushes/deletions.
 - Enable GitHub private vulnerability reporting and review repository security alerts.
 - Configure Vercel Web Analytics or an approved privacy-conscious analytics provider.
-- Configure an external uptime monitor for \`/api/health\` and alert on repeated failures, not a single transient timeout.
+- Configure an external uptime monitor for /api/health and alert on repeated failures, not a single transient timeout.
 - Review Vercel deployment access, team membership, and production environment-variable permissions.
 - Verify Supabase backup/PITR settings, retention, and a successful restore exercise.
 - Define an agreed service owner, on-call contact, recovery objectives, and load-test limits before running production-scale traffic tests.
