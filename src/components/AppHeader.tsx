@@ -1,8 +1,8 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { ModyIcon } from "@/components/ModyIcon";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -24,9 +24,7 @@ const BottomTabs = lazy(() =>
 
 export function AppHeader() {
   const { session } = useSession();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [menuOpen, setMenuOpen] = useState(false);
+   const [menuOpen, setMenuOpen] = useState(false);
   const { data: myPoints } = useQuery({
     queryKey: ["my_points"],
     enabled: !!session,
@@ -47,13 +45,6 @@ export function AppHeader() {
   useEffect(() => {
     setIsRtl(document.documentElement.dir === "rtl");
   }, [menuOpen]);
-
-  async function handleSignOut() {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
-  }
 
   return (
     <>
@@ -159,15 +150,6 @@ export function AppHeader() {
                     <Link to="/about" className={mItem}>
                       عن المنصة
                     </Link>
-                    <button
-                      onClick={() => {
-                        setMenuOpen(false);
-                        handleSignOut();
-                      }}
-                      className={`${mItem} text-start`}
-                    >
-                      تسجيل الخروج
-                    </button>
                   </>
                 ) : (
                   <>
@@ -186,14 +168,6 @@ export function AppHeader() {
             </SheetContent>
           </Sheet>
 
-          {session ? (
-            <button
-              onClick={handleSignOut}
-              className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              تسجيل الخروج
-            </button>
-          ) : null}
           <nav className={`hidden items-center gap-1 text-sm ${session ? "" : "md:flex"}`}>
             {session ? (
               <>
@@ -288,12 +262,6 @@ export function AppHeader() {
                 >
                   عن المنصة
                 </Link>
-                <button
-                  onClick={handleSignOut}
-                  className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                >
-                  تسجيل الخروج
-                </button>
               </>
             ) : (
               <>
