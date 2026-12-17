@@ -1,29 +1,56 @@
-# Welcome to your Lovable project
+# Math Empire
 
-This project was built with [Lovable](https://lovable.dev).
+Math Empire is an Arabic-first mathematics learning platform for preparatory-school students. It provides practice tests, a daily challenge, timed exams, a points system, certificates, lessons, a community, and the MODY learning assistant.
 
-## Build with Lovable
+## Technology
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+- TanStack Start and TanStack Router
+- React and TypeScript
+- Tailwind CSS
+- Supabase Auth, Postgres, Storage, and Row Level Security
+- Vercel for production hosting
+- GitHub Actions for verification, CodeQL analysis, and dependency review
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+## Local development
 
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Use Bun 1.3.14 (the version used by CI).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+git clone https://github.com/MohamedD2025/math-empire.git
+cd math-empire
+bun install --frozen-lockfile
 ```
 
-## Built with
+Create a local .env from .env.example and provide development credentials. Never commit the resulting file or any real secret.
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+```sh
+bun run dev
+```
+
+## Quality checks
+
+```sh
+bun run test
+bun run lint
+bun run build
+```
+
+The verification workflow runs unit tests, the configured lint scope, a service-worker syntax check, and a production build. Security workflows run CodeQL and dependency review; Dependabot proposes dependency and GitHub Actions updates.
+
+## Production
+
+Production URL: https://math-empire-two.vercel.app
+
+The operational guide is in [docs/production-operations.md](docs/production-operations.md). The liveness endpoint is [https://math-empire-two.vercel.app/api/health](https://math-empire-two.vercel.app/api/health).
+
+## Security
+
+Read [SECURITY.md](SECURITY.md) before reporting a suspected vulnerability. Keep privileged credentials on the server and preserve Supabase RLS and storage ownership checks.
+
+## Project contribution rules
+
+- Keep changes narrowly scoped and reviewable.
+- Do not modify question banks, scoring rules, challenge rules, certificate rules, or MODY behavior unless that change is specifically requested and tested.
+- Do not edit generated route/type files by hand.
+- Do not add or modify database migrations or RLS policies through application-code changes.
+- Add or update tests for behavior changes, and keep the production build passing.
