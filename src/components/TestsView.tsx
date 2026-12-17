@@ -4,6 +4,7 @@ import { MessageCircle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/useSession";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getTestQuestionCounts,
@@ -89,7 +90,8 @@ export function TestsView() {
   const submitAnswerFn = useServerFn(submitAnswer);
   const getQuestionCountsFn = useServerFn(getTestQuestionCounts);
   const getTestQuestionsFn = useServerFn(getTestQuestions);
-  const [userId, setUserId] = useState<string | null>(null);
+  const { user } = useSession();
+  const userId = user?.id ?? null;
   const [restored, setRestored] = useState(false);
   const {
     data: questionCounts,
@@ -104,43 +106,43 @@ export function TestsView() {
   const storeKey = userId ? `df_active_test_${userId}` : null;
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      const uid = data.session?.user.id ?? null;
-      setUserId(uid);
-      if (uid) {
-        try {
-          const raw = localStorage.getItem(`df_active_test_${uid}`);
-          if (raw) {
-            const s = JSON.parse(raw);
-            if (
-              s &&
-              s.level &&
-              Array.isArray(s.questions) &&
-              s.questions.length === TEST_SIZE &&
-              Number.isInteger(s.index ?? 0) &&
-              (s.index ?? 0) >= 0 &&
-              (s.index ?? 0) < TEST_SIZE &&
-              typeof s.attemptId === "string"
-            ) {
-              setUnit(s.unit ?? 1);
-              setLevel(s.level);
-              setQuestions(s.questions);
-              setIndex(s.index ?? 0);
-              setChoice(s.choice ?? null);
-              setSubmitted(!!s.submitted);
-              setAttemptId(s.attemptId ?? null);
-              setDone(false);
-            } else {
-              localStorage.removeItem("df_active_test_" + uid);
-            }
-          }
-        } catch {
-          /* Ignore invalid saved progress and start fresh. */
+    if (!userId) {
+      setRestored(true);
+      return;
+    }
+
+    try {
+      const raw = localStorage.getItem(`df_active_test_${userId}`);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (
+          saved &&
+          saved.level &&
+          Array.isArray(saved.questions) &&
+          saved.questions.length === TEST_SIZE &&
+          Number.isInteger(saved.index ?? 0) &&
+          (saved.index ?? 0) >= 0 &&
+          (saved.index ?? 0) < TEST_SIZE &&
+          typeof saved.attemptId === "string"
+        ) {
+          setUnit(saved.unit ?? 1);
+          setLevel(saved.level);
+          setQuestions(saved.questions);
+          setIndex(saved.index ?? 0);
+          setChoice(saved.choice ?? null);
+          setSubmitted(!!saved.submitted);
+          setAttemptId(saved.attemptId);
+          setDone(false);
+        } else {
+          localStorage.removeItem(`df_active_test_${userId}`);
         }
       }
-      setRestored(true);
-    });
-  }, []);
+    } catch {
+      // Ignore invalid saved progress and start fresh.
+    }
+
+    setRestored(true);
+  }, [userId]);
 
   useEffect(() => {
     if (!restored || !storeKey) return;
