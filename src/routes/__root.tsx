@@ -11,6 +11,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { Analytics, type BeforeSendEvent } from "@vercel/analytics/react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { OnlinePresenceProvider } from "@/lib/online-presence";
@@ -21,6 +22,18 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useSession } from "@/hooks/useSession";
+
+function sanitizeAnalyticsEvent(event: BeforeSendEvent) {
+  const url = new URL(event.url, window.location.origin);
+
+  // Profile URLs can contain a user ID. Do not send those page views.
+  if (url.pathname.startsWith("/profile/")) return null;
+
+  // Query strings may contain tokens or other user-provided identifiers.
+  url.search = "";
+  url.hash = "";
+  return { ...event, url: url.toString() };
+}
 
 function NotFoundComponent() {
   return (
@@ -147,7 +160,11 @@ function AuthenticatedOutlet() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isPublicEntry = pathname === "/" || pathname === "/auth" || pathname.startsWith("/api/");
+  const isPublicEntry =
+    pathname === "/" ||
+    pathname === "/auth" ||
+    pathname === "/privacy" ||
+    pathname.startsWith("/api/");
 
   useEffect(() => {
     if (!loading && !session && !isPublicEntry) {
@@ -202,7 +219,14 @@ function RootComponent() {
         <OnlinePresenceProvider>
           <Outlet />
         </OnlinePresenceProvider>
+        <Analytics beforeSend={sanitizeAnalyticsEvent} />
         <footer className="border-t border-border px-5 py-6 text-center text-muted-foreground">
+          <Link
+            to="/privacy"
+            className="mb-3 inline-flex rounded-md px-3 py-2 text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+          >
+            سياسة الخصوصية
+          </Link>
           <span className="gold-credit">
             Created By Mohamed Dawaba F
             <svg className="gold-heart" viewBox="0 0 32 29" aria-hidden="true">
