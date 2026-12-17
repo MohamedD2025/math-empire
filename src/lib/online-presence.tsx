@@ -21,7 +21,18 @@ export function OnlinePresenceProvider({ children }: { children: ReactNode }) {
       config: { presence: { key: userId } },
     });
     const syncOnlineUsers = () => {
-      if (active) setOnlineUsers(new Set(Object.keys(channel.presenceState())));
+      if (!active) return;
+
+      const nextIds = Object.keys(channel.presenceState());
+      setOnlineUsers((currentUsers) => {
+        if (
+          currentUsers.size === nextIds.length &&
+          nextIds.every((id) => currentUsers.has(id))
+        ) {
+          return currentUsers;
+        }
+        return new Set(nextIds);
+      });
     };
 
     channel
