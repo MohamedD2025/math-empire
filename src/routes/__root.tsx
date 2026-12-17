@@ -147,7 +147,7 @@ function AuthenticatedOutlet() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isPublicEntry = pathname === "/" || pathname === "/auth";
+  const isPublicEntry = pathname === "/" || pathname === "/auth" || pathname.startsWith("/api/");
 
   useEffect(() => {
     if (!loading && !session && !isPublicEntry) {
