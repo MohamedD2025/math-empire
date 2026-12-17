@@ -89,12 +89,12 @@ export function DailyChallengeButton() {
         aria-label={data?.completed ? "التحدي اليومي مكتمل" : "التحدي اليومي"}
         title={data?.completed ? "أكملت التحدي اليومي" : "التحدي اليومي"}
         onClick={() => void openChallenge()}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/70 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/70 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
       >
         {data?.completed ? (
-          <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+          <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden="true" />
         ) : (
-          <Target className="h-4 w-4" aria-hidden="true" />
+          <Target className="h-5 w-5" aria-hidden="true" />
         )}
       </button>
 
