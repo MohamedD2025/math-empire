@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-\${{ github.workflow }}-\${{ github.ref }}
+  group: security-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
           fail-on-severity: high
 
   codeql:
-    name: CodeQL (\${{ matrix.language }})
+    name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -51,10 +51,10 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
-          languages: \${{ matrix.language }}
+          languages: ${{ matrix.language }}
           queries: security-extended
 
       - name: Analyze code
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
-          category: "/language:\${{ matrix.language }}"
+          category: "/language:${{ matrix.language }}"
