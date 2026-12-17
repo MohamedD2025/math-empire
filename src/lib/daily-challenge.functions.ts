@@ -72,7 +72,11 @@ async function getHardQuestions() {
       diagrams: Array.isArray(question.diagrams) ? question.diagrams : [],
     }),
   );
-  const reservedIds = new Set<number>([DAILY_LOCKED_MARKER, ...DAILY_WRONG_ATTEMPT_MARKERS]);
+  const reservedIds = new Set<number>([
+    DAILY_LOCKED_MARKER,
+    DAILY_ANSWER_KEY_FIX_MARKER,
+    ...DAILY_WRONG_ATTEMPT_MARKERS,
+  ]);
   return deduplicateBankQuestions([...HARD_BANK, ...teacherQuestions]).filter(
     (question) => !reservedIds.has(question.id),
   );
@@ -122,8 +126,8 @@ function isKnownMisgradedHexagonQuestion(question: { text: string; options: stri
   const normalizedText = question.text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
-    .replace(/[^a-z0-9\\u0600-\\u06FF]/g, "");
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[^a-z0-9\u0600-\u06FF]/g, "");
   return normalizedText.includes("abcdef") && normalizedText.includes("2sinx4siny6cosz");
 }
 
@@ -133,7 +137,7 @@ function isZeroOption(value: string) {
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
   const numeric = normalized.replace(/[^0-9.+-]/g, "");
-  return numeric.length > 0 && /^[-+]?0+(?:\\.0+)?$/.test(numeric);
+  return numeric.length > 0 && /^[-+]?0+(?:\.0+)?$/.test(numeric);
 }
 
 function getDailyChallengeAnswerIndex(question: {
