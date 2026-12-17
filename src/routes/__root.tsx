@@ -164,7 +164,7 @@ function AuthenticatedOutlet() {
     );
   }
 
-  return <AuthenticatedOutlet />;
+  return <Outlet />;
 }
 
 function RootComponent() {
