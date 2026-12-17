@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Camera, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Camera, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { useSession } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +46,7 @@ export function ProfileView({ userId }: { userId?: string }) {
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [busy, setBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function startEdit() {
@@ -66,6 +67,20 @@ export function ProfileView({ userId }: { userId?: string }) {
       .from("profiles")
       .upsert({ user_id: me!, ...fields }, { onConflict: "user_id" });
     if (error) throw error;
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await qc.cancelQueries();
+      qc.clear();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      navigate({ to: "/auth", replace: true });
+    } catch {
+      toast.error("تعذّر تسجيل الخروج. حاول مرة أخرى.");
+      setSigningOut(false);
+    }
   }
 
   async function onSave() {
@@ -283,6 +298,29 @@ export function ProfileView({ userId }: { userId?: string }) {
               ))}
             </section>
             {isOwn && <MyCertificates hasManualGrant={hasManualCertificateGrant(p)} />}
+            {isOwn && (
+              <section className="panel mt-6 flex flex-wrap items-center justify-between gap-4 p-5">
+                <div>
+                  <h2 className="font-semibold">تسجيل الخروج</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    تسجيل الخروج من حسابك على هذا الجهاز.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  disabled={signingOut}
+                  className="inline-flex items-center gap-2 rounded-md border border-destructive/50 px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  {signingOut ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogOut className="h-4 w-4" />
+                  )}
+                  تسجيل الخروج
+                </button>
+              </section>
+            )}
             {isOwn && <DeleteAccount />}
           </>
         )}
