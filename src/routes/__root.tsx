@@ -5,6 +5,8 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useNavigate,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -18,6 +20,7 @@ import { DeletedAccountWatcher } from "@/components/DeletedAccountWatcher";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { useSession } from "@/hooks/useSession";
 
 function NotFoundComponent() {
   return (
@@ -138,6 +141,30 @@ function RootShell({ children }: { children: ReactNode }) {
       </body>
     </html>
   );
+}
+
+function AuthenticatedOutlet() {
+  const { session, loading } = useSession();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isPublicEntry = pathname === "/" || pathname === "/auth";
+
+  useEffect(() => {
+    if (!loading && !session && !isPublicEntry) {
+      navigate({ to: "/auth", replace: true });
+    }
+  }, [loading, session, isPublicEntry, navigate]);
+
+  if (!isPublicEntry && (loading || !session)) {
+    return (
+      <main className="hero-surface flex min-h-screen items-center justify-center px-5">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" />
+        <span className="sr-only">جارٍ التحقق من تسجيل الدخول...</span>
+      </main>
+    );
+  }
+
+  return <AuthenticatedOutlet />;
 }
 
 function RootComponent() {
