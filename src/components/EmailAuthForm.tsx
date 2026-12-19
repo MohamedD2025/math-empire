@@ -95,6 +95,14 @@ export function EmailAuthForm() {
       <h3 className="mb-4 text-center text-lg font-semibold">
         {mode === "signin" ? "تسجيل الدخول" : "إنشاء حساب"}
       </h3>
+      {mode === "signup" && (
+        <p className="mb-4 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-center text-xs leading-6 text-muted-foreground">
+          التسجيل باسم مستخدم وكلمة مرور فقط. لا نطلب رقم هاتف أو بريدًا إلكترونيًا حقيقيًا، ولا تحتاج إلى رفع صورة شخصية.
+          <a href="/privacy" className="ms-1 font-semibold text-primary hover:underline">
+            اعرف المزيد عن الخصوصية
+          </a>
+        </p>
+      )}
       <form onSubmit={submit} className="space-y-3" noValidate>
         <input
           type="text"

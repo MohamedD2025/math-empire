@@ -63,7 +63,11 @@ export function AuthScreen() {
             <a href="/about" className="font-medium text-primary hover:underline">
               "عن المنصة"
             </a>{" "}
-            لمعرفة كافة التفاصيل.
+            أو اقرأ{" "}
+            <a href="/privacy" className="font-medium text-primary hover:underline">
+              "الأمان والخصوصية"
+            </a>{" "}
+            لمعرفة البيانات التي نطلبها وكيفية التعامل معها.
           </p>
         </div>
 
