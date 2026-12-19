@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  AlertCircle,
   BookOpenCheck,
   BrainCircuit,
   Database,
@@ -193,13 +192,6 @@ function PrivacyPage() {
               <li>لا تشارك كلمة مرورك مع أي شخص، ولا تستخدم كلمة مرور تستعملها في حسابات أخرى.</li>
               <li>لا ترسل أرقام هواتف أو عناوين أو صورًا خاصة في MODY أو المجتمع أو الدردشة.</li>
             </ul>
-          </div>
-          <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
-            <AlertCircle className="mt-1 h-5 w-5 shrink-0 text-amber-400" />
-            <p className="text-sm leading-7 text-muted-foreground">
-              الأمان مسؤولية مستمرة، ولا يوجد تطبيق يمكن ضمان أمانه بنسبة 100%. هذه الصفحة ليست
-              شهادة اعتماد أو تقرير تدقيق أمني مستقل، ولا تعني أن المنصة خضعت لاختبار اختراق مستقل.
-            </p>
           </div>
         </section>
 
