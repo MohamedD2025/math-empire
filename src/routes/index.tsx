@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { VolumeX } from "lucide-react";
 import { DailyChallengeButton } from "@/components/DailyChallengeButton";
 import { toast } from "sonner";
@@ -58,6 +58,17 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const { session, loading } = useSession();
+
+  // Warm the main test screen while Supabase restores an existing session.
+  // This overlaps its small route chunk download with auth initialization.
+  useEffect(() => {
+    if (!loading && !session) return;
+    const timer = window.setTimeout(() => {
+      void import("@/components/TestsView").catch(() => undefined);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [loading, session]);
+
   // Sign-in is rendered inline for logged-out visitors (no redirect to /auth).
 
   if (loading) {
