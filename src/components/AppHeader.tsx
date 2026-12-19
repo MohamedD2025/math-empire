@@ -150,11 +150,17 @@ export function AppHeader() {
                     <Link to="/about" className={mItem}>
                       عن المنصة
                     </Link>
+                    <Link to="/privacy" className={mItem}>
+                      الأمان والخصوصية
+                    </Link>
                   </>
                 ) : (
                   <>
                     <Link to="/about" className={mItem}>
                       عن المنصة
+                    </Link>
+                    <Link to="/privacy" className={mItem}>
+                      الأمان والخصوصية
                     </Link>
                     <Link
                       to="/auth"
@@ -262,6 +268,12 @@ export function AppHeader() {
                 >
                   عن المنصة
                 </Link>
+                <Link
+                  to="/privacy"
+                  className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
+                >
+                  الأمان والخصوصية
+                </Link>
               </>
             ) : (
               <>
@@ -270,6 +282,12 @@ export function AppHeader() {
                   className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
                 >
                   عن المنصة
+                </Link>
+                <Link
+                  to="/privacy"
+                  className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&.active]:text-foreground"
+                >
+                  الأمان والخصوصية
                 </Link>
                 <Link
                   to="/auth"
