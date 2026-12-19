@@ -162,6 +162,18 @@ function PersistentBottomTabs() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Register the shared PWA worker after the first paint, even before sign-in.
+  // It can then cache versioned assets and the generic home shell for later launches.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const timer = window.setTimeout(() => {
+      void navigator.serviceWorker
+        .register("/service-worker.js", { scope: "/", updateViaCache: "none" })
+        .catch(() => undefined);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
