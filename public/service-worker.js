@@ -35,7 +35,7 @@ function canCacheStaticAsset(response) {
 
 function canCacheHomeShell(response) {
   if (!response || !response.ok || response.type !== "basic") return false;
-  if (!((response.headers.get("Content-Type") || "").toLowerCase().includes("text/html"))) {
+  if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("text/html")) {
     return false;
   }
   return !hasPrivateCacheDirective(response) && !hasSensitiveVary(response);
@@ -114,10 +114,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isStaticAssetRequest(url) {
-  return (
-    url.pathname.startsWith("/assets/") ||
-    PRECACHE_STATIC_PATHS.includes(url.pathname)
-  );
+  return url.pathname.startsWith("/assets/") || PRECACHE_STATIC_PATHS.includes(url.pathname);
 }
 
 async function handleStaticAsset(request, event) {
@@ -162,11 +159,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (
-    request.mode === "navigate" &&
-    url.pathname === HOME_SHELL_PATH &&
-    !url.search
-  ) {
+  if (request.mode === "navigate" && url.pathname === HOME_SHELL_PATH && !url.search) {
     event.respondWith(handleHomeNavigation(event));
     return;
   }
