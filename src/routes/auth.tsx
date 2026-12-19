@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { EmailAuthForm } from "@/components/EmailAuthForm";
 import { useSession } from "@/hooks/useSession";
@@ -59,7 +59,19 @@ export function AuthScreen() {
             . تحتوي المنصة على اختبارات ومساعد ذكي مدعوم بالذكاء الاصطناعي ومجتمع للطلاب وسجل
             لدرجاتهم ولائحة للمتصدرين من الطلاب.
             <br />
-            سجّل الدخول أو أنشئ حسابك للوصول إلى جميع صفحات المنصة واستخدام خدماتها.
+            يا جماعة والله مش محتاجين رقم موبايل ولا إيميل؛ كل الموضوع إنكم تكتبوا اسم مستخدم
+            بالإنجليزي من 3 إلى 20 حرفًا أو رقمًا أو (_) فقط، وتختاروا كلمة مرور من 8 أحرف على
+            الأقل وتأكدوا كلمة المرور، وبعدها تدخلوا وتستمتعوا. الغرض كله تعليمي، والموضوع أبسط
+            مما تتخيلوا.
+            <br />
+            <span className="mt-2 inline-flex flex-wrap justify-center gap-x-3 gap-y-1">
+              <Link to="/about" className="font-semibold text-primary underline underline-offset-4">
+                عن المنصة
+              </Link>
+              <Link to="/privacy" className="font-semibold text-primary underline underline-offset-4">
+                الخصوصية والأمان
+              </Link>
+            </span>
           </p>
         </div>
 
