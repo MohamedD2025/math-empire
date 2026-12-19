@@ -97,7 +97,8 @@ export function EmailAuthForm() {
       </h3>
       {mode === "signup" && (
         <p className="mb-4 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-center text-xs leading-6 text-muted-foreground">
-          التسجيل باسم مستخدم وكلمة مرور فقط. لا نطلب رقم هاتف أو بريدًا إلكترونيًا حقيقيًا، ولا تحتاج إلى رفع صورة شخصية.
+          التسجيل باسم مستخدم وكلمة مرور فقط. لا نطلب رقم هاتف أو بريدًا إلكترونيًا حقيقيًا، ولا
+          تحتاج إلى رفع صورة شخصية.
           <a href="/privacy" className="ms-1 font-semibold text-primary hover:underline">
             اعرف المزيد عن الخصوصية
           </a>
