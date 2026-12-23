@@ -101,7 +101,7 @@ export function TestsView() {
     queryKey: ["teacher-test-question-counts", unit],
     queryFn: () => getQuestionCountsFn({ data: { unit: unit ?? 1 } }),
     enabled: unit !== null,
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
   });
   const storeKey = userId ? `df_active_test_${userId}` : null;
 
@@ -183,9 +183,14 @@ export function TestsView() {
     feedbackRequestRef.current += 1;
     setStarting(true);
     try {
-      // Read only this unit/level from the trusted server, including its saved diagrams.
+      // Reuse this unit/level's teacher-question list for five minutes.
+      // Teacher updates appear after the short cache window, while repeated tests avoid extra requests.
       const [teacherQuestions, testBank] = await Promise.all([
-        getTestQuestionsFn({ data: { unit, level: l } }),
+        queryClient.fetchQuery({
+          queryKey: ["teacher-test-questions", unit, l],
+          queryFn: () => getTestQuestionsFn({ data: { unit, level: l } }),
+          staleTime: 5 * 60_000,
+        }),
         import("@/lib/test-bank"),
       ]);
       const builtInBank =
