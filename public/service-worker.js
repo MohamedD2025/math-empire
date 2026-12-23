@@ -6,7 +6,8 @@ const LEGACY_BADGE_KEY = "unread-count";
 
 const STATIC_CACHE = "math-empire-static-v1";
 const IMAGE_CACHE = "math-empire-images-v1";
-const SHELL_CACHE = "math-empire-shell-v1";
+const SHELL_CACHE = "math-empire-shell-v2";
+const APP_SHELL_CACHE_KEY = new URL("/", self.location.origin).href;
 const CACHE_PREFIX = "math-empire-";
 const MAX_STATIC_ENTRIES = 100;
 const MAX_IMAGE_ENTRIES = 40;
@@ -47,6 +48,21 @@ function isSafeStaticResponse(response) {
   if (!response || !response.ok || response.type !== "basic") return false;
   const cacheControl = response.headers.get("cache-control") ?? "";
   return !/\b(?:private|no-store)\b/i.test(cacheControl);
+}
+
+function isSafeAppShellResponse(response) {
+  if (!response || !response.ok || response.type !== "basic") return false;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("text/html")) return false;
+
+  const cacheControl = response.headers.get("cache-control") ?? "";
+  if (/\b(?:private|no-store)\b/i.test(cacheControl)) return false;
+
+  const vary = response.headers.get("vary") ?? "";
+  if (vary === "*" || /(?:^|,)\s*(?:cookie|authorization)\s*(?:,|$)/i.test(vary)) {
+    return false;
+  }
+  return true;
 }
 
 async function trimCache(cache, maxEntries) {
@@ -123,6 +139,51 @@ self.addEventListener("fetch", (event) => {
 
   // Never cache personalized HTML: authenticated pages must always reach the server.
   if (request.mode === "navigate") {
+    // The home screen is a public app shell: authentication is restored on the
+    // client from browser storage, so this HTML contains no user-specific data.
+    // Serve the last known-good shell immediately, then refresh it in the background.
+    if (url.pathname === "/" && !url.search) {
+      const cachedShellPromise = caches
+        .open(SHELL_CACHE)
+        .then((cache) => cache.match(APP_SHELL_CACHE_KEY))
+        .catch(() => null);
+
+      const refreshShellPromise = (async () => {
+        const response = await fetch(request, { cache: "no-cache" });
+        if (isSafeAppShellResponse(response)) {
+          const copy = response.clone();
+          const headers = new Headers(copy.headers);
+          headers.set("x-math-empire-shell-cached-at", String(Date.now()));
+          const storedResponse = new Response(await copy.arrayBuffer(), {
+            status: copy.status,
+            statusText: copy.statusText,
+            headers,
+          });
+          const cache = await caches.open(SHELL_CACHE);
+          await cache.put(APP_SHELL_CACHE_KEY, storedResponse);
+        }
+        return response;
+      })().catch(() => null);
+
+      event.waitUntil(refreshShellPromise.then(() => undefined));
+      event.respondWith(
+        cachedShellPromise.then(
+          (cachedShell) =>
+            cachedShell ??
+            refreshShellPromise.then(
+              async (response) =>
+                response ??
+                (await caches.match("/offline.html")) ??
+                new Response("أنت غير متصل بالإنترنت. اتصل بالشبكة وحاول مرة أخرى.", {
+                  status: 503,
+                  headers: { "Content-Type": "text/plain; charset=utf-8" },
+                }),
+            ),
+        ),
+      );
+      return;
+    }
+
     event.respondWith(
       fetch(request).catch(async () => {
         const offlinePage = await caches.match("/offline.html");
