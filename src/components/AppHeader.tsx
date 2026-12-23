@@ -20,11 +20,17 @@ export function AppHeader() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
+  const activeUserId = session?.user.id;
   const { data: myPoints } = useQuery({
-    queryKey: ["my_points"],
-    enabled: !!session,
+    queryKey: ["my_points", activeUserId],
+    enabled: !!activeUserId,
     queryFn: async () => {
-      const { data } = await supabase.from("user_points").select("points").maybeSingle();
+      if (!activeUserId) return 0;
+      const { data } = await supabase
+        .from("user_points")
+        .select("points")
+        .eq("user_id", activeUserId)
+        .maybeSingle();
       return data?.points ?? 0;
     },
   });
