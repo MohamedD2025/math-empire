@@ -49,28 +49,35 @@ export const getTestQuestionCounts = createServerFn({ method: "GET" })
   .validator((d) => z.object({ unit: Unit }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    async function countFor(level: keyof typeof BANKS) {
-      const { data: rows, error } = await supabaseAdmin
-        .from("teacher_questions")
-        .select("id, lesson, text, options, answer")
-        .eq("unit", data.unit)
-        .eq("level", level);
-      if (error) throw new Error("تعذّر تحميل أعداد الأسئلة.");
-      const teacherQuestions = (rows ?? []).map((question) =>
+    // Fetch all levels in one database round-trip, then build the same per-level pools in memory.
+    const { data: rows, error } = await supabaseAdmin
+      .from("teacher_questions")
+      .select("id, level, lesson, text, options, answer")
+      .eq("unit", data.unit);
+    if (error) throw new Error("تعذّر تحميل أعداد الأسئلة.");
+
+    const questionsByLevel: Record<
+      keyof typeof BANKS,
+      ReturnType<typeof mapTeacherQuestionForTest>[]
+    > = { easy: [], medium: [], hard: [] };
+
+    for (const question of rows ?? []) {
+      const level = question.level;
+      if (level !== "easy" && level !== "medium" && level !== "hard") continue;
+      questionsByLevel[level].push(
         mapTeacherQuestionForTest({
           ...question,
           options: question.options as string[],
           diagrams: [],
         }),
       );
-      return buildUnitTestPool(data.unit, BANKS[level], teacherQuestions).length;
     }
-    const [easy, medium, hard] = await Promise.all([
-      countFor("easy"),
-      countFor("medium"),
-      countFor("hard"),
-    ]);
-    return { easy, medium, hard };
+
+    return {
+      easy: buildUnitTestPool(data.unit, BANKS.easy, questionsByLevel.easy).length,
+      medium: buildUnitTestPool(data.unit, BANKS.medium, questionsByLevel.medium).length,
+      hard: buildUnitTestPool(data.unit, BANKS.hard, questionsByLevel.hard).length,
+    };
   });
 
 export const getTestQuestions = createServerFn({ method: "GET" })
