@@ -151,16 +151,8 @@ self.addEventListener("fetch", (event) => {
       const refreshShellPromise = (async () => {
         const response = await fetch(request, { cache: "no-cache" });
         if (isSafeAppShellResponse(response)) {
-          const copy = response.clone();
-          const headers = new Headers(copy.headers);
-          headers.set("x-math-empire-shell-cached-at", String(Date.now()));
-          const storedResponse = new Response(await copy.arrayBuffer(), {
-            status: copy.status,
-            statusText: copy.statusText,
-            headers,
-          });
           const cache = await caches.open(SHELL_CACHE);
-          await cache.put(APP_SHELL_CACHE_KEY, storedResponse);
+          await cache.put(APP_SHELL_CACHE_KEY, response.clone());
         }
         return response;
       })().catch(() => null);
