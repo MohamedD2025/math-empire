@@ -777,7 +777,7 @@ export function TestsView() {
       },
     })
       .then((r) => {
-        if (r.total !== null) queryClient.setQueryData(["my_points"], r.total);
+        if (r.total !== null && userId) queryClient.setQueryData(["my_points", userId], r.total);
         if (r.deducted && r.deducted > 0) {
           toast.error(
             r.deducted === 2
