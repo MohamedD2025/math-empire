@@ -229,6 +229,15 @@ export function BottomTabs() {
               className={mainItemCls}
             >
               <span className="relative inline-flex">
+                {to === "/vault" || to === "/comprehensive-exam" ? (
+                  <span
+                    aria-label="جديد"
+                    title="جديد"
+                    className="absolute -top-4 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-rose-600 px-1.5 py-0.5 text-[8px] font-black leading-none text-white shadow-sm"
+                  >
+                    جديد
+                  </span>
+                ) : null}
                 <Icon className="h-5 w-5" />
                 {to === "/group-chat" && unreadCount > 0 ? (
                   <span
