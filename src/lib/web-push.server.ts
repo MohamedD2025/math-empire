@@ -199,6 +199,86 @@ async function usersWithPushSubscriptions() {
   return users;
 }
 
+
+/** Send one daily study reminder to every device that opted into push notifications. */
+export async function sendDailyPushNotifications() {
+  if (!process.env["VAPID_PRIVATE_KEY"]) {
+    throw new Error("Missing VAPID_PRIVATE_KEY.");
+  }
+
+  const users = await usersWithPushSubscriptions();
+  const tasks = users.flatMap((user) =>
+    readSubscriptions(user.app_metadata[SUBSCRIPTIONS_KEY]).map((subscription) => ({
+      userId: user.id,
+      subscription,
+    })),
+  );
+  if (!tasks.length) return { users: users.length, devices: 0, sent: 0, expired: 0 };
+
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const date = Object.fromEntries(dateParts.map((part) => [part.type, part.value]));
+  const dateKey = `${date.year}-${date.month}-${date.day}`;
+  const notification = {
+    title: "Math Empire | وقت الرياضيات!",
+    body: "تحدي اليوم مستنيك! افتح Math Empire وكمّل رحلتك في الرياضيات. 📚",
+    url: "/",
+    tag: `daily-math-empire-${dateKey}`,
+  };
+
+  const expired = new Map<string, Set<string>>();
+  let sent = 0;
+  let index = 0;
+  const workerCount = Math.min(20, tasks.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (index < tasks.length) {
+        const task = tasks[index++];
+        if (!task) return;
+        try {
+          const result = await sendEncryptedPush(task.subscription, notification);
+          if (result.expired) {
+            const endpoints = expired.get(task.userId) ?? new Set<string>();
+            endpoints.add(task.subscription.endpoint);
+            expired.set(task.userId, endpoints);
+          } else if (result.status >= 200 && result.status < 300) {
+            sent += 1;
+          } else {
+            console.warn("[Push] Daily notification provider rejected delivery:", result.status);
+          }
+        } catch (error) {
+          console.warn("[Push] Daily notification delivery failed:", error);
+        }
+      }
+    }),
+  );
+
+  await Promise.all(
+    [...expired.entries()].map(async ([userId, endpoints]) => {
+      const user = users.find((candidate) => candidate.id === userId);
+      if (!user) return;
+      const remaining = readSubscriptions(user.app_metadata[SUBSCRIPTIONS_KEY]).filter(
+        (subscription) => !endpoints.has(subscription.endpoint),
+      );
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: { ...user.app_metadata, [SUBSCRIPTIONS_KEY]: remaining },
+      });
+      if (error) console.warn("[Push] Could not remove expired daily notification subscription.");
+    }),
+  );
+
+  return {
+    users: users.length,
+    devices: tasks.length,
+    sent,
+    expired: [...expired.values()].reduce((total, endpoints) => total + endpoints.size, 0),
+  };
+}
+
 export async function sendGroupChatPushNotifications(message: ChatMessage) {
   if (!process.env["VAPID_PRIVATE_KEY"]) return;
   const users = await usersWithPushSubscriptions();

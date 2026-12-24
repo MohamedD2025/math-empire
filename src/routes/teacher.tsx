@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, EyeOff, Star } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, Star } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { QuestionUpload } from "@/components/QuestionUpload";
 import { QuestionZipImport } from "@/components/QuestionZipImport";
@@ -115,6 +115,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   const delAllFn = useServerFn(teacherDeleteAll);
   const [busy, setBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
   const {
     data: rows,
     isLoading,
@@ -172,7 +173,20 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
 
   return (
     <>
-      <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((value) => !value)}
+          className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        >
+          {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          {collapsed ? "إظهار لوحة المدرس" : "طي لوحة المدرس"}
+        </button>
+      </div>
+      {!collapsed ? (
+        <>
       <div className="panel mt-8 overflow-hidden">
         <table className="w-full table-fixed text-sm">
           <thead className="border-b border-border text-muted-foreground">
@@ -360,6 +374,8 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
           </button>
         </div>
       </div>
+        </>
+      ) : null}
     </>
   );
 }
