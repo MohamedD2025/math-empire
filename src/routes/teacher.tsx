@@ -174,7 +174,12 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-3xl font-semibold">لوحة المدرس</h1>
+          <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">
+            {isLoading ? "..." : rows?.length ?? 0} مستخدم
+          </span>
+        </div>
         <button
           type="button"
           aria-expanded={!collapsed}
